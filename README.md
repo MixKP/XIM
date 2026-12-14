@@ -33,6 +33,9 @@ node dist/bin.js init --scope project --target antigravity
 # Generate a local xim.config.json in any project
 node dist/bin.js init --init-config
 
+# Create a Conventional Commit in one token-minimal call (blocks direct commits to main/dev)
+node dist/bin.js commit --type feat --scope git --branch feat/my-feature --subject "add feature"
+
 # Run the Stdio MCP server
 node dist/bin.js mcp
 ```
@@ -52,6 +55,7 @@ Edit `xim.config.json` (with IDE autocomplete via `xim.config.schema.json`) to c
 - **`defaultTargets` & `defaultScope`**: Control what `xim init` configures by default.
 - **`targets`**: Enable/disable or customize paths for `antigravity`, `claude-code`, `cursor`, or add any new AI client without changing TypeScript code.
 - **`mcpCommand`**: Switch between `"local-node"`, `"global-bin"`, `"npx"`, or `"custom"`.
+- **`gitWorkflow`**: Configure `mainBranch`, `devBranch`, allowed `branchPrefixes`, protected-branch guardrails, and Commitizen validation.
 
 ## Adding New Knowledge
 

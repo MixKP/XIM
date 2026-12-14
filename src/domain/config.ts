@@ -28,6 +28,14 @@ export interface AntiSlopConfig {
   readonly requirePatternCheckBeforeCoding: boolean;
 }
 
+export interface GitWorkflowConfig {
+  readonly mainBranch: string;
+  readonly devBranch: string;
+  readonly branchPrefixes: readonly string[];
+  readonly blockDirectCommitOnProtectedBranches: boolean;
+  readonly useCommitizenCheck: boolean;
+}
+
 export interface XimConfig {
   readonly serverName: string;
   readonly knowledgeDirs: readonly string[];
@@ -35,5 +43,6 @@ export interface XimConfig {
   readonly defaultTargets: readonly string[];
   readonly mcpCommand: McpCommandConfig;
   readonly antiSlop: AntiSlopConfig;
+  readonly gitWorkflow: GitWorkflowConfig;
   readonly targets: Readonly<Record<string, ClientTargetConfig>>;
 }

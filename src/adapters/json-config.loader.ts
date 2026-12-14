@@ -73,6 +73,15 @@ const ximConfigFileSchema = z.object({
       requirePatternCheckBeforeCoding: z.boolean().optional(),
     })
     .optional(),
+  gitWorkflow: z
+    .object({
+      mainBranch: z.string().min(1).optional(),
+      devBranch: z.string().min(1).optional(),
+      branchPrefixes: z.array(z.string().min(1)).optional(),
+      blockDirectCommitOnProtectedBranches: z.boolean().optional(),
+      useCommitizenCheck: z.boolean().optional(),
+    })
+    .optional(),
   targets: z.record(z.string().min(1), clientTargetConfigSchema).optional(),
 });
 
@@ -112,8 +121,16 @@ export function createDefaultXimConfig(packageRoot: string): XimConfig {
         "design-pattern-selector",
         "clean-code-architecture",
         "naming-conventions",
+        "git-workflow",
       ],
       requirePatternCheckBeforeCoding: true,
+    },
+    gitWorkflow: {
+      mainBranch: "main",
+      devBranch: "dev",
+      branchPrefixes: ["feat", "fix", "refactor", "docs", "test", "chore", "perf", "build", "ci"],
+      blockDirectCommitOnProtectedBranches: true,
+      useCommitizenCheck: true,
     },
     targets: {
       antigravity: {
@@ -231,6 +248,16 @@ export class JsonConfigLoader {
         requirePatternCheckBeforeCoding:
           parsed.antiSlop?.requirePatternCheckBeforeCoding ??
           defaults.antiSlop.requirePatternCheckBeforeCoding,
+      },
+      gitWorkflow: {
+        mainBranch: parsed.gitWorkflow?.mainBranch ?? defaults.gitWorkflow.mainBranch,
+        devBranch: parsed.gitWorkflow?.devBranch ?? defaults.gitWorkflow.devBranch,
+        branchPrefixes: parsed.gitWorkflow?.branchPrefixes ?? defaults.gitWorkflow.branchPrefixes,
+        blockDirectCommitOnProtectedBranches:
+          parsed.gitWorkflow?.blockDirectCommitOnProtectedBranches ??
+          defaults.gitWorkflow.blockDirectCommitOnProtectedBranches,
+        useCommitizenCheck:
+          parsed.gitWorkflow?.useCommitizenCheck ?? defaults.gitWorkflow.useCommitizenCheck,
       },
       targets: mergedTargets,
     };
