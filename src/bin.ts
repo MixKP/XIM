@@ -1,0 +1,40 @@
+#!/usr/bin/env node
+import path from "node:path";
+import { AntigravityPluginInstallerStrategy } from "./adapters/installers/antigravity-plugin.strategy.js";
+import { ClientInstallerRegistry } from "./adapters/installers/client-installer.registry.js";
+import { McpAndSkillInstallerStrategy } from "./adapters/installers/mcp-and-skill.strategy.js";
+import { JsonConfigLoader } from "./adapters/json-config.loader.js";
+import { CliRouter } from "./cli/cli-router.js";
+import { DoctorCommand } from "./cli/commands/doctor.command.js";
+import { GetCommand } from "./cli/commands/get.command.js";
+import { InitCommand } from "./cli/commands/init.command.js";
+import { ListCommand } from "./cli/commands/list.command.js";
+import { McpCommand } from "./cli/commands/mcp.command.js";
+
+async function runCli(): Promise<void> {
+  const packageRoot = path.resolve(import.meta.dirname, "..");
+  const configLoader = new JsonConfigLoader(packageRoot);
+  const installerRegistry = new ClientInstallerRegistry([
+    new McpAndSkillInstallerStrategy(),
+    new AntigravityPluginInstallerStrategy(),
+  ]);
+
+  const router = new CliRouter([
+    new InitCommand({ packageRoot, configLoader, installerRegistry }),
+    new McpCommand(configLoader),
+    new ListCommand(configLoader),
+    new GetCommand(configLoader),
+    new DoctorCommand(packageRoot, configLoader),
+  ]);
+
+  const exitCode = await router.dispatch(process.argv.slice(2));
+  if (exitCode !== 0) {
+    process.exitCode = exitCode;
+  }
+}
+
+runCli().catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
+  process.stderr.write(`xim error: ${message}\n`);
+  process.exitCode = 1;
+});

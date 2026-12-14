@@ -1,0 +1,59 @@
+{
+  "$schema": "./xim.config.schema.json",
+  "serverName": "xim",
+  "knowledgeDirs": ["./knowledge"],
+  "defaultScope": "project",
+  "defaultTargets": ["antigravity"],
+  "mcpCommand": {
+    "mode": "local-node"
+  },
+  "antiSlop": {
+    "corePlaybooks": [
+      "anti-slop-guardrails",
+      "design-pattern-selector",
+      "clean-code-architecture",
+      "naming-conventions"
+    ],
+    "requirePatternCheckBeforeCoding": true
+  },
+  "targets": {
+    "antigravity": {
+      "enabled": true,
+      "project": {
+        "mode": "antigravity-plugin",
+        "pluginDir": ".agents/plugins/xim"
+      },
+      "global": {
+        "mode": "mcp-and-skill",
+        "mcpConfigPath": "~/.gemini/config/mcp_config.json",
+        "skillDir": "~/.gemini/config/skills"
+      }
+    },
+    "claude-code": {
+      "enabled": true,
+      "project": {
+        "mode": "mcp-and-skill",
+        "mcpConfigPath": ".mcp.json",
+        "skillDir": ".claude/skills"
+      },
+      "global": {
+        "mode": "mcp-and-skill",
+        "mcpConfigPath": "~/.claude/mcp.json",
+        "skillDir": "~/.claude/skills"
+      }
+    },
+    "cursor": {
+      "enabled": true,
+      "project": {
+        "mode": "mcp-and-skill",
+        "mcpConfigPath": ".cursor/mcp.json",
+        "skillDir": ".cursor/skills"
+      },
+      "global": {
+        "mode": "mcp-and-skill",
+        "mcpConfigPath": "~/.cursor/mcp.json",
+        "skillDir": "~/.cursor/skills"
+      }
+    }
+  }
+}

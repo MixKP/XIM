@@ -1,0 +1,140 @@
+import assert from "node:assert/strict";
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { AntigravityPluginInstallerStrategy } from "../src/adapters/installers/antigravity-plugin.strategy.js";
+import { ClientInstallerRegistry } from "../src/adapters/installers/client-installer.registry.js";
+import { McpAndSkillInstallerStrategy } from "../src/adapters/installers/mcp-and-skill.strategy.js";
+import { JsonConfigLoader } from "../src/adapters/json-config.loader.js";
+import { InitCommand } from "../src/cli/commands/init.command.js";
+
+const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
+
+async function exists(targetPath: string): Promise<boolean> {
+  try {
+    await access(targetPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+void describe("InitCommand", () => {
+  void it("installs Antigravity project plugin and preserves existing mcpServers in mcp-and-skill targets", async () => {
+    const tempWorkspace = await mkdtemp(path.join(os.tmpdir(), "xim-init-workspace-"));
+    const tempHome = await mkdtemp(path.join(os.tmpdir(), "xim-init-home-"));
+
+    try {
+      const existingMcpPath = path.join(tempWorkspace, ".mcp.json");
+      await writeFile(
+        existingMcpPath,
+        JSON.stringify(
+          {
+            mcpServers: {
+              "ui-skills": {
+                url: "https://www.ui-skills.com/mcp",
+              },
+            },
+          },
+          null,
+          2,
+        ),
+        "utf8",
+      );
+
+      const configLoader = new JsonConfigLoader(PACKAGE_ROOT, tempHome);
+      const installerRegistry = new ClientInstallerRegistry([
+        new McpAndSkillInstallerStrategy(),
+        new AntigravityPluginInstallerStrategy(),
+      ]);
+
+      const initCommand = new InitCommand({
+        packageRoot: PACKAGE_ROOT,
+        configLoader,
+        installerRegistry,
+        workspaceRoot: tempWorkspace,
+        homeDir: tempHome,
+      });
+
+      const exitCode = await initCommand.execute([
+        "--scope",
+        "project",
+        "--target",
+        "antigravity,claude-code",
+      ]);
+      assert.equal(exitCode, 0);
+
+      const pluginManifestPath = path.join(
+        tempWorkspace,
+        ".agents",
+        "plugins",
+        "xim",
+        "plugin.json",
+      );
+      const pluginSkillPath = path.join(
+        tempWorkspace,
+        ".agents",
+        "plugins",
+        "xim",
+        "skills",
+        "xim",
+        "SKILL.md",
+      );
+      assert.equal(await exists(pluginManifestPath), true);
+      assert.equal(await exists(pluginSkillPath), true);
+
+      const mergedMcpJson = JSON.parse(await readFile(existingMcpPath, "utf8")) as {
+        mcpServers: Record<string, unknown>;
+      };
+      assert.ok(mergedMcpJson.mcpServers["ui-skills"]);
+      assert.ok(mergedMcpJson.mcpServers["xim"]);
+
+      const claudeSkillPath = path.join(tempWorkspace, ".claude", "skills", "xim", "SKILL.md");
+      assert.equal(await exists(claudeSkillPath), true);
+    } finally {
+      await rm(tempWorkspace, { recursive: true, force: true });
+      await rm(tempHome, { recursive: true, force: true });
+    }
+  });
+
+  void it("does not write files during --dry-run", async () => {
+    const tempWorkspace = await mkdtemp(path.join(os.tmpdir(), "xim-init-dryrun-"));
+    const tempHome = await mkdtemp(path.join(os.tmpdir(), "xim-init-dryrun-home-"));
+
+    try {
+      await mkdir(tempWorkspace, { recursive: true });
+      const configLoader = new JsonConfigLoader(PACKAGE_ROOT, tempHome);
+      const installerRegistry = new ClientInstallerRegistry([
+        new McpAndSkillInstallerStrategy(),
+        new AntigravityPluginInstallerStrategy(),
+      ]);
+
+      const initCommand = new InitCommand({
+        packageRoot: PACKAGE_ROOT,
+        configLoader,
+        installerRegistry,
+        workspaceRoot: tempWorkspace,
+        homeDir: tempHome,
+      });
+
+      const exitCode = await initCommand.execute([
+        "--dry-run",
+        "--scope",
+        "project",
+        "--target",
+        "antigravity,cursor",
+      ]);
+      assert.equal(exitCode, 0);
+
+      assert.equal(
+        await exists(path.join(tempWorkspace, ".agents", "plugins", "xim", "plugin.json")),
+        false,
+      );
+      assert.equal(await exists(path.join(tempWorkspace, ".cursor", "mcp.json")), false);
+    } finally {
+      await rm(tempWorkspace, { recursive: true, force: true });
+      await rm(tempHome, { recursive: true, force: true });
+    }
+  });
+});

@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "xim Configuration",
+  "description": "Configuration schema for xim MCP server, knowledge directories, anti-slop defaults, and AI client targets.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "serverName": {
+      "type": "string",
+      "minLength": 1,
+      "default": "xim",
+      "description": "MCP server and skill namespace identifier."
+    },
+    "knowledgeDirs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Directories scanned for Markdown playbooks. Built-in xim knowledge is always included; later directories override earlier slugs."
+    },
+    "defaultScope": {
+      "type": "string",
+      "enum": ["project", "global"],
+      "default": "project"
+    },
+    "defaultTargets": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": ["antigravity"]
+    },
+    "mcpCommand": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["local-node", "global-bin", "npx", "custom"],
+          "default": "local-node"
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["mode"],
+      "additionalProperties": false
+    },
+    "antiSlop": {
+      "type": "object",
+      "properties": {
+        "corePlaybooks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "requirePatternCheckBeforeCoding": {
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "targets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "project": {
+            "$ref": "#/$defs/scopedTarget"
+          },
+          "global": {
+            "$ref": "#/$defs/scopedTarget"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "$defs": {
+    "scopedTarget": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["mcp-and-skill", "antigravity-plugin"]
+        },
+        "mcpConfigPath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "skillDir": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pluginDir": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["mode"],
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
