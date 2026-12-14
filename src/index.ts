@@ -1,4 +1,5 @@
 export { parseKnowledgeMarkdown } from "./adapters/frontmatter-parser.js";
+export { GitCliGateway } from "./adapters/git-cli.gateway.js";
 export { AntigravityPluginInstallerStrategy } from "./adapters/installers/antigravity-plugin.strategy.js";
 export { ClientInstallerRegistry } from "./adapters/installers/client-installer.registry.js";
 export { McpAndSkillInstallerStrategy } from "./adapters/installers/mcp-and-skill.strategy.js";
@@ -9,6 +10,7 @@ export {
 } from "./adapters/json-config.loader.js";
 export { MarkdownKnowledgeRepository } from "./adapters/markdown-knowledge.repository.js";
 export { CliRouter } from "./cli/cli-router.js";
+export { CommitCommand } from "./cli/commands/commit.command.js";
 export { DoctorCommand } from "./cli/commands/doctor.command.js";
 export { GetCommand } from "./cli/commands/get.command.js";
 export { InitCommand } from "./cli/commands/init.command.js";
@@ -17,6 +19,7 @@ export { McpCommand } from "./cli/commands/mcp.command.js";
 export type {
   AntiSlopConfig,
   ClientTargetConfig,
+  GitWorkflowConfig,
   McpCommandConfig,
   McpCommandMode,
   ScopedTargetConfig,
@@ -24,6 +27,14 @@ export type {
   TargetScope,
   XimConfig,
 } from "./domain/config.js";
+export { COMMIT_TYPES, formatConventionalCommit } from "./domain/git-commit.js";
+export type {
+  CommitOutcome,
+  CommitRequest,
+  CommitType,
+  FormattedCommitMessage,
+  GitCommitGateway,
+} from "./domain/git-commit.js";
 export type {
   ClientInstallerStrategy,
   InstallContext,
@@ -40,6 +51,7 @@ export type {
   PatternRule,
 } from "./domain/knowledge.js";
 export type { McpTextResponse, McpTool } from "./mcp/mcp-tool.js";
+export { CreateCommitTool } from "./mcp/tools/create-commit.tool.js";
 export { GetKnowledgeTool } from "./mcp/tools/get-knowledge.tool.js";
 export { ListKnowledgeTool } from "./mcp/tools/list-knowledge.tool.js";
 export { RecommendPatternTool } from "./mcp/tools/recommend-pattern.tool.js";

@@ -1,14 +1,15 @@
 ---
 name: xim
 description: >-
-  Front-door engineering router for xim. Use before designing, implementing, or
-  refactoring software so code follows Clean Code, Naming Conventions, and
-  Anti-Slop Design Pattern standards.
+  Front-door engineering router for xim. Use before designing, implementing,
+  refactoring, or committing software so code follows Clean Code, Naming
+  Conventions, Anti-Slop Design Pattern standards, and the zero-token Git
+  branching workflow.
 ---
 
 # xim Engineering Router
 
-Follow this workflow before writing or refactoring production code to eliminate AI slop and keep abstractions pragmatic.
+Follow this workflow before writing, refactoring, or committing production code to eliminate AI slop and minimize token waste.
 
 ## 1. Match the Problem to a Pattern First
 
@@ -21,13 +22,19 @@ Call `xim_recommend_pattern` with a short description of the task, axis of varia
 
 Call `xim_list_knowledge` to check available guides, then fetch only what applies in one batch via `xim_get_knowledge` (`slugs: [...]`):
 
-- Core defaults for coding tasks: `anti-slop-guardrails`, `naming-conventions`, `clean-code-architecture`, `design-pattern-selector`.
+- Core defaults: `anti-slop-guardrails`, `naming-conventions`, `clean-code-architecture`, `design-pattern-selector`, `git-workflow`.
 - Pull additional domain-specific playbooks only when the task requires them.
 
 ## 3. Execute & Verify Against Anti-Slop Guardrails
 
-Before finishing:
+Before committing:
 
 1. Confirm zero banned junk drawers (`utils.ts`, `helpers.ts`), zero pass-through wrappers, and zero `I`-prefixed interfaces.
 2. Confirm I/O and framework details stay behind adapter boundaries, not inside domain logic.
 3. Run the project's quality gates (`typecheck`, `lint`, `format`, and `test`) and verify they pass cleanly.
+
+## 4. Zero-Token Git & PR Discipline
+
+1. Always branch `feat/<feature-name>` (or `fix/...`, `refactor/...`) from `dev`—never commit directly to `main` or `dev`.
+2. Commit in **one single call** via `xim_create_commit` (do not run multi-step `git status`/`git add`/`cz`/`git log` shell loops).
+3. Promote work in two PR stages: open PR `feat/<feature-name>` -> `dev`, verify `dev`, then open PR `dev` -> `main`.
