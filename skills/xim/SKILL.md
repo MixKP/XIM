@@ -9,7 +9,11 @@ description: >-
 
 # xim Engineering Router
 
-Follow this minimal-token workflow before writing, refactoring, or committing production code.
+Follow this minimal-token workflow before bootstrapping, designing, implementing, refactoring, or committing production code.
+
+## 0. Bootstrap New Projects via Official CLIs (Zero Scaffold Slop)
+
+When creating a brand-new project, monorepo, monorepo member, or multi-repo workspace, **never hand-write framework boilerplate** (`package.json`, `vite.config.ts`, `tsconfig.json`, `angular.json`, `pom.xml`, `Cargo.toml`) from memory. Call **`xim_scaffold_project`** once (using `vite` as the frontend hub, `nextjs`, `angular`, `nestjs`, `hono`, `pnpm-monorepo`, `turborepo`, `ts-clean`, `spring-boot`, `python-uv`, `go-mod`, or `rust-cargo`) to delegate to official non-interactive CLIs and initialize Day-0 `main -> dev` Git topology cleanly.
 
 ## 1. Resolve Stack, Architecture & Patterns in One Call
 

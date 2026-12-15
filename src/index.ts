@@ -1,3 +1,4 @@
+export { CliProjectScaffolder } from "./adapters/cli-project.scaffolder.js";
 export {
   isNodeErrorWithCode,
   isPlainRecord,
@@ -17,6 +18,33 @@ export {
 } from "./adapters/json-config.loader.js";
 export { ManifestProjectStackDetector } from "./adapters/manifest-project-stack.detector.js";
 export { MarkdownKnowledgeRepository } from "./adapters/markdown-knowledge.repository.js";
+export {
+  GoModPresetStrategy,
+  PythonUvPresetStrategy,
+  RustCargoPresetStrategy,
+  SpringBootPresetStrategy,
+} from "./adapters/scaffolders/backend-and-systems.presets.js";
+export {
+  createDefaultScaffoldPresetRegistry,
+  ScaffoldPresetRegistry,
+} from "./adapters/scaffolders/scaffold-preset.registry.js";
+export type {
+  GeneratedFileSpec,
+  PresetBuildContext,
+  PresetExecutionPlan,
+  ScaffoldPresetResolver,
+  ScaffoldPresetStrategy,
+} from "./adapters/scaffolders/scaffold-preset.strategy.js";
+export {
+  AngularPresetStrategy,
+  HonoPresetStrategy,
+  NestjsPresetStrategy,
+  NextjsPresetStrategy,
+  PnpmMonorepoPresetStrategy,
+  TsCleanPresetStrategy,
+  TurborepoPresetStrategy,
+  VitePresetStrategy,
+} from "./adapters/scaffolders/web-and-node.presets.js";
 export { readRequiredFlagValue } from "./cli/cli-flag-reader.js";
 export { CliRouter } from "./cli/cli-router.js";
 export { CommitCommand } from "./cli/commands/commit.command.js";
@@ -26,6 +54,7 @@ export { InitCommand } from "./cli/commands/init.command.js";
 export { ListCommand } from "./cli/commands/list.command.js";
 export { McpCommand } from "./cli/commands/mcp.command.js";
 export { MergeCommand } from "./cli/commands/merge.command.js";
+export { ScaffoldCommand } from "./cli/commands/scaffold.command.js";
 export type {
   AntiSlopConfig,
   ClientTargetConfig,
@@ -79,6 +108,31 @@ export type {
   PatternSearchOptions,
 } from "./domain/knowledge.js";
 export {
+  formatScaffoldReceipt,
+  HONO_TEMPLATES,
+  isPackageManager,
+  isScaffoldPreset,
+  isScaffoldTopology,
+  PACKAGE_MANAGERS,
+  SCAFFOLD_PRESETS,
+  SCAFFOLD_TOPOLOGIES,
+  VITE_TEMPLATES,
+} from "./domain/project-scaffold.js";
+export type {
+  HonoTemplate,
+  InitializedGitRepoSummary,
+  PackageManager,
+  PlannedCommand,
+  ProjectScaffolder,
+  ProjectScaffolderFactory,
+  ScaffoldMemberSpec,
+  ScaffoldOutcome,
+  ScaffoldPreset,
+  ScaffoldRequest,
+  ScaffoldTopology,
+  ViteTemplate,
+} from "./domain/project-scaffold.js";
+export {
   isEntryCompatibleWithStack,
   normalizeFrameworkSlug,
   normalizeLanguageSlug,
@@ -90,4 +144,5 @@ export { GetKnowledgeTool } from "./mcp/tools/get-knowledge.tool.js";
 export { ListKnowledgeTool } from "./mcp/tools/list-knowledge.tool.js";
 export { MergeBranchTool } from "./mcp/tools/merge-branch.tool.js";
 export { RecommendPatternTool } from "./mcp/tools/recommend-pattern.tool.js";
+export { ScaffoldProjectTool } from "./mcp/tools/scaffold-project.tool.js";
 export { createXimMcpServer, startStdioMcpServer } from "./mcp/xim-mcp.server.js";

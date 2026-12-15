@@ -9,11 +9,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 6 core playbooks, 19 catalog/language/framework guides, and all 76 classified rules", async () => {
+  void it("loads all 6 core playbooks, 20 catalog/language/framework/workflow guides, and all 81 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 25);
+    assert.equal(allSummaries.length, 26);
     assert.ok(
       allSummaries.every((summary) => summary.tags.length > 0),
       "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
@@ -149,6 +149,16 @@ void describe("MarkdownKnowledgeRepository", () => {
         expectedCount: 3,
         expectedClassification: "Go HTTP Idiom",
       },
+      {
+        slug: "git-workflow",
+        expectedCount: 2,
+        expectedClassification: "Workflow Pattern",
+      },
+      {
+        slug: "project-bootstrap",
+        expectedCount: 3,
+        expectedClassification: "Workflow Pattern",
+      },
     ];
 
     let totalPatternCount = 0;
@@ -165,7 +175,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 76);
+    assert.equal(totalPatternCount, 81);
   });
 
   void it("allows later knowledge directories to override built-in slugs and add custom guides", async () => {
@@ -208,7 +218,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 26);
+      assert.equal(summaries.length, 27);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });
