@@ -41,6 +41,17 @@ void describe("xim MCP tools", () => {
     });
     const stateText = stateResponse.content[0]?.text ?? "";
     assert.match(stateText, /## State \[GoF Behavioral\] \(matched:/);
+
+    const archResponse = await tool.execute({
+      taskOrSmell:
+        "project structure hard to read jumping across many technical folders multi-domain application",
+    });
+    const archText = archResponse.content[0]?.text ?? "";
+    assert.match(
+      archText,
+      /## Modular Monolith \(Package by Feature\) \[Architectural Style\] \(matched:/,
+    );
+    assert.match(archText, /`architectural-styles`/);
   });
 
   void it("lists and fetches multiple playbooks in a single call", async () => {
