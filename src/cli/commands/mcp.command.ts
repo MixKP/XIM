@@ -1,10 +1,11 @@
 import type { ConfigLoader } from "../../domain/config.js";
-import type { GitCommitGatewayFactory } from "../../domain/git-commit.js";
+import type { GitWorkflowGatewayFactory } from "../../domain/git-commit.js";
 import type { KnowledgeRepositoryFactory } from "../../domain/knowledge.js";
 import type { ProjectStackDetector } from "../../domain/project-stack.js";
 import { CreateCommitTool } from "../../mcp/tools/create-commit.tool.js";
 import { GetKnowledgeTool } from "../../mcp/tools/get-knowledge.tool.js";
 import { ListKnowledgeTool } from "../../mcp/tools/list-knowledge.tool.js";
+import { MergeBranchTool } from "../../mcp/tools/merge-branch.tool.js";
 import { RecommendPatternTool } from "../../mcp/tools/recommend-pattern.tool.js";
 import { createXimMcpServer, startStdioMcpServer } from "../../mcp/xim-mcp.server.js";
 import type { CliCommand } from "../cli-command.js";
@@ -17,13 +18,13 @@ export class McpCommand implements CliCommand {
 
   private readonly configLoader: ConfigLoader;
   private readonly createKnowledgeRepository: KnowledgeRepositoryFactory;
-  private readonly createGitGateway: GitCommitGatewayFactory;
+  private readonly createGitGateway: GitWorkflowGatewayFactory;
   private readonly stackDetector?: ProjectStackDetector;
 
   public constructor(
     configLoader: ConfigLoader,
     createKnowledgeRepository: KnowledgeRepositoryFactory,
-    createGitGateway: GitCommitGatewayFactory,
+    createGitGateway: GitWorkflowGatewayFactory,
     stackDetector?: ProjectStackDetector,
   ) {
     this.configLoader = configLoader;
@@ -55,6 +56,7 @@ export class McpCommand implements CliCommand {
       new GetKnowledgeTool(repository),
       new RecommendPatternTool(repository, this.stackDetector),
       new CreateCommitTool(gitGateway),
+      new MergeBranchTool(gitGateway),
     ];
 
     const server = createXimMcpServer(config, tools);

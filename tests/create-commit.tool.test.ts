@@ -119,4 +119,52 @@ void describe("CreateCommitTool (xim_create_commit)", () => {
       await rm(repoDir, { recursive: true, force: true });
     }
   });
+
+  void it("branches new features from dev and blocks dirty branching from diverged sibling branches", async () => {
+    const repoDir = await createTempRepoWithMainAndDev();
+    try {
+      const tool = new CreateCommitTool(new GitCliGateway(TEST_WORKFLOW_CONFIG));
+      const devSha = await runGit(repoDir, ["rev-parse", "dev"]);
+
+      await writeFile(path.join(repoDir, "first.ts"), "export const first = 1;\n", "utf8");
+      const firstCommit = await tool.execute({
+        cwd: repoDir,
+        branch: "feat/first-slice",
+        type: "feat",
+        subject: "add first slice",
+      });
+      assert.equal(firstCommit.isError, undefined);
+
+      await writeFile(path.join(repoDir, "dirty.ts"), "export const dirty = true;\n", "utf8");
+      const dirtyBranchAttempt = await tool.execute({
+        cwd: repoDir,
+        branch: "feat/second-slice",
+        type: "feat",
+        subject: "attempt dirty branch from sibling",
+      });
+      assert.equal(dirtyBranchAttempt.isError, true);
+      assert.match(
+        dirtyBranchAttempt.content[0]?.text ?? "",
+        /Cannot create 'feat\/second-slice' from 'feat\/first-slice' with uncommitted changes/,
+      );
+
+      await rm(path.join(repoDir, "dirty.ts"));
+      const cleanBranchAttempt = await tool.execute({
+        cwd: repoDir,
+        branch: "feat/second-slice",
+        type: "feat",
+        subject: "clean branch from dev",
+      });
+      assert.equal(cleanBranchAttempt.isError, undefined);
+      assert.equal(
+        cleanBranchAttempt.content[0]?.text,
+        "noop [feat/second-slice] nothing to commit",
+      );
+
+      const secondBranchSha = await runGit(repoDir, ["rev-parse", "feat/second-slice"]);
+      assert.equal(secondBranchSha, devSha);
+    } finally {
+      await rm(repoDir, { recursive: true, force: true });
+    }
+  });
 });

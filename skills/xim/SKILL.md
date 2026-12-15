@@ -31,8 +31,10 @@ Before committing:
 2. Confirm I/O and framework details stay behind adapter boundaries, not inside domain logic.
 3. Run the project's quality gates (`typecheck`, `lint`, `format`, and `test`) and verify they pass cleanly.
 
-## 4. Zero-Token Git & PR Discipline
+## 4. Zero-Token Git, Rebase-Merge & Parallel Sub-Agent Discipline
 
 1. Always branch `feat/<feature-name>` (or `fix/...`, `refactor/...`) from `dev`—never commit directly to `main` or `dev`.
-2. Commit in **one single call** via `xim_create_commit` (do not run multi-step `git status`/`git add`/`cz`/`git log` shell loops).
-3. Promote work in two PR stages: open PR `feat/<feature-name>` -> `dev`, verify `dev`, then open PR `dev` -> `main`.
+2. When running multiple sub-agents in parallel, isolate each sub-agent in its own working tree off `dev` (`Workspace: "share"` or `git worktree add -b feat/<slice> <dir> dev`) so concurrent writers never collide.
+3. Commit in **one single call** via `xim_create_commit` (do not run multi-step `git status`/`git add`/`cz`/`git log` shell loops).
+4. As soon as quality gates pass, immediately call **`xim_merge_branch`** to rebase onto `dev` and fast-forward merge into `dev` (or merge PR targeting `dev` with **Rebase and merge** on GitHub remotes), keeping `dev` linear and up to date.
+5. **Never merge into `main`**—stop at `dev` so the human developer can review `dev` and perform the final `dev -> main` PR Rebase & Merge.
