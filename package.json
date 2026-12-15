@@ -1,7 +1,7 @@
 {
   "name": "xim",
   "version": "0.1.0",
-  "description": "TypeScript MCP server, CLI, and engineering playbooks for Clean Architecture, GoF Design Patterns, TDD, and Git workflows",
+  "description": "MCP tools and skill for developing software like a software engineer",
   "license": "MIT",
   "author": "MixKP",
   "type": "module",
