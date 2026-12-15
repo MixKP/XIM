@@ -1,8 +1,8 @@
 ---
-title: Pragmatic Clean Code Architecture
+title: Pragmatic Clean Code Architecture & Project Structure
 category: architecture
-tags: [clean-code, architecture, boundaries, solid, testing, enterprise-patterns]
-summary: Lightweight 3-layer Clean Architecture boundaries plus non-GoF Architectural Patterns (Repository, Registry, Composition Root).
+tags: [clean-code, architecture, project-structure, boundaries, solid, testing, enterprise-patterns]
+summary: Macro-architecture decision router (folder readability, dependency direction, Package by Layer vs Feature) plus non-GoF tactical patterns (Repository, Registry, Composition Root).
 isCore: true
 patterns:
   - patternName: Repository
@@ -36,26 +36,29 @@ patterns:
     stopRule: Do not install a heavy DI container framework unless the application genuinely needs runtime reflection or scoped request graphs.
 ---
 
-# Pragmatic Clean Code Architecture
+# Pragmatic Clean Code Architecture & Project Structure
 
-Keep the dependency graph shallow and strictly directional so changes stay localized.
+Design operates at three distinct scales—never use a Micro pattern to solve a Macro structure problem:
 
-## Three Lightweight Layers
+1. **Macro (Software Architecture):** Folder topology, module boundaries, and dependency direction (`architectural-styles`).
+2. **Micro (22 GoF Design Patterns):** Class and object collaboration inside a module (`design-pattern-selector`).
+3. **Line (Clean Code & Naming):** File naming, identifier clarity, and anti-slop guardrails (`naming-conventions`, `anti-slop-guardrails`).
 
-1. **`domain/` (Pure Core):**
-   - Domain entities, value types, and boundary ports (interfaces).
-   - Zero imports from `node:fs`, HTTP clients, CLI parsers, or MCP/web frameworks.
-2. **`adapters/` (Infrastructure, Repositories & Strategies):**
-   - Concrete implementations of domain ports (filesystem repositories, JSON config loaders, client installer strategies, git gateways).
-   - Translates external data formats into validated domain types at the edge.
-3. **`mcp/` & `cli/` (Delivery Layers):**
-   - Thin entry points that parse inputs, invoke domain ports, and format outputs.
-   - Multiple delivery channels (such as CLI and MCP) share the exact same domain and adapters with zero duplicated logic.
-4. **`bin.ts` / `index.ts` (Composition Root):**
-   - The single place that instantiates concrete adapters and injects them into delivery handlers.
+## 1. Folder Partitioning (Solving "Hard-to-Read Project Structure")
 
-## Pragmatic Rules
+- **Package by Layer (Technical-First):** Group top-level folders by technical role (`domain/`, `adapters/`, `cli/`, `mcp/`).
+  - _Best for:_ Libraries, CLIs, and single-domain services under ~25–30 files.
+- **Package by Feature / Component (Domain-First / Screaming Architecture):** Group top-level folders by business capability (`modules/orders/`, `modules/billing/`, or `features/place-order/`).
+  - _Best for:_ Multi-feature applications where opening the repository should immediately reveal **what the system does**, not just which design patterns it uses.
+- Fetch **`architectural-styles`** via `xim_get_knowledge` for the 6 canonical styles (_Layered, Hexagonal, Clean/Onion, Modular Monolith, Vertical Slice, Event-Driven/Microservices_) and copy-ready folder blueprints.
 
-- **Separate GoF vs Architectural Patterns:** Keep classic GoF Design Patterns (`creational-patterns`, `structural-patterns`, `behavioral-patterns`) distinct from Enterprise/Architectural patterns (`Repository`, `Registry`, `Composition Root`) so terminology stays globally accurate.
-- **Single Domain Model:** Avoid mapping the same record across 4 identical DTO classes (`FileDto -> DomainEntity -> ServiceDto -> ResponseDto`). Validate at the edge, carry the domain model through, and format once at output.
-- **Test Behavior, Not Wiring:** Write fast tests against real temp directories or in-memory fakes for domain/adapter contracts.
+## 2. Four Universal Project Readability Rules
+
+1. **Inward Dependency Direction:** Domain policy never imports from `node:fs`, HTTP/web frameworks, CLI parsers, or database drivers. Dependencies point inward toward stable business rules.
+2. **Explicit Module Public API:** In multi-module codebases, sibling modules may import **only** from another module's public entry (`index.ts`), never from its internal `adapters/` or private files.
+3. **Shallow Directory Depth:** Keep folder nesting shallow (typically <= 3–4 levels from `src/`). Ban generic junk folders (`utils/`, `helpers/`, `common/`, `misc/`).
+4. **Proportional Ceremony:** Do not force identical 5-layer boilerplate or 4 redundant DTO mappers onto simple read queries. Validate at the edge, carry the domain model through, and format once at output.
+
+## 3. Separate GoF vs Architectural Patterns
+
+Keep classic GoF Design Patterns (`creational-patterns`, `structural-patterns`, `behavioral-patterns`) distinct from Architectural Styles (`architectural-styles`) and Tactical Enterprise Patterns (`Repository`, `Registry`, `Composition Root`) so every developer and AI agent shares globally accurate terminology.

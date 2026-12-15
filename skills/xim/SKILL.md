@@ -11,12 +11,13 @@ description: >-
 
 Follow this workflow before writing, refactoring, or committing production code to eliminate AI slop and minimize token waste.
 
-## 1. Match the Problem to a Pattern First
+## 1. Match the Problem to an Architecture or Pattern First
 
-Call `xim_recommend_pattern` with a short description of the task, axis of variation, or code smell (for example: `"adding multiple client target installers without growing if-else chains"`).
+Call `xim_recommend_pattern` with a short description of the task, project structure challenge, axis of variation, or code smell:
 
-- Review the recommended Design Pattern(s) **and their YAGNI Stop-Rule**.
-- Do not introduce a pattern if the Stop-Rule applies.
+- **Macro (folder & module structure):** matches canonical Architectural Styles in `architectural-styles` (_Layered, Hexagonal, Clean/Onion, Modular Monolith, Vertical Slice, Microservices_).
+- **Micro (class & function design):** matches canonical 22 GoF Design Patterns (`creational-patterns`, `structural-patterns`, `behavioral-patterns`) and Tactical Enterprise patterns (`clean-code-architecture`).
+- Always review the returned **YAGNI Stop-Rule**—do not introduce a layer or pattern if the Stop-Rule applies.
 
 ## 2. Load Only the Relevant Playbooks
 
