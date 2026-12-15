@@ -46,11 +46,14 @@ export class RecommendPatternTool implements McpTool {
       lines.push("No structured pattern rules are currently defined in configured knowledgeDirs.");
     } else {
       for (const recommendation of recommendations.slice(0, 4)) {
+        const classificationBadge = recommendation.classification
+          ? ` [${recommendation.classification}]`
+          : "";
         const signalsText =
           recommendation.matchedSignals.length > 0
             ? ` (matched: ${recommendation.matchedSignals.join(", ")})`
             : "";
-        lines.push(`## ${recommendation.patternName}${signalsText}`);
+        lines.push(`## ${recommendation.patternName}${classificationBadge}${signalsText}`);
         lines.push(`- **When to use:** ${recommendation.whenToUse}`);
         lines.push(`- **YAGNI Stop-Rule:** ${recommendation.stopRule}`);
         lines.push(`- **Source playbook:** \`${recommendation.sourceSlug}\``);

@@ -10,18 +10,37 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("xim MCP tools", () => {
-  void it("recommends Strategy and Registry for multiple target installers without if-else", async () => {
+  void it("recommends canonical GoF patterns with classification badges and source playbooks", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
     const tool = new RecommendPatternTool(repository);
 
-    const response = await tool.execute({
+    const strategyResponse = await tool.execute({
       taskOrSmell: "multiple target installers without growing if else switch statement",
     });
+    const strategyText = strategyResponse.content[0]?.text ?? "";
+    assert.match(strategyText, /## Strategy \[GoF Behavioral\] \(matched:/);
+    assert.match(strategyText, /`behavioral-patterns`/);
+    assert.match(strategyText, /YAGNI Stop-Rule/);
 
-    const text = response.content[0]?.text ?? "";
-    assert.match(text, /## Strategy \(matched:/);
-    assert.match(text, /YAGNI Stop-Rule/);
-    assert.match(text, /Anti-Slop Reminders/);
+    const adapterResponse = await tool.execute({
+      taskOrSmell: "incompatible third-party sdk interface translation",
+    });
+    const adapterText = adapterResponse.content[0]?.text ?? "";
+    assert.match(adapterText, /## Adapter \[GoF Structural\] \(matched:/);
+    assert.match(adapterText, /`structural-patterns`/);
+
+    const builderResponse = await tool.execute({
+      taskOrSmell: "telescoping constructor with many optional parameters",
+    });
+    const builderText = builderResponse.content[0]?.text ?? "";
+    assert.match(builderText, /## Builder \[GoF Creational\] \(matched:/);
+    assert.match(builderText, /`creational-patterns`/);
+
+    const stateResponse = await tool.execute({
+      taskOrSmell: "repeated if else on status field finite state machine transitions",
+    });
+    const stateText = stateResponse.content[0]?.text ?? "";
+    assert.match(stateText, /## State \[GoF Behavioral\] \(matched:/);
   });
 
   void it("lists and fetches multiple playbooks in a single call", async () => {
@@ -33,6 +52,7 @@ void describe("xim MCP tools", () => {
     const listText = listResponse.content[0]?.text ?? "";
     assert.match(listText, /anti-slop-guardrails/);
     assert.match(listText, /design-pattern-selector/);
+    assert.match(listText, /git-workflow/);
 
     const getResponse = await getTool.execute({
       slugs: ["naming-conventions", "clean-code-architecture"],

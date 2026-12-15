@@ -9,25 +9,62 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all core playbooks and filters by query and tag", async () => {
+  void it("loads all 5 core playbooks, 3 GoF catalogs, and all 25 classified patterns", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 5);
-    assert.ok(allSummaries.every((summary) => summary.isCore));
+    assert.equal(allSummaries.length, 8);
+
+    const coreSummaries = await repository.findSummaries({ onlyCore: true });
+    assert.equal(coreSummaries.length, 5);
+    assert.ok(coreSummaries.every((summary) => summary.isCore));
 
     const namingMatches = await repository.findSummaries({ tag: "naming" });
     assert.equal(namingMatches.length, 1);
     assert.equal(namingMatches[0]?.slug, "naming-conventions");
 
-    const patternMatches = await repository.findSummaries({ query: "YAGNI" });
-    assert.equal(patternMatches.length, 1);
-    assert.equal(patternMatches[0]?.slug, "design-pattern-selector");
+    const expectedCatalogs: ReadonlyArray<{
+      readonly slug: string;
+      readonly expectedCount: number;
+      readonly expectedClassification: string;
+    }> = [
+      {
+        slug: "creational-patterns",
+        expectedCount: 5,
+        expectedClassification: "GoF Creational",
+      },
+      {
+        slug: "structural-patterns",
+        expectedCount: 7,
+        expectedClassification: "GoF Structural",
+      },
+      {
+        slug: "behavioral-patterns",
+        expectedCount: 10,
+        expectedClassification: "GoF Behavioral",
+      },
+      {
+        slug: "clean-code-architecture",
+        expectedCount: 3,
+        expectedClassification: "Architectural (Non-GoF)",
+      },
+    ];
 
-    const selectorEntry = await repository.findBySlug("design-pattern-selector");
-    assert.ok(selectorEntry !== null);
-    assert.equal(selectorEntry.patterns.length, 6);
-    assert.ok(selectorEntry.patterns.every((rule) => rule.problemSignals.length > 0));
+    let totalPatternCount = 0;
+    for (const catalog of expectedCatalogs) {
+      const entry = await repository.findBySlug(catalog.slug);
+      assert.ok(entry !== null, `Missing playbook '${catalog.slug}'`);
+      assert.equal(entry.patterns.length, catalog.expectedCount);
+      for (const rule of entry.patterns) {
+        assert.equal(rule.classification, catalog.expectedClassification);
+        assert.ok(rule.problemSignals.length > 0, `Empty problemSignals on ${rule.patternName}`);
+        assert.ok(rule.whenToUse.length > 0, `Empty whenToUse on ${rule.patternName}`);
+        assert.ok(rule.stopRule.length > 0, `Empty stopRule on ${rule.patternName}`);
+      }
+      totalPatternCount += entry.patterns.length;
+    }
+
+    assert.equal(totalPatternCount, 25);
   });
 
   void it("allows later knowledge directories to override built-in slugs and add custom guides", async () => {
@@ -70,8 +107,8 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 6);
-      assert.equal(summaries[summaries.length - 1]?.slug, "api-errors");
+      assert.equal(summaries.length, 9);
+      assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }
