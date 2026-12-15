@@ -3,6 +3,24 @@
   "version": "0.1.0",
   "description": "Configurable anti-slop engineering skills and MCP tools powered by Clean Code & Design Patterns",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MixKP/XIM.git"
+  },
+  "homepage": "https://github.com/MixKP/XIM#readme",
+  "bugs": {
+    "url": "https://github.com/MixKP/XIM/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "ai-skills",
+    "clean-code",
+    "design-patterns",
+    "tdd",
+    "anti-slop",
+    "typescript"
+  ],
   "bin": {
     "xim": "./dist/bin.js"
   },
