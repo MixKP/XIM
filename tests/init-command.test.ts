@@ -3,6 +3,7 @@ import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promise
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { isPlainRecord, readValidatedJsonObject } from "../src/adapters/filesystem-path.js";
 import { AntigravityPluginInstallerStrategy } from "../src/adapters/installers/antigravity-plugin.strategy.js";
 import { ClientInstallerRegistry } from "../src/adapters/installers/client-installer.registry.js";
 import { McpAndSkillInstallerStrategy } from "../src/adapters/installers/mcp-and-skill.strategy.js";
@@ -84,11 +85,11 @@ void describe("InitCommand", () => {
       assert.equal(await exists(pluginManifestPath), true);
       assert.equal(await exists(pluginSkillPath), true);
 
-      const mergedMcpJson = JSON.parse(await readFile(existingMcpPath, "utf8")) as {
-        mcpServers: Record<string, unknown>;
-      };
-      assert.ok(mergedMcpJson.mcpServers["ui-skills"]);
-      assert.ok(mergedMcpJson.mcpServers["xim"]);
+      const mergedMcpJson = await readValidatedJsonObject(existingMcpPath);
+      const serversRaw = mergedMcpJson["mcpServers"];
+      assert.ok(isPlainRecord(serversRaw));
+      assert.ok(serversRaw["ui-skills"]);
+      assert.ok(serversRaw["xim"]);
 
       const claudeSkillPath = path.join(tempWorkspace, ".claude", "skills", "xim", "SKILL.md");
       assert.equal(await exists(claudeSkillPath), true);

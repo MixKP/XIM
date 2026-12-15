@@ -1,6 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import type { KnowledgeCategory, KnowledgeRepository } from "../../domain/knowledge.js";
+import {
+  KNOWLEDGE_CATEGORIES,
+  type KnowledgeCategory,
+  type KnowledgeRepository,
+} from "../../domain/knowledge.js";
 import type { McpTextResponse, McpTool } from "../mcp-tool.js";
 
 export interface ListKnowledgeInput {
@@ -31,18 +35,7 @@ export class ListKnowledgeTool implements McpTool {
             .string()
             .optional()
             .describe("Optional search phrase matching slug, title, summary, or tags."),
-          category: z
-            .enum([
-              "anti-slop",
-              "architecture",
-              "design-pattern",
-              "naming",
-              "principle",
-              "workflow",
-              "general",
-            ])
-            .optional()
-            .describe("Optional category filter."),
+          category: z.enum(KNOWLEDGE_CATEGORIES).optional().describe("Optional category filter."),
           tag: z.string().optional().describe("Optional exact tag filter."),
           onlyCore: z
             .boolean()

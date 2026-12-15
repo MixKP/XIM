@@ -1,7 +1,24 @@
 import type { XimConfig } from "./config.js";
 
-export type KnowledgeCategory =
-  "anti-slop" | "architecture" | "design-pattern" | "naming" | "principle" | "workflow" | "general";
+export const KNOWLEDGE_CATEGORIES = [
+  "anti-slop",
+  "architecture",
+  "design-pattern",
+  "framework",
+  "language",
+  "naming",
+  "principle",
+  "workflow",
+  "general",
+] as const;
+
+export type KnowledgeCategory = (typeof KNOWLEDGE_CATEGORIES)[number];
+
+const KNOWLEDGE_CATEGORY_SET: ReadonlySet<string> = new Set(KNOWLEDGE_CATEGORIES);
+
+export function isKnowledgeCategory(value: string): value is KnowledgeCategory {
+  return KNOWLEDGE_CATEGORY_SET.has(value);
+}
 
 export interface PatternRule {
   readonly patternName: string;

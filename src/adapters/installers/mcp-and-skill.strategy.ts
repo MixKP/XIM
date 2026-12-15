@@ -29,9 +29,9 @@ export class McpAndSkillInstallerStrategy implements ClientInstallerStrategy {
 
   public async install(context: InstallContext): Promise<InstallResult> {
     const { scopedConfig } = context;
-    if (!scopedConfig.mcpConfigPath || !scopedConfig.skillDir) {
+    if (scopedConfig.mode !== "mcp-and-skill") {
       throw new Error(
-        `Target '${context.targetName}' (${context.scope}) is missing mcpConfigPath or skillDir.`,
+        `Target '${context.targetName}' (${context.scope}) expected mode 'mcp-and-skill', received '${scopedConfig.mode}'.`,
       );
     }
 

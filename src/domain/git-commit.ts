@@ -27,13 +27,20 @@ export interface CommitRequest {
   readonly files?: readonly string[];
 }
 
-export interface CommitOutcome {
-  readonly status: "committed" | "noop";
-  readonly branch: string;
-  readonly shortSha?: string;
-  readonly header: string;
-  readonly stagedFileCount: number;
-}
+export type CommitOutcome =
+  | {
+      readonly status: "committed";
+      readonly branch: string;
+      readonly shortSha: string;
+      readonly header: string;
+      readonly stagedFileCount: number;
+    }
+  | {
+      readonly status: "noop";
+      readonly branch: string;
+      readonly header: string;
+      readonly stagedFileCount: 0;
+    };
 
 export interface FormattedCommitMessage {
   readonly header: string;

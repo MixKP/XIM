@@ -1,12 +1,17 @@
 import type { ConfigLoader } from "../../domain/config.js";
-import type { KnowledgeRepositoryFactory } from "../../domain/knowledge.js";
+import {
+  isKnowledgeCategory,
+  KNOWLEDGE_CATEGORIES,
+  type KnowledgeCategory,
+  type KnowledgeRepositoryFactory,
+} from "../../domain/knowledge.js";
 import type { CliCommand } from "../cli-command.js";
 import { readRequiredFlagValue } from "../cli-flag-reader.js";
 
 export class ListCommand implements CliCommand {
   public readonly name = "list";
   public readonly description = "List or search available xim knowledge playbooks";
-  public readonly usage = "list [query] [--core] [--tag <tag>]";
+  public readonly usage = "list [query] [--core] [--category <cat>] [--tag <tag>]";
 
   private readonly configLoader: ConfigLoader;
   private readonly createKnowledgeRepository: KnowledgeRepositoryFactory;
@@ -22,6 +27,7 @@ export class ListCommand implements CliCommand {
   public async execute(args: readonly string[]): Promise<number> {
     let queryParts: string[] = [];
     let isCoreOnly = false;
+    let category: KnowledgeCategory | undefined;
     let tag: string | undefined;
     let configPath: string | undefined;
 
@@ -30,6 +36,13 @@ export class ListCommand implements CliCommand {
         const token = args[index];
         if (token === "--core") {
           isCoreOnly = true;
+        } else if (token === "--category") {
+          const rawCategory = readRequiredFlagValue(args, index, "--category");
+          if (!isKnowledgeCategory(rawCategory)) {
+            throw new Error(`--category must be one of: ${KNOWLEDGE_CATEGORIES.join(", ")}`);
+          }
+          category = rawCategory;
+          index += 1;
         } else if (token === "--tag") {
           tag = readRequiredFlagValue(args, index, "--tag");
           index += 1;
@@ -51,6 +64,7 @@ export class ListCommand implements CliCommand {
     const queryText = queryParts.join(" ").trim();
     const summaries = await repository.findSummaries({
       query: queryText.length > 0 ? queryText : undefined,
+      category,
       tag,
       onlyCore: isCoreOnly,
     });
