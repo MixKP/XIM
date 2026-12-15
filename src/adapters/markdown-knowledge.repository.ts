@@ -154,8 +154,18 @@ export class MarkdownKnowledgeRepository implements KnowledgeRepository {
           }
         }
 
+        if (rule.classification !== undefined) {
+          const classificationTokens = tokenizeText(rule.classification);
+          for (const token of classificationTokens) {
+            if (queryTokens.has(token)) {
+              score += 1;
+            }
+          }
+        }
+
         const recommendation: PatternRecommendation = {
           patternName: rule.patternName,
+          classification: rule.classification,
           matchedSignals,
           whenToUse: rule.whenToUse,
           stopRule: rule.stopRule,

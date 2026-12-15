@@ -3,6 +3,7 @@ export type KnowledgeCategory =
 
 export interface PatternRule {
   readonly patternName: string;
+  readonly classification?: string;
   readonly problemSignals: readonly string[];
   readonly whenToUse: string;
   readonly stopRule: string;
@@ -33,6 +34,7 @@ export interface KnowledgeSearchQuery {
 
 export interface PatternRecommendation {
   readonly patternName: string;
+  readonly classification?: string;
   readonly matchedSignals: readonly string[];
   readonly whenToUse: string;
   readonly stopRule: string;
