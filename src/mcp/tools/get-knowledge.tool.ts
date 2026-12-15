@@ -6,12 +6,13 @@ import type { McpTextResponse, McpTool } from "../mcp-tool.js";
 export interface GetKnowledgeInput {
   readonly slug?: string;
   readonly slugs?: readonly string[];
+  readonly includeFrontmatter?: boolean;
 }
 
 export class GetKnowledgeTool implements McpTool {
   public readonly name = "xim_get_knowledge";
   public readonly description =
-    "Fetch full markdown content for one or more xim engineering playbooks by slug.";
+    "Fetch playbook markdown content for one or more slugs in one batch (strips YAML frontmatter by default to save tokens).";
 
   private readonly repository: KnowledgeRepository;
 
@@ -34,6 +35,10 @@ export class GetKnowledgeTool implements McpTool {
             .array(z.string().min(1))
             .optional()
             .describe("Multiple playbook slugs to fetch in a single call."),
+          includeFrontmatter: z
+            .boolean()
+            .optional()
+            .describe("If true, include raw YAML frontmatter; defaults to false to save tokens."),
         },
       },
       async (input) => this.execute(input),
@@ -75,9 +80,11 @@ export class GetKnowledgeTool implements McpTool {
       };
     }
 
-    const sections = entries.map(
-      (entry) => `<!-- playbook: ${entry.slug} -->\n${entry.rawMarkdown.trim()}`,
-    );
+    const shouldIncludeFrontmatter = input.includeFrontmatter === true;
+    const sections = entries.map((entry) => {
+      const bodyText = shouldIncludeFrontmatter ? entry.rawMarkdown.trim() : entry.content.trim();
+      return `<!-- playbook: ${entry.slug} (${entry.category}) -->\n${bodyText}`;
+    });
 
     if (missingSlugs.length > 0) {
       sections.push(`Note: Playbook(s) not found: ${missingSlugs.join(", ")}`);

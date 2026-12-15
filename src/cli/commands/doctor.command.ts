@@ -2,6 +2,7 @@ import { access } from "node:fs/promises";
 import path from "node:path";
 import type { ConfigLoader } from "../../domain/config.js";
 import type { KnowledgeRepositoryFactory } from "../../domain/knowledge.js";
+import type { ProjectStackDetector } from "../../domain/project-stack.js";
 import type { CliCommand } from "../cli-command.js";
 import { readRequiredFlagValue } from "../cli-flag-reader.js";
 
@@ -16,29 +17,39 @@ async function checkReadable(targetPath: string): Promise<boolean> {
 
 export class DoctorCommand implements CliCommand {
   public readonly name = "doctor";
-  public readonly description = "Verify xim config, knowledge playbooks, skill template, and build";
-  public readonly usage = "doctor [--config <path>]";
+  public readonly description =
+    "Verify xim config, knowledge frontmatter health, skill template, stack detection, and build";
+  public readonly usage = "doctor [--cwd <dir>] [--config <path>]";
 
   private readonly packageRoot: string;
   private readonly configLoader: ConfigLoader;
   private readonly createKnowledgeRepository: KnowledgeRepositoryFactory;
+  private readonly stackDetector?: ProjectStackDetector;
 
   public constructor(
     packageRoot: string,
     configLoader: ConfigLoader,
     createKnowledgeRepository: KnowledgeRepositoryFactory,
+    stackDetector?: ProjectStackDetector,
   ) {
     this.packageRoot = packageRoot;
     this.configLoader = configLoader;
     this.createKnowledgeRepository = createKnowledgeRepository;
+    this.stackDetector = stackDetector;
   }
 
   public async execute(args: readonly string[]): Promise<number> {
     let configPath: string | undefined;
+    let targetCwd: string | undefined;
+
     try {
       for (let index = 0; index < args.length; index += 1) {
-        if (args[index] === "--config") {
+        const token = args[index];
+        if (token === "--config") {
           configPath = readRequiredFlagValue(args, index, "--config");
+          index += 1;
+        } else if (token === "--cwd") {
+          targetCwd = readRequiredFlagValue(args, index, "--cwd");
           index += 1;
         }
       }
@@ -48,12 +59,15 @@ export class DoctorCommand implements CliCommand {
       return 1;
     }
 
-    const { config, configSourcePath } = await this.configLoader.load(configPath);
+    const workspaceRoot = targetCwd ?? process.cwd();
+    const { config, configSourcePath } = await this.configLoader.load(configPath, workspaceRoot);
     const repository = this.createKnowledgeRepository(config);
     const summaries = await repository.findSummaries();
+    const auditIssues = await repository.auditHealth();
+    const errorIssues = auditIssues.filter((issue) => issue.severity === "error");
+
     const skillTemplatePath = path.join(this.packageRoot, "skills", "xim", "SKILL.md");
     const distBinPath = path.join(this.packageRoot, "dist", "bin.js");
-
     const hasSkillTemplate = await checkReadable(skillTemplatePath);
     const hasDistBin = await checkReadable(distBinPath);
     const mcpEntry = this.configLoader.resolveMcpServerEntry(config);
@@ -66,10 +80,24 @@ export class DoctorCommand implements CliCommand {
       `  Built binary  : ${hasDistBin ? "OK" : "NOT BUILT"} (${distBinPath})`,
       `  Knowledge dirs: ${config.knowledgeDirs.join(", ")}`,
       `  Playbooks     : ${summaries.length} loaded (${summaries.map((item) => item.slug).join(", ")})`,
+      `  Health audit  : ${errorIssues.length === 0 ? "OK (0 issues)" : `FAILED (${errorIssues.length} error(s))`}`,
       `  Targets       : ${Object.keys(config.targets).join(", ")} (default: ${config.defaultTargets.join(", ")} @ ${config.defaultScope})`,
     ];
 
+    if (this.stackDetector !== undefined) {
+      const detected = await this.stackDetector.detect(workspaceRoot);
+      const langsText =
+        detected.languageSlugs.length > 0 ? detected.languageSlugs.join(", ") : "none";
+      const frameworksText =
+        detected.frameworkSlugs.length > 0 ? detected.frameworkSlugs.join(", ") : "none";
+      lines.push(`  Active stack  : languages=[${langsText}] frameworks=[${frameworksText}]`);
+    }
+
+    for (const issue of auditIssues) {
+      lines.push(`  [${issue.severity}] ${issue.slug}: ${issue.message}`);
+    }
+
     process.stdout.write(`${lines.join("\n")}\n`);
-    return hasSkillTemplate && summaries.length > 0 ? 0 : 1;
+    return hasSkillTemplate && summaries.length > 0 && errorIssues.length === 0 ? 0 : 1;
   }
 }

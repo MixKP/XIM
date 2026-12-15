@@ -10,6 +10,9 @@ export interface ParsedKnowledgeMarkdown {
   readonly tags: readonly string[];
   readonly summary: string;
   readonly isCore: boolean;
+  readonly hasFrontmatter: boolean;
+  readonly hasExplicitTitle: boolean;
+  readonly hasValidCategory: boolean;
   readonly patterns: readonly PatternRule[];
   readonly body: string;
 }
@@ -20,6 +23,8 @@ interface MutableTopLevelDraft {
   tags: string[];
   summary: string;
   isCore: boolean;
+  hasExplicitTitle: boolean;
+  hasValidCategory: boolean;
 }
 
 interface MutablePatternDraft {
@@ -54,13 +59,6 @@ function parseInlineStringArray(rawValue: string): string[] {
     .split(",")
     .map((token) => stripQuotes(token))
     .filter((token) => token.length > 0);
-}
-
-function parseCategory(rawCategory: string | undefined): KnowledgeCategory {
-  if (rawCategory !== undefined && isKnowledgeCategory(rawCategory)) {
-    return rawCategory;
-  }
-  return "general";
 }
 
 function splitKeyValue(line: string): { readonly key: string; readonly value: string } | null {
@@ -196,9 +194,17 @@ function parsePatternLines(patternLines: readonly string[]): PatternRule[] {
 
 function applyTopLevelField(draft: MutableTopLevelDraft, key: string, rawValue: string): void {
   if (key === "title") {
-    draft.title = stripQuotes(rawValue);
+    const stripped = stripQuotes(rawValue);
+    if (stripped.length > 0) {
+      draft.title = stripped;
+      draft.hasExplicitTitle = true;
+    }
   } else if (key === "category") {
-    draft.category = parseCategory(stripQuotes(rawValue));
+    const stripped = stripQuotes(rawValue);
+    if (isKnowledgeCategory(stripped)) {
+      draft.category = stripped;
+      draft.hasValidCategory = true;
+    }
   } else if (key === "tags") {
     draft.tags = parseInlineStringArray(rawValue);
   } else if (key === "summary") {
@@ -222,6 +228,9 @@ export function parseKnowledgeMarkdown(
       tags: [],
       summary: "",
       isCore: false,
+      hasFrontmatter: false,
+      hasExplicitTitle: false,
+      hasValidCategory: false,
       patterns: [],
       body: normalized.trim(),
     };
@@ -234,6 +243,8 @@ export function parseKnowledgeMarkdown(
     tags: [],
     summary: "",
     isCore: false,
+    hasExplicitTitle: false,
+    hasValidCategory: false,
   };
   const patternLines: string[] = [];
   let isReadingPatterns = false;
@@ -262,6 +273,9 @@ export function parseKnowledgeMarkdown(
     tags: topLevel.tags,
     summary: topLevel.summary,
     isCore: topLevel.isCore,
+    hasFrontmatter: true,
+    hasExplicitTitle: topLevel.hasExplicitTitle,
+    hasValidCategory: topLevel.hasValidCategory,
     patterns: parsePatternLines(patternLines),
     body: extracted.body,
   };

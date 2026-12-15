@@ -5,6 +5,7 @@ import { AntigravityPluginInstallerStrategy } from "./adapters/installers/antigr
 import { ClientInstallerRegistry } from "./adapters/installers/client-installer.registry.js";
 import { McpAndSkillInstallerStrategy } from "./adapters/installers/mcp-and-skill.strategy.js";
 import { JsonConfigLoader } from "./adapters/json-config.loader.js";
+import { ManifestProjectStackDetector } from "./adapters/manifest-project-stack.detector.js";
 import { MarkdownKnowledgeRepository } from "./adapters/markdown-knowledge.repository.js";
 import { CliRouter } from "./cli/cli-router.js";
 import { CommitCommand } from "./cli/commands/commit.command.js";
@@ -18,6 +19,7 @@ import type { GitWorkflowConfig, XimConfig } from "./domain/config.js";
 async function runCli(): Promise<void> {
   const packageRoot = path.resolve(import.meta.dirname, "..");
   const configLoader = new JsonConfigLoader(packageRoot);
+  const stackDetector = new ManifestProjectStackDetector();
   const installerRegistry = new ClientInstallerRegistry([
     new McpAndSkillInstallerStrategy(),
     new AntigravityPluginInstallerStrategy(),
@@ -29,11 +31,11 @@ async function runCli(): Promise<void> {
 
   const router = new CliRouter([
     new InitCommand({ packageRoot, configLoader, installerRegistry }),
-    new McpCommand(configLoader, createKnowledgeRepository, createGitGateway),
+    new McpCommand(configLoader, createKnowledgeRepository, createGitGateway, stackDetector),
     new CommitCommand(configLoader, createGitGateway),
     new ListCommand(configLoader, createKnowledgeRepository),
     new GetCommand(configLoader, createKnowledgeRepository),
-    new DoctorCommand(packageRoot, configLoader, createKnowledgeRepository),
+    new DoctorCommand(packageRoot, configLoader, createKnowledgeRepository, stackDetector),
   ]);
 
   const exitCode = await router.dispatch(process.argv.slice(2));

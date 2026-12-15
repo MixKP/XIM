@@ -1,14 +1,30 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import type {
+  KnowledgeAuditIssue,
   KnowledgeEntry,
   KnowledgeRepository,
   KnowledgeSearchQuery,
   KnowledgeSummary,
   PatternRecommendation,
   PatternRule,
+  PatternSearchOptions,
 } from "../domain/knowledge.js";
+import { isEntryCompatibleWithStack } from "../domain/project-stack.js";
 import { parseKnowledgeMarkdown } from "./frontmatter-parser.js";
+
+interface FileSnapshot {
+  readonly filePath: string;
+  readonly mtimeMs: number;
+  readonly size: number;
+}
+
+interface LoadedKnowledgeRecord {
+  readonly entry: KnowledgeEntry;
+  readonly hasFrontmatter: boolean;
+  readonly hasExplicitTitle: boolean;
+  readonly hasValidCategory: boolean;
+}
 
 function tokenizeText(input: string): string[] {
   return input
@@ -17,7 +33,7 @@ function tokenizeText(input: string): string[] {
     .filter((token) => token.length >= 2);
 }
 
-async function collectMarkdownFiles(directory: string): Promise<string[]> {
+async function collectMarkdownSnapshots(directory: string): Promise<FileSnapshot[]> {
   let dirEntries;
   try {
     dirEntries = await readdir(directory, { withFileTypes: true });
@@ -25,17 +41,22 @@ async function collectMarkdownFiles(directory: string): Promise<string[]> {
     return [];
   }
 
-  const collected: string[] = [];
+  const collected: FileSnapshot[] = [];
   for (const entry of dirEntries) {
     const fullPath = path.join(directory, entry.name);
     if (entry.isDirectory()) {
-      const nested = await collectMarkdownFiles(fullPath);
+      const nested = await collectMarkdownSnapshots(fullPath);
       collected.push(...nested);
     } else if (entry.isFile() && entry.name.endsWith(".md")) {
-      collected.push(fullPath);
+      const fileStats = await stat(fullPath);
+      collected.push({
+        filePath: fullPath,
+        mtimeMs: fileStats.mtimeMs,
+        size: fileStats.size,
+      });
     }
   }
-  return collected.sort((left, right) => left.localeCompare(right));
+  return collected.sort((left, right) => left.filePath.localeCompare(right.filePath));
 }
 
 function toSummary(entry: KnowledgeEntry): KnowledgeSummary {
@@ -133,9 +154,62 @@ function scorePatternRule(
   };
 }
 
+function auditSingleRecord(record: LoadedKnowledgeRecord): KnowledgeAuditIssue[] {
+  const { entry } = record;
+  const issues: KnowledgeAuditIssue[] = [];
+
+  const pushError = (message: string): void => {
+    issues.push({
+      slug: entry.slug,
+      sourcePath: entry.sourcePath,
+      severity: "error",
+      message,
+    });
+  };
+
+  if (!record.hasFrontmatter) {
+    pushError("Missing YAML frontmatter block.");
+    return issues;
+  }
+  if (!record.hasExplicitTitle) {
+    pushError("Missing explicit 'title' in frontmatter.");
+  }
+  if (!record.hasValidCategory) {
+    pushError("Missing or invalid 'category' in frontmatter.");
+  }
+  if (entry.summary.trim().length === 0) {
+    pushError("Missing 'summary' in frontmatter.");
+  }
+  if (entry.tags.length === 0) {
+    pushError("Missing 'tags' in frontmatter.");
+  }
+  if (entry.content.trim().length === 0) {
+    pushError("Playbook markdown body is empty.");
+  }
+
+  for (const rule of entry.patterns) {
+    if (!rule.classification || rule.classification.trim().length === 0) {
+      pushError(`Pattern '${rule.patternName}' is missing 'classification'.`);
+    }
+    if (rule.problemSignals.length === 0) {
+      pushError(`Pattern '${rule.patternName}' has empty 'problemSignals'.`);
+    }
+    if (rule.whenToUse.trim().length === 0) {
+      pushError(`Pattern '${rule.patternName}' is missing 'whenToUse'.`);
+    }
+    if (rule.stopRule.trim().length === 0) {
+      pushError(`Pattern '${rule.patternName}' is missing 'stopRule'.`);
+    }
+  }
+
+  return issues;
+}
+
 export class MarkdownKnowledgeRepository implements KnowledgeRepository {
   private readonly knowledgeDirs: readonly string[];
   private readonly coreSlugSet: ReadonlySet<string>;
+  private cachedSnapshotKey: string | null = null;
+  private cachedRecords: readonly LoadedKnowledgeRecord[] | null = null;
 
   public constructor(knowledgeDirs: readonly string[], corePlaybookSlugs: readonly string[] = []) {
     this.knowledgeDirs = knowledgeDirs;
@@ -145,19 +219,26 @@ export class MarkdownKnowledgeRepository implements KnowledgeRepository {
   public async findSummaries(
     filter: KnowledgeSearchQuery = {},
   ): Promise<readonly KnowledgeSummary[]> {
-    const entries = await this.loadAllEntries();
-    return entries.filter((entry) => matchesKnowledgeFilter(entry, filter)).map(toSummary);
+    const records = await this.loadAllRecords();
+    return records
+      .map((record) => record.entry)
+      .filter((entry) => matchesKnowledgeFilter(entry, filter))
+      .map(toSummary);
   }
 
   public async findBySlug(slug: string): Promise<KnowledgeEntry | null> {
-    const entries = await this.loadAllEntries();
+    const records = await this.loadAllRecords();
     const normalizedSlug = slug.trim().toLowerCase();
-    return entries.find((entry) => entry.slug.toLowerCase() === normalizedSlug) ?? null;
+    return (
+      records.find((record) => record.entry.slug.toLowerCase() === normalizedSlug)?.entry ?? null
+    );
   }
 
   public async findManyBySlugs(slugs: readonly string[]): Promise<readonly KnowledgeEntry[]> {
-    const entries = await this.loadAllEntries();
-    const entryMap = new Map(entries.map((entry) => [entry.slug.toLowerCase(), entry]));
+    const records = await this.loadAllRecords();
+    const entryMap = new Map(
+      records.map((record) => [record.entry.slug.toLowerCase(), record.entry]),
+    );
     const matched: KnowledgeEntry[] = [];
 
     for (const slug of slugs) {
@@ -170,13 +251,29 @@ export class MarkdownKnowledgeRepository implements KnowledgeRepository {
   }
 
   public async recommendPatterns(
-    problemDescription: string,
+    search: string | PatternSearchOptions,
   ): Promise<readonly PatternRecommendation[]> {
-    const entries = await this.loadAllEntries();
-    const problemLower = problemDescription.toLowerCase();
-    const queryTokens = new Set(tokenizeText(problemDescription));
+    const options: PatternSearchOptions =
+      typeof search === "string" ? { problemDescription: search } : search;
+    const records = await this.loadAllRecords();
 
-    const allRecommendations = entries.flatMap((entry) =>
+    const activeLanguageSlugs = new Set(
+      (options.languageSlugs ?? []).map((slug) => slug.trim().toLowerCase()),
+    );
+    const activeFrameworkSlugs = new Set(
+      (options.frameworkSlugs ?? []).map((slug) => slug.trim().toLowerCase()),
+    );
+
+    const eligibleEntries = records
+      .map((record) => record.entry)
+      .filter((entry) =>
+        isEntryCompatibleWithStack(entry, activeLanguageSlugs, activeFrameworkSlugs),
+      );
+
+    const problemLower = options.problemDescription.toLowerCase();
+    const queryTokens = new Set(tokenizeText(options.problemDescription));
+
+    const allRecommendations = eligibleEntries.flatMap((entry) =>
       entry.patterns.map((rule) => scorePatternRule(rule, entry.slug, problemLower, queryTokens)),
     );
     const matchedRecommendations = allRecommendations.filter((item) => item.score > 0);
@@ -193,36 +290,67 @@ export class MarkdownKnowledgeRepository implements KnowledgeRepository {
     );
   }
 
-  private async loadAllEntries(): Promise<KnowledgeEntry[]> {
-    const bySlug = new Map<string, KnowledgeEntry>();
+  public async auditHealth(): Promise<readonly KnowledgeAuditIssue[]> {
+    const records = await this.loadAllRecords();
+    return records.flatMap(auditSingleRecord);
+  }
+
+  private async loadAllRecords(): Promise<readonly LoadedKnowledgeRecord[]> {
+    const dirSnapshots: Array<{ readonly dir: string; readonly files: readonly FileSnapshot[] }> =
+      [];
 
     for (const dir of this.knowledgeDirs) {
-      const files = await collectMarkdownFiles(dir);
-      for (const filePath of files) {
-        const slug = path.basename(filePath, ".md");
-        const rawMarkdown = await readFile(filePath, "utf8");
+      const files = await collectMarkdownSnapshots(dir);
+      dirSnapshots.push({ dir, files });
+    }
+
+    const snapshotKey = dirSnapshots
+      .map(
+        (group) =>
+          `${group.dir}=>[${group.files.map((item) => `${item.filePath}:${item.mtimeMs}:${item.size}`).join("|")}]`,
+      )
+      .join(";");
+
+    if (this.cachedSnapshotKey === snapshotKey && this.cachedRecords !== null) {
+      return this.cachedRecords;
+    }
+
+    const bySlug = new Map<string, LoadedKnowledgeRecord>();
+    for (const group of dirSnapshots) {
+      for (const fileSnapshot of group.files) {
+        const slug = path.basename(fileSnapshot.filePath, ".md");
+        const rawMarkdown = await readFile(fileSnapshot.filePath, "utf8");
         const parsed = parseKnowledgeMarkdown(rawMarkdown, slug);
 
         bySlug.set(slug, {
-          slug,
-          title: parsed.title,
-          category: parsed.category,
-          tags: parsed.tags,
-          summary: parsed.summary,
-          isCore: parsed.isCore || this.coreSlugSet.has(slug.toLowerCase()),
-          sourcePath: filePath,
-          content: parsed.body,
-          rawMarkdown,
-          patterns: parsed.patterns,
+          hasFrontmatter: parsed.hasFrontmatter,
+          hasExplicitTitle: parsed.hasExplicitTitle,
+          hasValidCategory: parsed.hasValidCategory,
+          entry: {
+            slug,
+            title: parsed.title,
+            category: parsed.category,
+            tags: parsed.tags,
+            summary: parsed.summary,
+            isCore: parsed.isCore || this.coreSlugSet.has(slug.toLowerCase()),
+            sourcePath: fileSnapshot.filePath,
+            content: parsed.body,
+            rawMarkdown,
+            patterns: parsed.patterns,
+          },
         });
       }
     }
 
-    return Array.from(bySlug.values()).sort((left, right) => {
-      if (left.isCore !== right.isCore) {
-        return left.isCore ? -1 : 1;
+    const sortedRecords = Array.from(bySlug.values()).sort((left, right) => {
+      if (left.entry.isCore !== right.entry.isCore) {
+        return left.entry.isCore ? -1 : 1;
       }
-      return left.slug.localeCompare(right.slug);
+      return left.entry.slug.localeCompare(right.entry.slug);
     });
+
+    this.cachedSnapshotKey = snapshotKey;
+    this.cachedRecords = sortedRecords;
+    return sortedRecords;
   }
 }

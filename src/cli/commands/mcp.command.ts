@@ -1,6 +1,7 @@
 import type { ConfigLoader } from "../../domain/config.js";
 import type { GitCommitGatewayFactory } from "../../domain/git-commit.js";
 import type { KnowledgeRepositoryFactory } from "../../domain/knowledge.js";
+import type { ProjectStackDetector } from "../../domain/project-stack.js";
 import { CreateCommitTool } from "../../mcp/tools/create-commit.tool.js";
 import { GetKnowledgeTool } from "../../mcp/tools/get-knowledge.tool.js";
 import { ListKnowledgeTool } from "../../mcp/tools/list-knowledge.tool.js";
@@ -17,15 +18,18 @@ export class McpCommand implements CliCommand {
   private readonly configLoader: ConfigLoader;
   private readonly createKnowledgeRepository: KnowledgeRepositoryFactory;
   private readonly createGitGateway: GitCommitGatewayFactory;
+  private readonly stackDetector?: ProjectStackDetector;
 
   public constructor(
     configLoader: ConfigLoader,
     createKnowledgeRepository: KnowledgeRepositoryFactory,
     createGitGateway: GitCommitGatewayFactory,
+    stackDetector?: ProjectStackDetector,
   ) {
     this.configLoader = configLoader;
     this.createKnowledgeRepository = createKnowledgeRepository;
     this.createGitGateway = createGitGateway;
+    this.stackDetector = stackDetector;
   }
 
   public async execute(args: readonly string[]): Promise<number> {
@@ -49,7 +53,7 @@ export class McpCommand implements CliCommand {
     const tools = [
       new ListKnowledgeTool(repository),
       new GetKnowledgeTool(repository),
-      new RecommendPatternTool(repository),
+      new RecommendPatternTool(repository, this.stackDetector),
       new CreateCommitTool(gitGateway),
     ];
 
