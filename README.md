@@ -4,7 +4,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](https://nodejs.org)
 
-TypeScript MCP server, CLI, and engineering playbooks for structured software development: project scaffolding, Clean Architecture, GoF Design Patterns, stack conventions, TDD, and linear Git workflows.
+MCP tools and skill for developing software like a software engineer.
+
+Instead of letting AI generate ad-hoc code, `xim` guides agents through a real software engineering workflow: bootstrap projects with official CLIs, design around Clean Architecture and GoF patterns, follow stack conventions, write tests first (TDD), and ship through linear `dev -> main` Git branches.
 
 ## Install
 
