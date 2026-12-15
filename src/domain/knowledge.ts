@@ -8,6 +8,7 @@ export const KNOWLEDGE_CATEGORIES = [
   "language",
   "naming",
   "principle",
+  "testing",
   "workflow",
   "general",
 ] as const;
