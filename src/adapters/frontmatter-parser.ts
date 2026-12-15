@@ -21,6 +21,7 @@ export interface ParsedKnowledgeMarkdown {
 
 interface MutablePatternDraft {
   patternName?: string;
+  classification?: string;
   problemSignals?: string[];
   whenToUse?: string;
   stopRule?: string;
@@ -65,6 +66,7 @@ function finalizePatternDraft(draft: MutablePatternDraft | null): PatternRule | 
   }
   return {
     patternName: draft.patternName,
+    classification: draft.classification,
     problemSignals: draft.problemSignals ?? [],
     whenToUse: draft.whenToUse ?? "",
     stopRule: draft.stopRule ?? "",
@@ -155,9 +157,12 @@ export function parseKnowledgeMarkdown(
         if (colonIdx !== -1) {
           const fieldKey = trimmed.slice(0, colonIdx).trim();
           const fieldValue = trimmed.slice(colonIdx + 1).trim();
-          if (fieldKey === "problemSignals" && fieldValue.length === 0) {
+          if (
+            fieldKey === "problemSignals" &&
+            (fieldValue.length === 0 || (fieldValue.startsWith("[") && !fieldValue.endsWith("]")))
+          ) {
             isReadingMultiLineSignals = true;
-            multiLineSignalsBuffer = [];
+            multiLineSignalsBuffer = fieldValue.length > 0 ? [fieldValue] : [];
           } else {
             applyPatternField(currentPattern, fieldKey, fieldValue);
           }
@@ -220,6 +225,8 @@ function applyPatternField(
 ): void {
   if (fieldKey === "patternName") {
     draft.patternName = stripQuotes(rawFieldValue);
+  } else if (fieldKey === "classification") {
+    draft.classification = stripQuotes(rawFieldValue);
   } else if (fieldKey === "problemSignals") {
     draft.problemSignals = parseInlineStringArray(rawFieldValue);
   } else if (fieldKey === "whenToUse") {
