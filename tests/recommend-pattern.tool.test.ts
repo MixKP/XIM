@@ -94,6 +94,36 @@ void describe("xim MCP tools", () => {
     const goText = goResponse.content[0]?.text ?? "";
     assert.match(goText, /## Consumer-Defined Small Interfaces \[Go Idiom\]/);
     assert.match(goText, /`go-best-practices`/);
+
+    const vueResponse = await tool.execute({
+      taskOrSmell: "destructuring pinia store breaking reactivity vue watch mutating ref",
+    });
+    const vueText = vueResponse.content[0]?.text ?? "";
+    assert.match(vueText, /\[Vue Idiom\]/);
+    assert.match(vueText, /`vue-best-practices`/);
+
+    const angularResponse = await tool.execute({
+      taskOrSmell: "legacy angular ngModule boilerplate ngIf ngFor manual subscribe memory leak",
+    });
+    const angularText = angularResponse.content[0]?.text ?? "";
+    assert.match(angularText, /\[Angular Idiom\]/);
+    assert.match(angularText, /`angular-best-practices`/);
+
+    const springResponse = await tool.execute({
+      taskOrSmell:
+        "returning jpa entity directly from spring RestController Autowired field injection",
+    });
+    const springText = springResponse.content[0]?.text ?? "";
+    assert.match(springText, /\[Spring Boot Idiom\]/);
+    assert.match(springText, /`spring-boot-best-practices`/);
+
+    const fastApiResponse = await tool.execute({
+      taskOrSmell:
+        "blocking requests.get sync db call inside fastapi async def freezing event loop",
+    });
+    const fastApiText = fastApiResponse.content[0]?.text ?? "";
+    assert.match(fastApiText, /\[FastAPI Idiom\]/);
+    assert.match(fastApiText, /`fastapi-best-practices`/);
   });
 
   void it("lists and fetches multiple playbooks in a single call", async () => {
