@@ -1,29 +1,27 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type {
   ClientInstallerStrategy,
   InstallContext,
   InstallResult,
 } from "../../domain/installer.js";
+import { isPlainRecord, readValidatedJsonObject, resolveUserPath } from "../filesystem-path.js";
 
-function resolveTargetPath(rawPath: string, workspaceRoot: string, homeDir: string): string {
-  if (rawPath.startsWith("~/")) {
-    return path.join(homeDir, rawPath.slice(2));
-  }
-  return path.isAbsolute(rawPath) ? rawPath : path.resolve(workspaceRoot, rawPath);
-}
+function mergeMcpServerEntry(
+  existingConfig: Record<string, unknown>,
+  serverName: string,
+  mcpEntry: InstallContext["mcpEntry"],
+): Record<string, unknown> {
+  const existingServersRaw = existingConfig["mcpServers"];
+  const existingServers = isPlainRecord(existingServersRaw) ? existingServersRaw : {};
 
-async function readExistingJsonObject(filePath: string): Promise<Record<string, unknown>> {
-  try {
-    const raw = await readFile(filePath, "utf8");
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>;
-    }
-    return {};
-  } catch {
-    return {};
-  }
+  return {
+    ...existingConfig,
+    mcpServers: {
+      ...existingServers,
+      [serverName]: mcpEntry,
+    },
+  };
 }
 
 export class McpAndSkillInstallerStrategy implements ClientInstallerStrategy {
@@ -37,34 +35,24 @@ export class McpAndSkillInstallerStrategy implements ClientInstallerStrategy {
       );
     }
 
-    const resolvedMcpPath = resolveTargetPath(
+    const resolvedMcpPath = resolveUserPath(
       scopedConfig.mcpConfigPath,
       context.workspaceRoot,
       context.homeDir,
     );
     const resolvedSkillPath = path.join(
-      resolveTargetPath(scopedConfig.skillDir, context.workspaceRoot, context.homeDir),
+      resolveUserPath(scopedConfig.skillDir, context.workspaceRoot, context.homeDir),
       context.serverName,
       "SKILL.md",
     );
 
     if (!context.isDryRun) {
-      const existingConfig = await readExistingJsonObject(resolvedMcpPath);
-      const existingServersRaw = existingConfig["mcpServers"];
-      const existingServers =
-        typeof existingServersRaw === "object" &&
-        existingServersRaw !== null &&
-        !Array.isArray(existingServersRaw)
-          ? (existingServersRaw as Record<string, unknown>)
-          : {};
-
-      const updatedConfig: Record<string, unknown> = {
-        ...existingConfig,
-        mcpServers: {
-          ...existingServers,
-          [context.serverName]: context.mcpEntry,
-        },
-      };
+      const existingConfig = await readValidatedJsonObject(resolvedMcpPath);
+      const updatedConfig = mergeMcpServerEntry(
+        existingConfig,
+        context.serverName,
+        context.mcpEntry,
+      );
 
       await mkdir(path.dirname(resolvedMcpPath), { recursive: true });
       await writeFile(resolvedMcpPath, `${JSON.stringify(updatedConfig, null, 2)}\n`, "utf8");

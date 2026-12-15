@@ -14,6 +14,10 @@ void describe("MarkdownKnowledgeRepository", () => {
 
     const allSummaries = await repository.findSummaries();
     assert.equal(allSummaries.length, 12);
+    assert.ok(
+      allSummaries.every((summary) => summary.tags.length > 0),
+      "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
+    );
 
     const coreSummaries = await repository.findSummaries({ onlyCore: true });
     assert.equal(coreSummaries.length, 6);
@@ -21,6 +25,14 @@ void describe("MarkdownKnowledgeRepository", () => {
 
     const principleSummaries = await repository.findSummaries({ category: "principle" });
     assert.equal(principleSummaries.length, 3);
+
+    const microservicesMatches = await repository.findSummaries({ tag: "microservices" });
+    assert.equal(microservicesMatches.length, 1);
+    assert.equal(microservicesMatches[0]?.slug, "architectural-styles");
+
+    const adpMatches = await repository.findSummaries({ tag: "adp" });
+    assert.equal(adpMatches.length, 1);
+    assert.equal(adpMatches[0]?.slug, "component-and-system-principles");
 
     const namingMatches = await repository.findSummaries({ tag: "naming" });
     assert.equal(namingMatches.length, 1);
@@ -130,5 +142,14 @@ void describe("MarkdownKnowledgeRepository", () => {
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }
+  });
+
+  void it("promotes playbooks configured via corePlaybooks to isCore=true", async () => {
+    const repository = new MarkdownKnowledgeRepository(
+      [BUILT_IN_KNOWLEDGE_DIR],
+      ["architectural-styles"],
+    );
+    const entry = await repository.findBySlug("architectural-styles");
+    assert.equal(entry?.isCore, true);
   });
 });

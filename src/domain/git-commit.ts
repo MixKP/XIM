@@ -1,3 +1,5 @@
+import type { GitWorkflowConfig } from "./config.js";
+
 export const COMMIT_TYPES = [
   "feat",
   "fix",
@@ -40,6 +42,16 @@ export interface FormattedCommitMessage {
 
 export interface GitCommitGateway {
   commit(request: CommitRequest): Promise<CommitOutcome>;
+}
+
+export type GitCommitGatewayFactory = (workflowConfig: GitWorkflowConfig) => GitCommitGateway;
+
+export function formatCommitReceipt(outcome: CommitOutcome): string {
+  if (outcome.status === "noop") {
+    return `noop [${outcome.branch}] nothing to commit`;
+  }
+  const fileLabel = outcome.stagedFileCount === 1 ? "file" : "files";
+  return `ok ${outcome.shortSha} [${outcome.branch}] ${outcome.header} (${outcome.stagedFileCount} ${fileLabel})`;
 }
 
 export function formatConventionalCommit(request: CommitRequest): FormattedCommitMessage {

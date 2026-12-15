@@ -1,3 +1,5 @@
+import type { XimConfig } from "./config.js";
+
 export type KnowledgeCategory =
   "anti-slop" | "architecture" | "design-pattern" | "naming" | "principle" | "workflow" | "general";
 
@@ -48,3 +50,5 @@ export interface KnowledgeRepository {
   findManyBySlugs(slugs: readonly string[]): Promise<readonly KnowledgeEntry[]>;
   recommendPatterns(problemDescription: string): Promise<readonly PatternRecommendation[]>;
 }
+
+export type KnowledgeRepositoryFactory = (config: XimConfig) => KnowledgeRepository;

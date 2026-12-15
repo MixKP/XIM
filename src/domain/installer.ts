@@ -1,10 +1,11 @@
-import type { ScopedTargetConfig, TargetInstallMode, TargetScope } from "./config.js";
+import type {
+  ResolvedMcpServerEntry,
+  ScopedTargetConfig,
+  TargetInstallMode,
+  TargetScope,
+} from "./config.js";
 
-export interface ResolvedMcpServerEntry {
-  readonly command: string;
-  readonly args: readonly string[];
-  readonly env?: Readonly<Record<string, string>>;
-}
+export type { ResolvedMcpServerEntry };
 
 export interface InstallContext {
   readonly targetName: string;
@@ -28,4 +29,8 @@ export interface InstallResult {
 export interface ClientInstallerStrategy {
   readonly mode: TargetInstallMode;
   install(context: InstallContext): Promise<InstallResult>;
+}
+
+export interface InstallerStrategyResolver {
+  resolve(mode: TargetInstallMode): ClientInstallerStrategy;
 }
