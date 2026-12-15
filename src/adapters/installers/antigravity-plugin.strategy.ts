@@ -5,13 +5,7 @@ import type {
   InstallContext,
   InstallResult,
 } from "../../domain/installer.js";
-
-function resolveTargetPath(rawPath: string, workspaceRoot: string, homeDir: string): string {
-  if (rawPath.startsWith("~/")) {
-    return path.join(homeDir, rawPath.slice(2));
-  }
-  return path.isAbsolute(rawPath) ? rawPath : path.resolve(workspaceRoot, rawPath);
-}
+import { resolveUserPath } from "../filesystem-path.js";
 
 export class AntigravityPluginInstallerStrategy implements ClientInstallerStrategy {
   public readonly mode = "antigravity-plugin" as const;
@@ -24,7 +18,7 @@ export class AntigravityPluginInstallerStrategy implements ClientInstallerStrate
       );
     }
 
-    const pluginRoot = resolveTargetPath(
+    const pluginRoot = resolveUserPath(
       scopedConfig.pluginDir,
       context.workspaceRoot,
       context.homeDir,
@@ -36,9 +30,7 @@ export class AntigravityPluginInstallerStrategy implements ClientInstallerStrate
     if (!context.isDryRun) {
       await mkdir(path.dirname(skillFilePath), { recursive: true });
 
-      const pluginManifest = {
-        name: context.serverName,
-      };
+      const pluginManifest = { name: context.serverName };
       const mcpConfig = {
         mcpServers: {
           [context.serverName]: context.mcpEntry,

@@ -1,12 +1,17 @@
-import { GitCliGateway } from "../../adapters/git-cli.gateway.js";
-import { JsonConfigLoader } from "../../adapters/json-config.loader.js";
-import { COMMIT_TYPES, type CommitType } from "../../domain/git-commit.js";
+import type { ConfigLoader } from "../../domain/config.js";
+import {
+  COMMIT_TYPES,
+  formatCommitReceipt,
+  type CommitType,
+  type GitCommitGatewayFactory,
+} from "../../domain/git-commit.js";
 import type { CliCommand } from "../cli-command.js";
+import { readRequiredFlagValue } from "../cli-flag-reader.js";
 
 interface ParsedCommitFlags {
-  readonly type?: CommitType;
+  readonly type: CommitType;
   readonly scope?: string;
-  readonly subject?: string;
+  readonly subject: string;
   readonly body?: string;
   readonly footer?: string;
   readonly isBreaking: boolean;
@@ -37,43 +42,45 @@ function parseCommitFlags(args: readonly string[]): ParsedCommitFlags {
     if (token === "--breaking") {
       isBreaking = true;
     } else if (token === "--type" || token === "-t") {
-      const nextValue = args[index + 1];
-      if (!nextValue || !isCommitType(nextValue)) {
+      const nextValue = readRequiredFlagValue(args, index, token);
+      if (!isCommitType(nextValue)) {
         throw new Error(`--type must be one of: ${COMMIT_TYPES.join(", ")}`);
       }
       type = nextValue;
       index += 1;
     } else if (token === "--scope" || token === "-s") {
-      scope = args[index + 1];
+      scope = readRequiredFlagValue(args, index, token);
       index += 1;
     } else if (token === "--subject" || token === "-m") {
-      subject = args[index + 1];
+      subject = readRequiredFlagValue(args, index, token);
       index += 1;
     } else if (token === "--body") {
-      body = args[index + 1];
+      body = readRequiredFlagValue(args, index, token);
       index += 1;
     } else if (token === "--footer") {
-      footer = args[index + 1];
+      footer = readRequiredFlagValue(args, index, token);
       index += 1;
     } else if (token === "--branch" || token === "-b") {
-      branch = args[index + 1];
+      branch = readRequiredFlagValue(args, index, token);
       index += 1;
     } else if (token === "--file" || token === "-f") {
-      const nextValue = args[index + 1];
-      if (!nextValue) {
-        throw new Error(`${token} requires a file path.`);
-      }
-      files.push(nextValue);
+      files.push(readRequiredFlagValue(args, index, token));
       index += 1;
     } else if (token === "--cwd") {
-      cwd = args[index + 1];
+      cwd = readRequiredFlagValue(args, index, token);
       index += 1;
     } else if (token === "--config") {
-      configPath = args[index + 1];
+      configPath = readRequiredFlagValue(args, index, token);
       index += 1;
     } else {
       throw new Error(`Unknown option for 'xim commit': ${token}`);
     }
+  }
+
+  if (!type || !subject) {
+    throw new Error(
+      '--type and --subject are required. Example: xim commit --type feat --scope git --subject "add commit tool"',
+    );
   }
 
   return { type, scope, subject, body, footer, isBreaking, branch, files, cwd, configPath };
@@ -85,34 +92,21 @@ export class CommitCommand implements CliCommand {
     "Create a Conventional Commit with minimal output and branch guardrails";
   public readonly usage = "commit --type <type> --subject <msg> [--scope <s>] [--branch feat/x]";
 
-  private readonly configLoader: JsonConfigLoader;
+  private readonly configLoader: ConfigLoader;
+  private readonly createGitGateway: GitCommitGatewayFactory;
 
-  public constructor(configLoader: JsonConfigLoader) {
+  public constructor(configLoader: ConfigLoader, createGitGateway: GitCommitGatewayFactory) {
     this.configLoader = configLoader;
+    this.createGitGateway = createGitGateway;
   }
 
   public async execute(args: readonly string[]): Promise<number> {
-    let flags: ParsedCommitFlags;
     try {
-      flags = parseCommitFlags(args);
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      process.stderr.write(`error: ${message}\n`);
-      return 1;
-    }
+      const flags = parseCommitFlags(args);
+      const repoPath = flags.cwd ?? process.cwd();
+      const { config } = await this.configLoader.load(flags.configPath, repoPath);
+      const gateway = this.createGitGateway(config.gitWorkflow);
 
-    if (!flags.type || !flags.subject) {
-      process.stderr.write(
-        'error: --type and --subject are required. Example: xim commit --type feat --scope git --subject "add commit tool"\n',
-      );
-      return 1;
-    }
-
-    const repoPath = flags.cwd ?? process.cwd();
-    const { config } = await this.configLoader.load(flags.configPath, repoPath);
-    const gateway = new GitCliGateway(config.gitWorkflow);
-
-    try {
       const outcome = await gateway.commit({
         repoPath,
         type: flags.type,
@@ -125,15 +119,7 @@ export class CommitCommand implements CliCommand {
         files: flags.files.length > 0 ? flags.files : undefined,
       });
 
-      if (outcome.status === "noop") {
-        process.stdout.write(`noop [${outcome.branch}] nothing to commit\n`);
-        return 0;
-      }
-
-      const fileLabel = outcome.stagedFileCount === 1 ? "file" : "files";
-      process.stdout.write(
-        `ok ${outcome.shortSha} [${outcome.branch}] ${outcome.header} (${outcome.stagedFileCount} ${fileLabel})\n`,
-      );
+      process.stdout.write(`${formatCommitReceipt(outcome)}\n`);
       return 0;
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);

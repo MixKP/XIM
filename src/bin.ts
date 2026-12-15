@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 import path from "node:path";
+import { GitCliGateway } from "./adapters/git-cli.gateway.js";
 import { AntigravityPluginInstallerStrategy } from "./adapters/installers/antigravity-plugin.strategy.js";
 import { ClientInstallerRegistry } from "./adapters/installers/client-installer.registry.js";
 import { McpAndSkillInstallerStrategy } from "./adapters/installers/mcp-and-skill.strategy.js";
 import { JsonConfigLoader } from "./adapters/json-config.loader.js";
+import { MarkdownKnowledgeRepository } from "./adapters/markdown-knowledge.repository.js";
 import { CliRouter } from "./cli/cli-router.js";
 import { CommitCommand } from "./cli/commands/commit.command.js";
 import { DoctorCommand } from "./cli/commands/doctor.command.js";
@@ -11,6 +13,7 @@ import { GetCommand } from "./cli/commands/get.command.js";
 import { InitCommand } from "./cli/commands/init.command.js";
 import { ListCommand } from "./cli/commands/list.command.js";
 import { McpCommand } from "./cli/commands/mcp.command.js";
+import type { GitWorkflowConfig, XimConfig } from "./domain/config.js";
 
 async function runCli(): Promise<void> {
   const packageRoot = path.resolve(import.meta.dirname, "..");
@@ -19,14 +22,18 @@ async function runCli(): Promise<void> {
     new McpAndSkillInstallerStrategy(),
     new AntigravityPluginInstallerStrategy(),
   ]);
+  const createKnowledgeRepository = (config: XimConfig): MarkdownKnowledgeRepository =>
+    new MarkdownKnowledgeRepository(config.knowledgeDirs, config.antiSlop.corePlaybooks);
+  const createGitGateway = (workflowConfig: GitWorkflowConfig): GitCliGateway =>
+    new GitCliGateway(workflowConfig);
 
   const router = new CliRouter([
     new InitCommand({ packageRoot, configLoader, installerRegistry }),
-    new McpCommand(configLoader),
-    new CommitCommand(configLoader),
-    new ListCommand(configLoader),
-    new GetCommand(configLoader),
-    new DoctorCommand(packageRoot, configLoader),
+    new McpCommand(configLoader, createKnowledgeRepository, createGitGateway),
+    new CommitCommand(configLoader, createGitGateway),
+    new ListCommand(configLoader, createKnowledgeRepository),
+    new GetCommand(configLoader, createKnowledgeRepository),
+    new DoctorCommand(packageRoot, configLoader, createKnowledgeRepository),
   ]);
 
   const exitCode = await router.dispatch(process.argv.slice(2));

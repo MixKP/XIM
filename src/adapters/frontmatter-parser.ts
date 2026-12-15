@@ -20,6 +20,14 @@ export interface ParsedKnowledgeMarkdown {
   readonly body: string;
 }
 
+interface MutableTopLevelDraft {
+  title: string;
+  category: KnowledgeCategory;
+  tags: string[];
+  summary: string;
+  isCore: boolean;
+}
+
 interface MutablePatternDraft {
   patternName?: string;
   classification?: string;
@@ -61,6 +69,76 @@ function parseCategory(rawCategory: string | undefined): KnowledgeCategory {
   return "general";
 }
 
+function splitKeyValue(line: string): { readonly key: string; readonly value: string } | null {
+  const colonIndex = line.indexOf(":");
+  if (colonIndex === -1) {
+    return null;
+  }
+  return {
+    key: line.slice(0, colonIndex).trim(),
+    value: line.slice(colonIndex + 1).trim(),
+  };
+}
+
+function extractFrontmatterAndBody(
+  normalizedMarkdown: string,
+): { readonly frontmatter: string; readonly body: string } | null {
+  if (!normalizedMarkdown.startsWith("---\n")) {
+    return null;
+  }
+  const closingIndex = normalizedMarkdown.indexOf("\n---\n", 4);
+  if (closingIndex === -1) {
+    return null;
+  }
+  return {
+    frontmatter: normalizedMarkdown.slice(4, closingIndex),
+    body: normalizedMarkdown.slice(closingIndex + 5).trim(),
+  };
+}
+
+function collapseMultiLineBracketArrays(lines: readonly string[]): string[] {
+  const collapsed: string[] = [];
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const currentLine = lines[index] ?? "";
+    const trimmed = currentLine.trim();
+    if (trimmed.length === 0 || trimmed.startsWith("#")) {
+      continue;
+    }
+
+    const colonIndex = currentLine.indexOf(":");
+    const rawValue = colonIndex === -1 ? "" : currentLine.slice(colonIndex + 1).trim();
+    const nextTrimmed = (lines[index + 1] ?? "").trim();
+
+    const isInlineUnclosed = rawValue.startsWith("[") && !rawValue.endsWith("]");
+    const isNextLineArrayStart =
+      colonIndex !== -1 && rawValue.length === 0 && nextTrimmed.startsWith("[");
+
+    if (!isInlineUnclosed && !isNextLineArrayStart) {
+      collapsed.push(currentLine);
+      continue;
+    }
+
+    const keyPrefix = currentLine.slice(0, colonIndex + 1);
+    const arrayParts: string[] = isInlineUnclosed ? [rawValue] : [];
+
+    while (index + 1 < lines.length) {
+      index += 1;
+      const part = (lines[index] ?? "").trim();
+      if (part.length > 0) {
+        arrayParts.push(part);
+      }
+      if (part.endsWith("]")) {
+        break;
+      }
+    }
+
+    collapsed.push(`${keyPrefix} ${arrayParts.join(" ")}`);
+  }
+
+  return collapsed;
+}
+
 function finalizePatternDraft(draft: MutablePatternDraft | null): PatternRule | null {
   if (draft === null || !draft.patternName) {
     return null;
@@ -74,132 +152,44 @@ function finalizePatternDraft(draft: MutablePatternDraft | null): PatternRule | 
   };
 }
 
-export function parseKnowledgeMarkdown(
-  rawMarkdown: string,
-  fallbackSlug: string,
-): ParsedKnowledgeMarkdown {
-  const normalized = rawMarkdown.replace(/\r\n/g, "\n");
-  if (!normalized.startsWith("---\n")) {
-    return {
-      title: fallbackSlug,
-      category: "general",
-      tags: [],
-      summary: "",
-      isCore: false,
-      patterns: [],
-      body: normalized.trim(),
-    };
+function applyPatternField(draft: MutablePatternDraft, key: string, rawValue: string): void {
+  if (key === "patternName") {
+    draft.patternName = stripQuotes(rawValue);
+  } else if (key === "classification") {
+    draft.classification = stripQuotes(rawValue);
+  } else if (key === "problemSignals") {
+    draft.problemSignals = parseInlineStringArray(rawValue);
+  } else if (key === "whenToUse") {
+    draft.whenToUse = stripQuotes(rawValue);
+  } else if (key === "stopRule") {
+    draft.stopRule = stripQuotes(rawValue);
   }
+}
 
-  const closingIndex = normalized.indexOf("\n---\n", 4);
-  if (closingIndex === -1) {
-    return {
-      title: fallbackSlug,
-      category: "general",
-      tags: [],
-      summary: "",
-      isCore: false,
-      patterns: [],
-      body: normalized.trim(),
-    };
-  }
-
-  const frontmatterBlock = normalized.slice(4, closingIndex);
-  const body = normalized.slice(closingIndex + 5).trim();
-  const lines = frontmatterBlock.split("\n");
-
-  let title = fallbackSlug;
-  let category: KnowledgeCategory = "general";
-  let tags: string[] = [];
-  let summary = "";
-  let isCore = false;
+function parsePatternLines(patternLines: readonly string[]): PatternRule[] {
   const patterns: PatternRule[] = [];
-
-  let isReadingPatterns = false;
   let currentPattern: MutablePatternDraft | null = null;
-  let isReadingMultiLineSignals = false;
-  let multiLineSignalsBuffer: string[] = [];
 
-  for (const line of lines) {
+  for (const line of patternLines) {
     const trimmed = line.trim();
-    if (trimmed.length === 0 || trimmed.startsWith("#")) {
-      continue;
-    }
-
-    if (isReadingMultiLineSignals && currentPattern !== null) {
-      multiLineSignalsBuffer.push(trimmed);
-      if (trimmed.endsWith("]")) {
-        currentPattern.problemSignals = parseInlineStringArray(multiLineSignalsBuffer.join(" "));
-        isReadingMultiLineSignals = false;
-        multiLineSignalsBuffer = [];
-      }
-      continue;
-    }
-
-    if (isReadingPatterns && (line.startsWith("  ") || line.startsWith("- "))) {
-      if (trimmed.startsWith("- ")) {
-        const finalized = finalizePatternDraft(currentPattern);
-        if (finalized !== null) {
-          patterns.push(finalized);
-        }
-        currentPattern = {};
-        const afterDash = trimmed.slice(2).trim();
-        const colonIdx = afterDash.indexOf(":");
-        if (colonIdx !== -1) {
-          const fieldKey = afterDash.slice(0, colonIdx).trim();
-          const fieldValue = afterDash.slice(colonIdx + 1).trim();
-          applyPatternField(currentPattern, fieldKey, fieldValue);
-        }
-        continue;
-      }
-
-      if (currentPattern !== null) {
-        const colonIdx = trimmed.indexOf(":");
-        if (colonIdx !== -1) {
-          const fieldKey = trimmed.slice(0, colonIdx).trim();
-          const fieldValue = trimmed.slice(colonIdx + 1).trim();
-          if (
-            fieldKey === "problemSignals" &&
-            (fieldValue.length === 0 || (fieldValue.startsWith("[") && !fieldValue.endsWith("]")))
-          ) {
-            isReadingMultiLineSignals = true;
-            multiLineSignalsBuffer = fieldValue.length > 0 ? [fieldValue] : [];
-          } else {
-            applyPatternField(currentPattern, fieldKey, fieldValue);
-          }
-        }
-        continue;
-      }
-    }
-
-    if (isReadingPatterns) {
+    if (trimmed.startsWith("- ")) {
       const finalized = finalizePatternDraft(currentPattern);
       if (finalized !== null) {
         patterns.push(finalized);
       }
-      currentPattern = null;
-      isReadingPatterns = false;
-    }
-
-    const colonIndex = line.indexOf(":");
-    if (colonIndex === -1) {
+      currentPattern = {};
+      const entry = splitKeyValue(trimmed.slice(2).trim());
+      if (entry !== null) {
+        applyPatternField(currentPattern, entry.key, entry.value);
+      }
       continue;
     }
-    const key = line.slice(0, colonIndex).trim();
-    const rawValue = line.slice(colonIndex + 1).trim();
 
-    if (key === "title") {
-      title = stripQuotes(rawValue);
-    } else if (key === "category") {
-      category = parseCategory(stripQuotes(rawValue));
-    } else if (key === "tags") {
-      tags = parseInlineStringArray(rawValue);
-    } else if (key === "summary") {
-      summary = stripQuotes(rawValue);
-    } else if (key === "isCore") {
-      isCore = rawValue.toLowerCase() === "true";
-    } else if (key === "patterns") {
-      isReadingPatterns = true;
+    if (currentPattern !== null) {
+      const entry = splitKeyValue(trimmed);
+      if (entry !== null) {
+        applyPatternField(currentPattern, entry.key, entry.value);
+      }
     }
   }
 
@@ -207,32 +197,78 @@ export function parseKnowledgeMarkdown(
   if (trailingPattern !== null) {
     patterns.push(trailingPattern);
   }
-
-  return {
-    title,
-    category,
-    tags,
-    summary,
-    isCore,
-    patterns,
-    body,
-  };
+  return patterns;
 }
 
-function applyPatternField(
-  draft: MutablePatternDraft,
-  fieldKey: string,
-  rawFieldValue: string,
-): void {
-  if (fieldKey === "patternName") {
-    draft.patternName = stripQuotes(rawFieldValue);
-  } else if (fieldKey === "classification") {
-    draft.classification = stripQuotes(rawFieldValue);
-  } else if (fieldKey === "problemSignals") {
-    draft.problemSignals = parseInlineStringArray(rawFieldValue);
-  } else if (fieldKey === "whenToUse") {
-    draft.whenToUse = stripQuotes(rawFieldValue);
-  } else if (fieldKey === "stopRule") {
-    draft.stopRule = stripQuotes(rawFieldValue);
+function applyTopLevelField(draft: MutableTopLevelDraft, key: string, rawValue: string): void {
+  if (key === "title") {
+    draft.title = stripQuotes(rawValue);
+  } else if (key === "category") {
+    draft.category = parseCategory(stripQuotes(rawValue));
+  } else if (key === "tags") {
+    draft.tags = parseInlineStringArray(rawValue);
+  } else if (key === "summary") {
+    draft.summary = stripQuotes(rawValue);
+  } else if (key === "isCore") {
+    draft.isCore = rawValue.toLowerCase() === "true";
   }
+}
+
+export function parseKnowledgeMarkdown(
+  rawMarkdown: string,
+  fallbackSlug: string,
+): ParsedKnowledgeMarkdown {
+  const normalized = rawMarkdown.replace(/\r\n/g, "\n");
+  const extracted = extractFrontmatterAndBody(normalized);
+
+  if (extracted === null) {
+    return {
+      title: fallbackSlug,
+      category: "general",
+      tags: [],
+      summary: "",
+      isCore: false,
+      patterns: [],
+      body: normalized.trim(),
+    };
+  }
+
+  const logicalLines = collapseMultiLineBracketArrays(extracted.frontmatter.split("\n"));
+  const topLevel: MutableTopLevelDraft = {
+    title: fallbackSlug,
+    category: "general",
+    tags: [],
+    summary: "",
+    isCore: false,
+  };
+  const patternLines: string[] = [];
+  let isReadingPatterns = false;
+
+  for (const line of logicalLines) {
+    if (isReadingPatterns && (line.startsWith("  ") || line.startsWith("- "))) {
+      patternLines.push(line);
+      continue;
+    }
+    isReadingPatterns = false;
+
+    const entry = splitKeyValue(line);
+    if (entry === null) {
+      continue;
+    }
+    if (entry.key === "patterns") {
+      isReadingPatterns = true;
+    } else {
+      applyTopLevelField(topLevel, entry.key, entry.value);
+    }
+  }
+
+  return {
+    title: topLevel.title,
+    category: topLevel.category,
+    tags: topLevel.tags,
+    summary: topLevel.summary,
+    isCore: topLevel.isCore,
+    patterns: parsePatternLines(patternLines),
+    body: extracted.body,
+  };
 }

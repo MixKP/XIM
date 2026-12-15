@@ -1,9 +1,14 @@
-import { access, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import type { XimConfig } from "../domain/config.js";
-import type { ResolvedMcpServerEntry } from "../domain/installer.js";
+import type {
+  ConfigLoader,
+  LoadedConfigResult,
+  ResolvedMcpServerEntry,
+  XimConfig,
+} from "../domain/config.js";
+import { pathExists, resolveUserPath } from "./filesystem-path.js";
 
 const scopedTargetConfigSchema = z
   .object({
@@ -70,7 +75,6 @@ const ximConfigFileSchema = z.object({
   antiSlop: z
     .object({
       corePlaybooks: z.array(z.string().min(1)).optional(),
-      requirePatternCheckBeforeCoding: z.boolean().optional(),
     })
     .optional(),
   gitWorkflow: z
@@ -85,26 +89,7 @@ const ximConfigFileSchema = z.object({
   targets: z.record(z.string().min(1), clientTargetConfigSchema).optional(),
 });
 
-export interface LoadedConfigResult {
-  readonly config: XimConfig;
-  readonly configSourcePath: string | null;
-}
-
-function expandPath(rawPath: string, baseDir: string, homeDir: string): string {
-  if (rawPath.startsWith("~/")) {
-    return path.join(homeDir, rawPath.slice(2));
-  }
-  return path.isAbsolute(rawPath) ? rawPath : path.resolve(baseDir, rawPath);
-}
-
-async function fileExists(targetPath: string): Promise<boolean> {
-  try {
-    await access(targetPath);
-    return true;
-  } catch {
-    return false;
-  }
-}
+export type { LoadedConfigResult };
 
 export function createDefaultXimConfig(packageRoot: string): XimConfig {
   return {
@@ -124,7 +109,6 @@ export function createDefaultXimConfig(packageRoot: string): XimConfig {
         "naming-conventions",
         "git-workflow",
       ],
-      requirePatternCheckBeforeCoding: true,
     },
     gitWorkflow: {
       mainBranch: "main",
@@ -199,13 +183,17 @@ export function resolveMcpServerEntry(
   };
 }
 
-export class JsonConfigLoader {
+export class JsonConfigLoader implements ConfigLoader {
   private readonly packageRoot: string;
   private readonly homeDir: string;
 
   public constructor(packageRoot: string, homeDir: string = os.homedir()) {
     this.packageRoot = packageRoot;
     this.homeDir = homeDir;
+  }
+
+  public resolveMcpServerEntry(config: XimConfig): ResolvedMcpServerEntry {
+    return resolveMcpServerEntry(config, this.packageRoot);
   }
 
   public async load(
@@ -225,30 +213,18 @@ export class JsonConfigLoader {
 
     const configDir = path.dirname(resolvedConfigPath);
     const builtInKnowledgeDir = path.join(this.packageRoot, "knowledge");
-
     const configuredKnowledgeDirs = (parsed.knowledgeDirs ?? []).map((dir) =>
-      expandPath(dir, configDir, this.homeDir),
+      resolveUserPath(dir, configDir, this.homeDir),
     );
-    const mergedKnowledgeDirs = Array.from(
-      new Set([builtInKnowledgeDir, ...configuredKnowledgeDirs]),
-    );
-
-    const mergedTargets = {
-      ...defaults.targets,
-      ...(parsed.targets ?? {}),
-    };
 
     const config: XimConfig = {
       serverName: parsed.serverName ?? defaults.serverName,
-      knowledgeDirs: mergedKnowledgeDirs,
+      knowledgeDirs: Array.from(new Set([builtInKnowledgeDir, ...configuredKnowledgeDirs])),
       defaultScope: parsed.defaultScope ?? defaults.defaultScope,
       defaultTargets: parsed.defaultTargets ?? defaults.defaultTargets,
       mcpCommand: parsed.mcpCommand ?? defaults.mcpCommand,
       antiSlop: {
         corePlaybooks: parsed.antiSlop?.corePlaybooks ?? defaults.antiSlop.corePlaybooks,
-        requirePatternCheckBeforeCoding:
-          parsed.antiSlop?.requirePatternCheckBeforeCoding ??
-          defaults.antiSlop.requirePatternCheckBeforeCoding,
       },
       gitWorkflow: {
         mainBranch: parsed.gitWorkflow?.mainBranch ?? defaults.gitWorkflow.mainBranch,
@@ -260,7 +236,10 @@ export class JsonConfigLoader {
         useCommitizenCheck:
           parsed.gitWorkflow?.useCommitizenCheck ?? defaults.gitWorkflow.useCommitizenCheck,
       },
-      targets: mergedTargets,
+      targets: {
+        ...defaults.targets,
+        ...(parsed.targets ?? {}),
+      },
     };
 
     return { config, configSourcePath: resolvedConfigPath };
@@ -271,16 +250,16 @@ export class JsonConfigLoader {
     workspaceRoot: string,
   ): Promise<string | null> {
     if (explicitConfigPath !== undefined) {
-      return expandPath(explicitConfigPath, workspaceRoot, this.homeDir);
+      return resolveUserPath(explicitConfigPath, workspaceRoot, this.homeDir);
     }
 
     const workspaceConfig = path.join(workspaceRoot, "xim.config.json");
-    if (await fileExists(workspaceConfig)) {
+    if (await pathExists(workspaceConfig)) {
       return workspaceConfig;
     }
 
     const packageConfig = path.join(this.packageRoot, "xim.config.json");
-    if (await fileExists(packageConfig)) {
+    if (await pathExists(packageConfig)) {
       return packageConfig;
     }
 

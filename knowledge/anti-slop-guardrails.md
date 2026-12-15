@@ -1,8 +1,8 @@
 ---
 title: Anti-Slop Guardrails
 category: anti-slop
-tags: [anti-slop, code-quality, review, clean-code]
-summary: Concrete rules to eliminate AI-generated code slop, dead abstractions, and fragile shortcuts.
+tags: [anti-slop, code-quality, review, clean-code, validation, srp]
+summary: Concrete rules to eliminate AI-generated code slop, silent error swallowing, dead abstractions, and multi-purpose methods.
 isCore: true
 ---
 
@@ -12,15 +12,16 @@ AI slop happens in two opposite ways: **spaghetti shortcuts** (duplication, gian
 
 ## Hard Bans
 
-1. **No Junk-Drawer Modules:** Never create `utils.ts`, `helpers.ts`, `common.ts`, or `misc.ts`. Name every module after its real responsibility (e.g., `frontmatter-parser.ts`, `path-resolver.ts`).
+1. **No Junk-Drawer Modules:** Never create `utils.ts`, `helpers.ts`, `common.ts`, or `misc.ts`. Name every module after its real responsibility (e.g., `frontmatter-parser.ts`, `filesystem-path.ts`).
 2. **No Pass-Through Wrappers:** Delete functions or classes that only forward arguments to another function without adding validation, translation, or boundary isolation.
 3. **No Growing Type-Switch / `if-else` Chains:** When branching on an extensible type/mode/provider appears in more than one place (or exceeds 2 distinct behaviors), replace it with a **Strategy + Registry** or **Command Handler** pattern.
-4. **No Silent Error Swallowing:** Never write empty `catch {}` blocks that hide unexpected failures. Either handle a specific expected failure explicitly or rethrow with context.
-5. **No `any` Escape Hatches:** Validate untrusted input (`JSON.parse`, env vars, CLI args, external APIs) at the boundary using `unknown` + schema validation (e.g., `zod`).
-6. **No Commented-Out Dead Code:** Delete unused code and obsolete branches; Git preserves history.
+4. **Validate Preconditions Before Action (No Broad `try/catch` Control Flow):** Check inputs, file existence, and invariants upfront via Guard Clauses _before_ performing side effects. Never write broad `catch {}` blocks that swallow parse/validation failures and risk corrupting user files—handle only specific expected error codes (such as `ENOENT`) and fail fast with clear context.
+5. **One Method = One Responsibility (`SRP` & `SLAP`) + Composable Reuse:** Keep every function/method focused on one job at a single level of abstraction. When a well-defined operation repeats across 3 places (Rule of Three), extract it into a named, reusable unit.
+6. **No `any` Escape Hatches:** Validate untrusted input (`JSON.parse`, env vars, CLI args, external APIs) at the boundary using `unknown` + schema validation (e.g., `zod`).
+7. **No Commented-Out Dead Code or Dead Config:** Delete unused code, dead config flags, and obsolete branches; Git preserves history.
 
 ## Verification Before Done
 
-- Every new file has a single, clear reason to change.
+- Every new file and method has a single, clear reason to change.
 - Public types and naming pass strict `typecheck`, `eslint`, and `prettier` checks with zero warnings.
 - Behavior is verified by automated tests against real boundaries or lightweight fakes—never by asserting mock call counts alone.

@@ -1,15 +1,20 @@
 import { readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { ClientInstallerRegistry } from "../../adapters/installers/client-installer.registry.js";
-import { JsonConfigLoader, resolveMcpServerEntry } from "../../adapters/json-config.loader.js";
-import type { TargetScope } from "../../domain/config.js";
+import type {
+  ConfigLoader,
+  ScopedTargetConfig,
+  TargetScope,
+  XimConfig,
+} from "../../domain/config.js";
+import type { InstallerStrategyResolver } from "../../domain/installer.js";
 import type { CliCommand } from "../cli-command.js";
+import { readRequiredFlagValue } from "../cli-flag-reader.js";
 
 export interface InitCommandOptions {
   readonly packageRoot: string;
-  readonly configLoader: JsonConfigLoader;
-  readonly installerRegistry: ClientInstallerRegistry;
+  readonly configLoader: ConfigLoader;
+  readonly installerRegistry: InstallerStrategyResolver;
   readonly workspaceRoot?: string;
   readonly homeDir?: string;
 }
@@ -20,6 +25,11 @@ interface ParsedInitFlags {
   readonly configPath?: string;
   readonly isDryRun: boolean;
   readonly shouldInitConfig: boolean;
+}
+
+interface PlannedTargetInstall {
+  readonly targetName: string;
+  readonly scopedConfig: ScopedTargetConfig;
 }
 
 function parseInitFlags(args: readonly string[]): ParsedInitFlags {
@@ -36,28 +46,24 @@ function parseInitFlags(args: readonly string[]): ParsedInitFlags {
     } else if (token === "--init-config") {
       shouldInitConfig = true;
     } else if (token === "--scope") {
-      const nextValue = args[index + 1];
+      const nextValue = readRequiredFlagValue(args, index, "--scope");
       if (nextValue !== "project" && nextValue !== "global") {
         throw new Error("--scope must be 'project' or 'global'.");
       }
       scope = nextValue;
       index += 1;
     } else if (token === "--target" || token === "--targets") {
-      const nextValue = args[index + 1];
-      if (!nextValue) {
-        throw new Error(`${token} requires a comma-separated list of target names.`);
-      }
+      const nextValue = readRequiredFlagValue(args, index, token);
       targets = nextValue
         .split(",")
         .map((entry) => entry.trim())
         .filter((entry) => entry.length > 0);
+      if (targets.length === 0) {
+        throw new Error(`${token} requires at least one target name.`);
+      }
       index += 1;
     } else if (token === "--config") {
-      const nextValue = args[index + 1];
-      if (!nextValue) {
-        throw new Error("--config requires a file path.");
-      }
-      configPath = nextValue;
+      configPath = readRequiredFlagValue(args, index, "--config");
       index += 1;
     } else if (token === "--global") {
       scope = "global";
@@ -71,14 +77,48 @@ function parseInitFlags(args: readonly string[]): ParsedInitFlags {
   return { scope, targets, configPath, isDryRun, shouldInitConfig };
 }
 
+function planValidatedTargets(
+  config: XimConfig,
+  targetNames: readonly string[],
+  scope: TargetScope,
+): {
+  readonly planned: readonly PlannedTargetInstall[];
+  readonly skippedDisabled: readonly string[];
+} {
+  const planned: PlannedTargetInstall[] = [];
+  const skippedDisabled: string[] = [];
+
+  for (const targetName of targetNames) {
+    const targetConfig = config.targets[targetName];
+    if (targetConfig === undefined) {
+      throw new Error(
+        `Unknown target '${targetName}'. Available targets: ${Object.keys(config.targets).join(", ")}`,
+      );
+    }
+    if (!targetConfig.enabled) {
+      skippedDisabled.push(targetName);
+      continue;
+    }
+    const scopedConfig = targetConfig[scope];
+    if (scopedConfig === undefined) {
+      throw new Error(
+        `Target '${targetName}' does not define a '${scope}' scope in xim.config.json.`,
+      );
+    }
+    planned.push({ targetName, scopedConfig });
+  }
+
+  return { planned, skippedDisabled };
+}
+
 export class InitCommand implements CliCommand {
   public readonly name = "init";
   public readonly description = "Configure MCP server and front-door SKILL.md for AI clients";
   public readonly usage = "init [--scope project|global] [--target a,b] [--dry-run]";
 
   private readonly packageRoot: string;
-  private readonly configLoader: JsonConfigLoader;
-  private readonly installerRegistry: ClientInstallerRegistry;
+  private readonly configLoader: ConfigLoader;
+  private readonly installerRegistry: InstallerStrategyResolver;
   private readonly workspaceRoot: string;
   private readonly homeDir: string;
 
@@ -91,77 +131,65 @@ export class InitCommand implements CliCommand {
   }
 
   public async execute(args: readonly string[]): Promise<number> {
-    let flags: ParsedInitFlags;
     try {
-      flags = parseInitFlags(args);
+      const flags = parseInitFlags(args);
+      const { config } = await this.configLoader.load(flags.configPath, this.workspaceRoot);
+      const scope = flags.scope ?? config.defaultScope;
+      const targetNames = flags.targets ?? config.defaultTargets;
+
+      const { planned, skippedDisabled } = planValidatedTargets(config, targetNames, scope);
+
+      if (flags.shouldInitConfig) {
+        await this.writeStarterConfig(flags.isDryRun);
+      }
+
+      for (const skippedName of skippedDisabled) {
+        process.stdout.write(`Skipping disabled target '${skippedName}'.\n`);
+      }
+
+      const skillTemplatePath = path.join(this.packageRoot, "skills", "xim", "SKILL.md");
+      const skillMarkdownContent = await readFile(skillTemplatePath, "utf8");
+      const mcpEntry = this.configLoader.resolveMcpServerEntry(config);
+
+      for (const item of planned) {
+        const strategy = this.installerRegistry.resolve(item.scopedConfig.mode);
+        const result = await strategy.install({
+          targetName: item.targetName,
+          scope,
+          scopedConfig: item.scopedConfig,
+          serverName: config.serverName,
+          mcpEntry,
+          skillMarkdownContent,
+          workspaceRoot: this.workspaceRoot,
+          homeDir: this.homeDir,
+          isDryRun: flags.isDryRun,
+        });
+
+        const header = result.isDryRun
+          ? `[dry-run] Target '${result.targetName}' (${result.scope}) would write:`
+          : `Configured target '${result.targetName}' (${result.scope}):`;
+        process.stdout.write(`${header}\n`);
+        for (const writtenPath of result.writtenPaths) {
+          process.stdout.write(`  - ${writtenPath}\n`);
+        }
+      }
+
+      return 0;
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
       process.stderr.write(`Error: ${message}\n`);
       return 1;
     }
+  }
 
-    if (flags.shouldInitConfig) {
-      const templateConfigPath = path.join(this.packageRoot, "xim.config.json");
-      const destinationConfigPath = path.join(this.workspaceRoot, "xim.config.json");
-      const templateContent = await readFile(templateConfigPath, "utf8");
-      if (!flags.isDryRun) {
-        await writeFile(destinationConfigPath, templateContent, "utf8");
-      }
-      const prefix = flags.isDryRun ? "[dry-run] Would write" : "Created";
-      process.stdout.write(`${prefix} ${destinationConfigPath}\n`);
+  private async writeStarterConfig(isDryRun: boolean): Promise<void> {
+    const templateConfigPath = path.join(this.packageRoot, "xim.config.json");
+    const destinationConfigPath = path.join(this.workspaceRoot, "xim.config.json");
+    const templateContent = await readFile(templateConfigPath, "utf8");
+    if (!isDryRun) {
+      await writeFile(destinationConfigPath, templateContent, "utf8");
     }
-
-    const { config } = await this.configLoader.load(flags.configPath, this.workspaceRoot);
-    const scope = flags.scope ?? config.defaultScope;
-    const targetNames = flags.targets ?? config.defaultTargets;
-
-    const skillTemplatePath = path.join(this.packageRoot, "skills", "xim", "SKILL.md");
-    const skillMarkdownContent = await readFile(skillTemplatePath, "utf8");
-    const mcpEntry = resolveMcpServerEntry(config, this.packageRoot);
-
-    for (const targetName of targetNames) {
-      const targetConfig = config.targets[targetName];
-      if (targetConfig === undefined) {
-        process.stderr.write(
-          `Unknown target '${targetName}'. Available targets: ${Object.keys(config.targets).join(", ")}\n`,
-        );
-        return 1;
-      }
-      if (!targetConfig.enabled) {
-        process.stdout.write(`Skipping disabled target '${targetName}'.\n`);
-        continue;
-      }
-
-      const scopedConfig = targetConfig[scope];
-      if (scopedConfig === undefined) {
-        process.stderr.write(
-          `Target '${targetName}' does not define a '${scope}' scope in xim.config.json.\n`,
-        );
-        return 1;
-      }
-
-      const strategy = this.installerRegistry.resolve(scopedConfig.mode);
-      const result = await strategy.install({
-        targetName,
-        scope,
-        scopedConfig,
-        serverName: config.serverName,
-        mcpEntry,
-        skillMarkdownContent,
-        workspaceRoot: this.workspaceRoot,
-        homeDir: this.homeDir,
-        isDryRun: flags.isDryRun,
-      });
-
-      const header = result.isDryRun
-        ? `[dry-run] Target '${result.targetName}' (${result.scope}) would write:`
-        : `Configured target '${result.targetName}' (${result.scope}):`;
-      process.stdout.write(`${header}\n`);
-      for (const writtenPath of result.writtenPaths) {
-        process.stdout.write(`  - ${writtenPath}\n`);
-      }
-    }
-
-    return 0;
+    const prefix = isDryRun ? "[dry-run] Would write" : "Created";
+    process.stdout.write(`${prefix} ${destinationConfigPath}\n`);
   }
 }

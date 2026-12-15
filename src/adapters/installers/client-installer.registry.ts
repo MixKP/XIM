@@ -1,7 +1,7 @@
 import type { TargetInstallMode } from "../../domain/config.js";
-import type { ClientInstallerStrategy } from "../../domain/installer.js";
+import type { ClientInstallerStrategy, InstallerStrategyResolver } from "../../domain/installer.js";
 
-export class ClientInstallerRegistry {
+export class ClientInstallerRegistry implements InstallerStrategyResolver {
   private readonly strategies: ReadonlyMap<TargetInstallMode, ClientInstallerStrategy>;
 
   public constructor(strategies: readonly ClientInstallerStrategy[]) {
