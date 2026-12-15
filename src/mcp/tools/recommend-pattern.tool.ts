@@ -1,21 +1,32 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { KnowledgeRepository } from "../../domain/knowledge.js";
+import {
+  normalizeFrameworkSlug,
+  normalizeLanguageSlug,
+  type ProjectStackDetector,
+} from "../../domain/project-stack.js";
 import type { McpTextResponse, McpTool } from "../mcp-tool.js";
 
 export interface RecommendPatternInput {
   readonly taskOrSmell: string;
+  readonly cwd?: string;
+  readonly language?: string;
+  readonly framework?: string;
+  readonly limit?: number;
 }
 
 export class RecommendPatternTool implements McpTool {
   public readonly name = "xim_recommend_pattern";
   public readonly description =
-    "Recommend pragmatic Design Patterns and YAGNI stop-rules for a software task or code smell to reduce AI slop before coding.";
+    "Recommend stack-filtered Architecture, GoF Design Patterns, Principles, and Language/Framework idioms with YAGNI stop-rules and exact playbook slugs to fetch.";
 
   private readonly repository: KnowledgeRepository;
+  private readonly stackDetector?: ProjectStackDetector;
 
-  public constructor(repository: KnowledgeRepository) {
+  public constructor(repository: KnowledgeRepository, stackDetector?: ProjectStackDetector) {
     this.repository = repository;
+    this.stackDetector = stackDetector;
   }
 
   public register(server: McpServer): void {
@@ -28,8 +39,34 @@ export class RecommendPatternTool implements McpTool {
             .string()
             .min(1)
             .describe(
-              "Short description of the coding task, axis of variation, or code smell (e.g. 'multiple target installers without growing if-else').",
+              "Short description of the coding task, architecture challenge, or code smell.",
             ),
+          cwd: z
+            .string()
+            .min(1)
+            .optional()
+            .describe("Optional project root path to auto-detect language and framework stack."),
+          language: z
+            .string()
+            .min(1)
+            .optional()
+            .describe(
+              "Optional language filter (e.g. 'typescript', 'java', 'python', 'go', 'rust').",
+            ),
+          framework: z
+            .string()
+            .min(1)
+            .optional()
+            .describe(
+              "Optional framework filter (e.g. 'vue', 'angular', 'react-nextjs', 'spring-boot', 'fastapi').",
+            ),
+          limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(8)
+            .optional()
+            .describe("Maximum number of recommendations to return (default 4)."),
         },
       },
       async (input) => this.execute(input),
@@ -37,15 +74,33 @@ export class RecommendPatternTool implements McpTool {
   }
 
   public async execute(input: RecommendPatternInput): Promise<McpTextResponse> {
-    const recommendations = await this.repository.recommendPatterns(input.taskOrSmell);
-    const guardrailsEntry = await this.repository.findBySlug("anti-slop-guardrails");
+    const { languageSlugs, frameworkSlugs } = await this.resolveActiveStack(input);
+    const maxResults = input.limit ?? 4;
 
-    const lines = [`# Pattern Recommendations for: "${input.taskOrSmell}"`, ""];
+    const recommendations = await this.repository.recommendPatterns({
+      problemDescription: input.taskOrSmell,
+      languageSlugs,
+      frameworkSlugs,
+    });
+    const topMatches = recommendations.slice(0, maxResults);
 
-    if (recommendations.length === 0) {
+    const lines = [`# Pattern Recommendations for: "${input.taskOrSmell}"`];
+    if (languageSlugs.length > 0 || frameworkSlugs.length > 0) {
+      const stackParts: string[] = [];
+      if (languageSlugs.length > 0) {
+        stackParts.push(`languages=[${languageSlugs.join(", ")}]`);
+      }
+      if (frameworkSlugs.length > 0) {
+        stackParts.push(`frameworks=[${frameworkSlugs.join(", ")}]`);
+      }
+      lines.push(`Detected stack: ${stackParts.join(" ")}`);
+    }
+    lines.push("");
+
+    if (topMatches.length === 0) {
       lines.push("No structured pattern rules are currently defined in configured knowledgeDirs.");
     } else {
-      for (const recommendation of recommendations.slice(0, 4)) {
+      for (const recommendation of topMatches) {
         const classificationBadge = recommendation.classification
           ? ` [${recommendation.classification}]`
           : "";
@@ -61,20 +116,55 @@ export class RecommendPatternTool implements McpTool {
       }
     }
 
+    const recommendedSlugs = Array.from(
+      new Set([
+        "anti-slop-guardrails",
+        ...languageSlugs,
+        ...frameworkSlugs,
+        ...topMatches.map((item) => item.sourceSlug),
+      ]),
+    );
+
     lines.push("## Anti-Slop Reminders");
-    if (guardrailsEntry !== null) {
-      lines.push(
-        "- Avoid junk drawers (`utils.ts`, `helpers.ts`), pass-through wrappers, and `I`-prefixed interfaces.",
-      );
-      lines.push(
-        "- Fetch `anti-slop-guardrails` and `naming-conventions` via `xim_get_knowledge` before writing code.",
-      );
-    } else {
-      lines.push("- Keep abstractions minimal and isolate only real I/O or behavioral boundaries.");
-    }
+    lines.push(
+      `- Fetch next in one batch via \`xim_get_knowledge\`: \`${JSON.stringify(recommendedSlugs)}\``,
+    );
+    lines.push(
+      "- Keep abstractions minimal, self-documenting (no narrative comments), and obey every YAGNI Stop-Rule.",
+    );
 
     return {
       content: [{ type: "text", text: lines.join("\n") }],
+    };
+  }
+
+  private async resolveActiveStack(input: RecommendPatternInput): Promise<{
+    readonly languageSlugs: readonly string[];
+    readonly frameworkSlugs: readonly string[];
+  }> {
+    const languageSet = new Set<string>();
+    const frameworkSet = new Set<string>();
+
+    if (input.cwd !== undefined && this.stackDetector !== undefined) {
+      const detected = await this.stackDetector.detect(input.cwd);
+      for (const slug of detected.languageSlugs) {
+        languageSet.add(slug);
+      }
+      for (const slug of detected.frameworkSlugs) {
+        frameworkSet.add(slug);
+      }
+    }
+
+    if (input.language !== undefined) {
+      languageSet.add(normalizeLanguageSlug(input.language));
+    }
+    if (input.framework !== undefined) {
+      frameworkSet.add(normalizeFrameworkSlug(input.framework));
+    }
+
+    return {
+      languageSlugs: Array.from(languageSet),
+      frameworkSlugs: Array.from(frameworkSet),
     };
   }
 }

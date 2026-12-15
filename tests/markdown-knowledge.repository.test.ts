@@ -223,4 +223,85 @@ void describe("MarkdownKnowledgeRepository", () => {
     const entry = await repository.findBySlug("architectural-styles");
     assert.equal(entry?.isCore, true);
   });
+
+  void it("passes auditHealth with zero issues on built-in playbooks and flags defective guides", async () => {
+    const builtInRepo = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const builtInIssues = await builtInRepo.auditHealth();
+    assert.deepEqual(builtInIssues, []);
+
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "xim-audit-test-"));
+    try {
+      await writeFile(
+        path.join(tempDir, "broken-guide.md"),
+        [
+          "---",
+          "category: nonexistent-category",
+          "patterns:",
+          "  - patternName: Incomplete Pattern",
+          "---",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const brokenRepo = new MarkdownKnowledgeRepository([tempDir]);
+      const issues = await brokenRepo.auditHealth();
+      assert.ok(issues.length >= 5);
+      assert.ok(issues.some((issue) => issue.message.includes("Missing explicit 'title'")));
+      assert.ok(issues.some((issue) => issue.message.includes("Missing or invalid 'category'")));
+      assert.ok(issues.some((issue) => issue.message.includes("missing 'stopRule'")));
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  void it("caches loaded entries and hot-reloads immediately when markdown files change", async () => {
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "xim-cache-test-"));
+    try {
+      const guidePath = path.join(tempDir, "sample-guide.md");
+      await writeFile(
+        guidePath,
+        [
+          "---",
+          "title: Version One",
+          "category: workflow",
+          "tags: [sample]",
+          "summary: Initial version",
+          "isCore: false",
+          "---",
+          "",
+          "# Version One",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const repository = new MarkdownKnowledgeRepository([tempDir]);
+      const firstRead = await repository.findBySlug("sample-guide");
+      assert.equal(firstRead?.title, "Version One");
+
+      const cachedRead = await repository.findBySlug("sample-guide");
+      assert.equal(cachedRead?.title, "Version One");
+
+      await writeFile(
+        guidePath,
+        [
+          "---",
+          "title: Version Two Updated",
+          "category: workflow",
+          "tags: [sample, updated]",
+          "summary: Updated summary text",
+          "isCore: false",
+          "---",
+          "",
+          "# Version Two Updated",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const reloadedRead = await repository.findBySlug("sample-guide");
+      assert.equal(reloadedRead?.title, "Version Two Updated");
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
+  });
 });

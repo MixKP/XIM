@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { ManifestProjectStackDetector } from "../src/adapters/manifest-project-stack.detector.js";
 import { MarkdownKnowledgeRepository } from "../src/adapters/markdown-knowledge.repository.js";
 import { GetKnowledgeTool } from "../src/mcp/tools/get-knowledge.tool.js";
 import { ListKnowledgeTool } from "../src/mcp/tools/list-knowledge.tool.js";
@@ -142,8 +145,50 @@ void describe("xim MCP tools", () => {
     });
     const getText = getResponse.content[0]?.text ?? "";
     assert.equal(getResponse.isError, undefined);
-    assert.match(getText, /<!-- playbook: naming-conventions -->/);
-    assert.match(getText, /<!-- playbook: clean-code-architecture -->/);
+    assert.match(getText, /<!-- playbook: naming-conventions \(naming\) -->/);
+    assert.match(getText, /<!-- playbook: clean-code-architecture \(architecture\) -->/);
+    assert.equal(getText.includes("problemSignals:"), false);
+    assert.equal(getText.includes("isCore:"), false);
+
+    const rawResponse = await getTool.execute({
+      slug: "clean-code-architecture",
+      includeFrontmatter: true,
+    });
+    assert.match(rawResponse.content[0]?.text ?? "", /problemSignals:/);
+  });
+
+  void it("auto-detects project stack from cwd and filters out foreign language/framework idioms", async () => {
+    const tempWorkspace = await mkdtemp(path.join(os.tmpdir(), "xim-recommend-vue-"));
+    try {
+      await writeFile(path.join(tempWorkspace, "tsconfig.json"), "{}\n", "utf8");
+      await writeFile(
+        path.join(tempWorkspace, "package.json"),
+        JSON.stringify({ dependencies: { vue: "^3.5.0", pinia: "^2.2.0" } }),
+        "utf8",
+      );
+
+      const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+      const detector = new ManifestProjectStackDetector();
+      const tool = new RecommendPatternTool(repository, detector);
+
+      const response = await tool.execute({
+        cwd: tempWorkspace,
+        taskOrSmell: "optional field bag null pointer watch mutating ref state",
+      });
+      const text = response.content[0]?.text ?? "";
+
+      assert.match(
+        text,
+        /Detected stack: languages=\[typescript-best-practices\] frameworks=\[vue-best-practices\]/,
+      );
+      assert.equal(text.includes("[Java Idiom]"), false);
+      assert.equal(text.includes("[Rust Idiom]"), false);
+      assert.equal(text.includes("[Angular Idiom]"), false);
+      assert.match(text, /"typescript-best-practices"/);
+      assert.match(text, /"vue-best-practices"/);
+    } finally {
+      await rm(tempWorkspace, { recursive: true, force: true });
+    }
   });
 
   void it("returns an error message with available slugs when requested playbook does not exist", async () => {

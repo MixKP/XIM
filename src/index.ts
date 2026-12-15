@@ -15,6 +15,7 @@ export {
   JsonConfigLoader,
   resolveMcpServerEntry,
 } from "./adapters/json-config.loader.js";
+export { ManifestProjectStackDetector } from "./adapters/manifest-project-stack.detector.js";
 export { MarkdownKnowledgeRepository } from "./adapters/markdown-knowledge.repository.js";
 export { readRequiredFlagValue } from "./cli/cli-flag-reader.js";
 export { CliRouter } from "./cli/cli-router.js";
@@ -59,6 +60,7 @@ export type {
 } from "./domain/installer.js";
 export { isKnowledgeCategory, KNOWLEDGE_CATEGORIES } from "./domain/knowledge.js";
 export type {
+  KnowledgeAuditIssue,
   KnowledgeCategory,
   KnowledgeEntry,
   KnowledgeRepository,
@@ -67,7 +69,14 @@ export type {
   KnowledgeSummary,
   PatternRecommendation,
   PatternRule,
+  PatternSearchOptions,
 } from "./domain/knowledge.js";
+export {
+  isEntryCompatibleWithStack,
+  normalizeFrameworkSlug,
+  normalizeLanguageSlug,
+} from "./domain/project-stack.js";
+export type { DetectedStack, ProjectStackDetector } from "./domain/project-stack.js";
 export type { McpTextResponse, McpTool } from "./mcp/mcp-tool.js";
 export { CreateCommitTool } from "./mcp/tools/create-commit.tool.js";
 export { GetKnowledgeTool } from "./mcp/tools/get-knowledge.tool.js";

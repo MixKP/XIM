@@ -61,11 +61,27 @@ export interface PatternRecommendation {
   readonly score: number;
 }
 
+export interface PatternSearchOptions {
+  readonly problemDescription: string;
+  readonly languageSlugs?: readonly string[];
+  readonly frameworkSlugs?: readonly string[];
+}
+
+export interface KnowledgeAuditIssue {
+  readonly slug: string;
+  readonly sourcePath: string;
+  readonly severity: "error" | "warning";
+  readonly message: string;
+}
+
 export interface KnowledgeRepository {
   findSummaries(filter?: KnowledgeSearchQuery): Promise<readonly KnowledgeSummary[]>;
   findBySlug(slug: string): Promise<KnowledgeEntry | null>;
   findManyBySlugs(slugs: readonly string[]): Promise<readonly KnowledgeEntry[]>;
-  recommendPatterns(problemDescription: string): Promise<readonly PatternRecommendation[]>;
+  recommendPatterns(
+    search: string | PatternSearchOptions,
+  ): Promise<readonly PatternRecommendation[]>;
+  auditHealth(): Promise<readonly KnowledgeAuditIssue[]>;
 }
 
 export type KnowledgeRepositoryFactory = (config: XimConfig) => KnowledgeRepository;
