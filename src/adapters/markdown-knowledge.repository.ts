@@ -1,3 +1,4 @@
+import type { Dirent } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import type {
@@ -34,7 +35,7 @@ function tokenizeText(input: string): string[] {
 }
 
 async function collectMarkdownSnapshots(directory: string): Promise<FileSnapshot[]> {
-  let dirEntries;
+  let dirEntries: Dirent[];
   try {
     dirEntries = await readdir(directory, { withFileTypes: true });
   } catch {

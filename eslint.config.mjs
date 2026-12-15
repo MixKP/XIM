@@ -26,6 +26,17 @@ export default tseslint.config(
           assertionStyle: "never",
         },
       ],
+      "@typescript-eslint/explicit-module-boundary-types": "error",
+      "@typescript-eslint/no-explicit-any": "error",
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            ":not(ForOfStatement, ForInStatement) > VariableDeclaration > VariableDeclarator[init=null]:not([id.typeAnnotation])",
+          message:
+            "Uninitialized variables must declare an explicit type annotation to prevent implicit evolving any.",
+        },
+      ],
       "@typescript-eslint/naming-convention": [
         "error",
         {

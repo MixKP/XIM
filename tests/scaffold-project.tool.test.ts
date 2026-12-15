@@ -243,11 +243,13 @@ void describe("ScaffoldProjectTool (xim_scaffold_project)", () => {
       assert.equal(response.isError, undefined);
       assert.match(
         response.content[0]?.text ?? "",
-        /^ok \[single-repo\] .+clean-service \(commands=0, files=7, git=clean-service:main->dev@[0-9a-f]+\)$/,
+        /^ok \[single-repo\] .+clean-service \(commands=0, files=9, git=clean-service:main->dev@[0-9a-f]+\)$/,
       );
 
       const projectDir = path.join(tempDir, "clean-service");
       assert.equal(await pathExists(path.join(projectDir, "tsconfig.json")), true);
+      assert.equal(await pathExists(path.join(projectDir, "eslint.config.mjs")), true);
+      assert.equal(await pathExists(path.join(projectDir, ".prettierrc.json")), true);
       assert.equal(await pathExists(path.join(projectDir, "src", "index.ts")), true);
 
       const activeBranch = await runGit(projectDir, ["symbolic-ref", "--short", "HEAD"]);
