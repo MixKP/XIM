@@ -25,6 +25,7 @@ export { GetCommand } from "./cli/commands/get.command.js";
 export { InitCommand } from "./cli/commands/init.command.js";
 export { ListCommand } from "./cli/commands/list.command.js";
 export { McpCommand } from "./cli/commands/mcp.command.js";
+export { MergeCommand } from "./cli/commands/merge.command.js";
 export type {
   AntiSlopConfig,
   ClientTargetConfig,
@@ -43,6 +44,7 @@ export {
   COMMIT_TYPES,
   formatCommitReceipt,
   formatConventionalCommit,
+  formatMergeReceipt,
 } from "./domain/git-commit.js";
 export type {
   CommitOutcome,
@@ -51,6 +53,11 @@ export type {
   FormattedCommitMessage,
   GitCommitGateway,
   GitCommitGatewayFactory,
+  GitMergeGateway,
+  GitWorkflowGateway,
+  GitWorkflowGatewayFactory,
+  MergeBranchOutcome,
+  MergeBranchRequest,
 } from "./domain/git-commit.js";
 export type {
   ClientInstallerStrategy,
@@ -81,5 +88,6 @@ export type { McpTextResponse, McpTool } from "./mcp/mcp-tool.js";
 export { CreateCommitTool } from "./mcp/tools/create-commit.tool.js";
 export { GetKnowledgeTool } from "./mcp/tools/get-knowledge.tool.js";
 export { ListKnowledgeTool } from "./mcp/tools/list-knowledge.tool.js";
+export { MergeBranchTool } from "./mcp/tools/merge-branch.tool.js";
 export { RecommendPatternTool } from "./mcp/tools/recommend-pattern.tool.js";
 export { createXimMcpServer, startStdioMcpServer } from "./mcp/xim-mcp.server.js";

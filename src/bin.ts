@@ -14,6 +14,7 @@ import { GetCommand } from "./cli/commands/get.command.js";
 import { InitCommand } from "./cli/commands/init.command.js";
 import { ListCommand } from "./cli/commands/list.command.js";
 import { McpCommand } from "./cli/commands/mcp.command.js";
+import { MergeCommand } from "./cli/commands/merge.command.js";
 import type { GitWorkflowConfig, XimConfig } from "./domain/config.js";
 
 async function runCli(): Promise<void> {
@@ -33,6 +34,7 @@ async function runCli(): Promise<void> {
     new InitCommand({ packageRoot, configLoader, installerRegistry }),
     new McpCommand(configLoader, createKnowledgeRepository, createGitGateway, stackDetector),
     new CommitCommand(configLoader, createGitGateway),
+    new MergeCommand(configLoader, createGitGateway),
     new ListCommand(configLoader, createKnowledgeRepository),
     new GetCommand(configLoader, createKnowledgeRepository),
     new DoctorCommand(packageRoot, configLoader, createKnowledgeRepository, stackDetector),

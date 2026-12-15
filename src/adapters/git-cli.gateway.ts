@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -8,13 +8,21 @@ import {
   formatConventionalCommit,
   type CommitOutcome,
   type CommitRequest,
-  type GitCommitGateway,
+  type GitWorkflowGateway,
+  type MergeBranchOutcome,
+  type MergeBranchRequest,
 } from "../domain/git-commit.js";
 import { isPlainRecord } from "./filesystem-path.js";
 
 const execFileAsync = promisify(execFile);
 const KEBAB_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const NOISE_LINE_PATTERN = /^(\[STARTED\]|\[COMPLETED\]|⚠ Skipping backup|Preparing lint-staged)/;
+const BRANCH_REF_PREFIX = "refs/heads/";
+
+interface WorktreeInfo {
+  readonly worktreePath: string;
+  readonly branch: string | null;
+}
 
 function formatCompactProcessError(error: unknown): string {
   const stderr = isPlainRecord(error) && typeof error["stderr"] === "string" ? error["stderr"] : "";
@@ -31,7 +39,7 @@ function formatCompactProcessError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export class GitCliGateway implements GitCommitGateway {
+export class GitCliGateway implements GitWorkflowGateway {
   private readonly workflowConfig: GitWorkflowConfig;
 
   public constructor(workflowConfig: GitWorkflowConfig) {
@@ -60,6 +68,88 @@ export class GitCliGateway implements GitCommitGateway {
       shortSha,
       header,
       stagedFileCount: stagedFiles.length,
+    };
+  }
+
+  public async mergeIntoDev(request: MergeBranchRequest): Promise<MergeBranchOutcome> {
+    const callerPath = await realpath(request.repoPath);
+    const devBranch = this.workflowConfig.devBranch;
+    const hasDevBranch = await this.hasLocalBranch(callerPath, devBranch);
+    if (!hasDevBranch) {
+      throw new Error(`Target integration branch '${devBranch}' does not exist.`);
+    }
+
+    const sourceBranch = await this.resolveSourceBranchForMerge(callerPath, request.branch);
+    const worktrees = await this.listWorktrees(callerPath);
+    const sourceWorktree = worktrees.find((entry) => entry.branch === sourceBranch);
+    const devWorktree = worktrees.find((entry) => entry.branch === devBranch);
+
+    await this.assertCleanWorktrees([
+      callerPath,
+      sourceWorktree?.worktreePath,
+      devWorktree?.worktreePath,
+    ]);
+
+    const commitCount = await this.countCommitsAhead(callerPath, devBranch, sourceBranch);
+    if (commitCount === 0) {
+      const callerCurrentBranch = await this.readCurrentBranch(callerPath);
+      if (devWorktree === undefined && callerCurrentBranch === sourceBranch) {
+        await this.runGit(callerPath, ["switch", devBranch]);
+      }
+      const isBranchDeleted =
+        request.shouldDeleteBranch === true
+          ? await this.deleteBranchIfUncheckedOut(callerPath, sourceBranch)
+          : false;
+      const shortSha = (await this.runGit(callerPath, ["rev-parse", "--short", devBranch])).trim();
+      return {
+        status: "noop",
+        sourceBranch,
+        targetBranch: devBranch,
+        shortSha,
+        isBranchDeleted,
+      };
+    }
+
+    let rebaseWorktreePath: string;
+    let restoreBranchOnAbort: string | null = null;
+    if (sourceWorktree !== undefined) {
+      rebaseWorktreePath = sourceWorktree.worktreePath;
+    } else {
+      restoreBranchOnAbort = await this.readCurrentBranch(callerPath);
+      await this.runGit(callerPath, ["switch", sourceBranch]);
+      rebaseWorktreePath = callerPath;
+    }
+
+    const conflictingFiles = await this.tryRebaseOntoDev(
+      rebaseWorktreePath,
+      devBranch,
+      callerPath,
+      restoreBranchOnAbort,
+    );
+    if (conflictingFiles !== null) {
+      return {
+        status: "conflict",
+        sourceBranch,
+        targetBranch: devBranch,
+        conflictingFiles,
+      };
+    }
+
+    await this.fastForwardDevBranch(callerPath, rebaseWorktreePath, sourceBranch, devBranch);
+
+    const isBranchDeleted =
+      request.shouldDeleteBranch === true
+        ? await this.deleteBranchIfUncheckedOut(callerPath, sourceBranch)
+        : false;
+    const shortSha = (await this.runGit(callerPath, ["rev-parse", "--short", devBranch])).trim();
+
+    return {
+      status: "merged",
+      sourceBranch,
+      targetBranch: devBranch,
+      shortSha,
+      commitCount,
+      isBranchDeleted,
     };
   }
 
@@ -139,22 +229,206 @@ export class GitCliGateway implements GitCommitGateway {
       return targetBranch;
     }
 
-    const { mainBranch, devBranch } = this.workflowConfig;
+    const { devBranch } = this.workflowConfig;
     const hasDevBranch = await this.hasLocalBranch(repoPath, devBranch);
 
-    if (currentBranch === mainBranch && hasDevBranch) {
-      const mainSha = (await this.runGit(repoPath, ["rev-parse", mainBranch])).trim();
+    if (hasDevBranch) {
+      const currentSha = (await this.runGit(repoPath, ["rev-parse", "HEAD"])).trim();
       const devSha = (await this.runGit(repoPath, ["rev-parse", devBranch])).trim();
-      if (mainSha !== devSha) {
-        throw new Error(
-          `Cannot branch '${targetBranch}' directly from '${mainBranch}'; switch to '${devBranch}' first.`,
-        );
+      if (currentBranch !== devBranch && currentSha !== devSha) {
+        const hasDirtyTree = await this.hasWorkingTreeChanges(repoPath);
+        if (hasDirtyTree) {
+          throw new Error(
+            `Cannot create '${targetBranch}' from '${currentBranch}' with uncommitted changes because '${currentBranch}' differs from '${devBranch}'. Switch to '${devBranch}' first.`,
+          );
+        }
+        await this.runGit(repoPath, ["switch", "-c", targetBranch, devBranch]);
+        return targetBranch;
       }
-      await this.runGit(repoPath, ["switch", devBranch]);
     }
 
     await this.runGit(repoPath, ["switch", "-c", targetBranch]);
     return targetBranch;
+  }
+
+  private async resolveSourceBranchForMerge(
+    callerPath: string,
+    explicitBranch: string | undefined,
+  ): Promise<string> {
+    const trimmedBranch = explicitBranch?.trim();
+    const sourceBranch =
+      trimmedBranch !== undefined && trimmedBranch.length > 0
+        ? trimmedBranch
+        : await this.readCurrentBranch(callerPath);
+
+    const { mainBranch, devBranch } = this.workflowConfig;
+    if (sourceBranch === mainBranch || sourceBranch === devBranch) {
+      throw new Error(
+        `Cannot merge protected branch '${sourceBranch}' into '${devBranch}'. Specify a feature or fix branch (e.g. 'feat/<name>').`,
+      );
+    }
+
+    this.validateBranchName(sourceBranch);
+    const hasSourceBranch = await this.hasLocalBranch(callerPath, sourceBranch);
+    if (!hasSourceBranch) {
+      throw new Error(`Branch '${sourceBranch}' does not exist.`);
+    }
+
+    return sourceBranch;
+  }
+
+  private async tryRebaseOntoDev(
+    rebaseWorktreePath: string,
+    devBranch: string,
+    callerPath: string,
+    restoreBranchOnAbort: string | null,
+  ): Promise<readonly string[] | null> {
+    try {
+      await this.runGit(rebaseWorktreePath, ["rebase", devBranch]);
+      return null;
+    } catch {
+      const conflictingFiles = await this.readConflictingFiles(rebaseWorktreePath);
+      await this.abortRebaseSafely(rebaseWorktreePath);
+      if (restoreBranchOnAbort !== null) {
+        await this.runGit(callerPath, ["switch", restoreBranchOnAbort]);
+      }
+      return conflictingFiles;
+    }
+  }
+
+  private async fastForwardDevBranch(
+    callerPath: string,
+    rebaseWorktreePath: string,
+    sourceBranch: string,
+    devBranch: string,
+  ): Promise<void> {
+    const updatedWorktrees = await this.listWorktrees(callerPath);
+    const activeDevWorktree = updatedWorktrees.find((entry) => entry.branch === devBranch);
+
+    if (activeDevWorktree !== undefined) {
+      await this.runGit(activeDevWorktree.worktreePath, ["merge", "--ff-only", sourceBranch]);
+      return;
+    }
+
+    await this.runGit(rebaseWorktreePath, ["switch", devBranch]);
+    await this.runGit(rebaseWorktreePath, ["merge", "--ff-only", sourceBranch]);
+  }
+
+  private async deleteBranchIfUncheckedOut(
+    callerPath: string,
+    branchName: string,
+  ): Promise<boolean> {
+    const updatedWorktrees = await this.listWorktrees(callerPath);
+    const isCheckedOutElsewhere = updatedWorktrees.some((entry) => entry.branch === branchName);
+    if (isCheckedOutElsewhere) {
+      return false;
+    }
+
+    await this.runGit(callerPath, ["branch", "-d", branchName]);
+    return true;
+  }
+
+  private async listWorktrees(repoPath: string): Promise<readonly WorktreeInfo[]> {
+    const rawOutput = await this.runGit(repoPath, ["worktree", "list", "--porcelain"]);
+    const entries: WorktreeInfo[] = [];
+    let currentWorktreePath: string | null = null;
+    let currentBranch: string | null = null;
+
+    const flushEntry = async (): Promise<void> => {
+      if (currentWorktreePath === null) {
+        return;
+      }
+      const normalizedPath = await this.resolveCanonicalPath(currentWorktreePath);
+      entries.push({
+        worktreePath: normalizedPath,
+        branch: currentBranch,
+      });
+      currentWorktreePath = null;
+      currentBranch = null;
+    };
+
+    for (const rawLine of rawOutput.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (line.length === 0) {
+        await flushEntry();
+        continue;
+      }
+      if (line.startsWith("worktree ")) {
+        currentWorktreePath = line.slice("worktree ".length).trim();
+      } else if (line.startsWith("branch ")) {
+        const refName = line.slice("branch ".length).trim();
+        currentBranch = refName.startsWith(BRANCH_REF_PREFIX)
+          ? refName.slice(BRANCH_REF_PREFIX.length)
+          : refName;
+      }
+    }
+    await flushEntry();
+
+    return entries;
+  }
+
+  private async resolveCanonicalPath(dirPath: string): Promise<string> {
+    try {
+      return await realpath(dirPath);
+    } catch {
+      return path.resolve(dirPath);
+    }
+  }
+
+  private async assertCleanWorktrees(paths: readonly (string | undefined)[]): Promise<void> {
+    const uniquePaths = new Set<string>();
+    for (const candidate of paths) {
+      if (candidate !== undefined) {
+        uniquePaths.add(candidate);
+      }
+    }
+
+    for (const worktreePath of uniquePaths) {
+      const hasDirtyTree = await this.hasWorkingTreeChanges(worktreePath);
+      if (hasDirtyTree) {
+        throw new Error(
+          `Working tree at '${worktreePath}' has uncommitted changes. Commit or stash before merging into '${this.workflowConfig.devBranch}'.`,
+        );
+      }
+    }
+  }
+
+  private async hasWorkingTreeChanges(repoPath: string): Promise<boolean> {
+    const statusOutput = await this.runGit(repoPath, ["status", "--porcelain"]);
+    return statusOutput.trim().length > 0;
+  }
+
+  private async countCommitsAhead(
+    repoPath: string,
+    baseBranch: string,
+    headBranch: string,
+  ): Promise<number> {
+    const output = await this.runGit(repoPath, [
+      "rev-list",
+      "--count",
+      `${baseBranch}..${headBranch}`,
+    ]);
+    return Number.parseInt(output.trim(), 10);
+  }
+
+  private async readConflictingFiles(repoPath: string): Promise<readonly string[]> {
+    try {
+      const output = await this.runGit(repoPath, ["diff", "--name-only", "--diff-filter=U"]);
+      return output
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0);
+    } catch {
+      return [];
+    }
+  }
+
+  private async abortRebaseSafely(repoPath: string): Promise<void> {
+    try {
+      await this.runGit(repoPath, ["rebase", "--abort"]);
+    } catch {
+      return;
+    }
   }
 
   private validateBranchName(branchName: string): void {

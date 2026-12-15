@@ -42,6 +42,35 @@ export type CommitOutcome =
       readonly stagedFileCount: 0;
     };
 
+export interface MergeBranchRequest {
+  readonly repoPath: string;
+  readonly branch?: string;
+  readonly shouldDeleteBranch?: boolean;
+}
+
+export type MergeBranchOutcome =
+  | {
+      readonly status: "merged";
+      readonly sourceBranch: string;
+      readonly targetBranch: string;
+      readonly shortSha: string;
+      readonly commitCount: number;
+      readonly isBranchDeleted: boolean;
+    }
+  | {
+      readonly status: "noop";
+      readonly sourceBranch: string;
+      readonly targetBranch: string;
+      readonly shortSha: string;
+      readonly isBranchDeleted: boolean;
+    }
+  | {
+      readonly status: "conflict";
+      readonly sourceBranch: string;
+      readonly targetBranch: string;
+      readonly conflictingFiles: readonly string[];
+    };
+
 export interface FormattedCommitMessage {
   readonly header: string;
   readonly fullMessage: string;
@@ -51,7 +80,15 @@ export interface GitCommitGateway {
   commit(request: CommitRequest): Promise<CommitOutcome>;
 }
 
+export interface GitMergeGateway {
+  mergeIntoDev(request: MergeBranchRequest): Promise<MergeBranchOutcome>;
+}
+
+export interface GitWorkflowGateway extends GitCommitGateway, GitMergeGateway {}
+
 export type GitCommitGatewayFactory = (workflowConfig: GitWorkflowConfig) => GitCommitGateway;
+
+export type GitWorkflowGatewayFactory = (workflowConfig: GitWorkflowConfig) => GitWorkflowGateway;
 
 export function formatCommitReceipt(outcome: CommitOutcome): string {
   if (outcome.status === "noop") {
@@ -59,6 +96,22 @@ export function formatCommitReceipt(outcome: CommitOutcome): string {
   }
   const fileLabel = outcome.stagedFileCount === 1 ? "file" : "files";
   return `ok ${outcome.shortSha} [${outcome.branch}] ${outcome.header} (${outcome.stagedFileCount} ${fileLabel})`;
+}
+
+export function formatMergeReceipt(outcome: MergeBranchOutcome): string {
+  if (outcome.status === "conflict") {
+    const filesSummary =
+      outcome.conflictingFiles.length > 0 ? outcome.conflictingFiles.join(", ") : "unknown files";
+    return `conflict [${outcome.sourceBranch} -> ${outcome.targetBranch}] rebase aborted; conflicts in: ${filesSummary}`;
+  }
+
+  const deletedSuffix = outcome.isBranchDeleted ? " (branch deleted)" : "";
+  if (outcome.status === "noop") {
+    return `noop [${outcome.sourceBranch} -> ${outcome.targetBranch}] already up to date at ${outcome.shortSha}${deletedSuffix}`;
+  }
+
+  const commitLabel = outcome.commitCount === 1 ? "commit" : "commits";
+  return `ok ${outcome.shortSha} [${outcome.sourceBranch} -> ${outcome.targetBranch}] rebased & merged (${outcome.commitCount} ${commitLabel})${deletedSuffix}`;
 }
 
 export function formatConventionalCommit(request: CommitRequest): FormattedCommitMessage {
