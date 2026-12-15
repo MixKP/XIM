@@ -70,6 +70,30 @@ void describe("xim MCP tools", () => {
       /## Acyclic Dependencies Principle \(ADP\) \[Component Principle\] \(matched:/,
     );
     assert.match(adpText, /`component-and-system-principles`/);
+
+    const tsResponse = await tool.execute({
+      taskOrSmell: "typescript optional field bag boolean flag state soup",
+    });
+    const tsText = tsResponse.content[0]?.text ?? "";
+    assert.match(tsText, /## Discriminated Unions & Exhaustive never Check \[TypeScript Idiom\]/);
+    assert.match(tsText, /`typescript-best-practices`/);
+
+    const javaResponse = await tool.execute({
+      taskOrSmell: "mutable java pojo boilerplate getters setters closed domain hierarchy",
+    });
+    const javaText = javaResponse.content[0]?.text ?? "";
+    assert.match(
+      javaText,
+      /## Data-Oriented Java \(Records \+ Sealed Interfaces \+ Exhaustive Switch\) \[Java Idiom\]/,
+    );
+    assert.match(javaText, /`java-best-practices`/);
+
+    const goResponse = await tool.execute({
+      taskOrSmell: "giant producer interface in go java style IUserService",
+    });
+    const goText = goResponse.content[0]?.text ?? "";
+    assert.match(goText, /## Consumer-Defined Small Interfaces \[Go Idiom\]/);
+    assert.match(goText, /`go-best-practices`/);
   });
 
   void it("lists and fetches multiple playbooks in a single call", async () => {

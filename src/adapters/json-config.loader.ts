@@ -10,38 +10,17 @@ import type {
 } from "../domain/config.js";
 import { pathExists, resolveUserPath } from "./filesystem-path.js";
 
-const scopedTargetConfigSchema = z
-  .object({
-    mode: z.enum(["mcp-and-skill", "antigravity-plugin"]),
-    mcpConfigPath: z.string().min(1).optional(),
-    skillDir: z.string().min(1).optional(),
-    pluginDir: z.string().min(1).optional(),
-  })
-  .superRefine((value, ctx) => {
-    if (value.mode === "mcp-and-skill") {
-      if (!value.mcpConfigPath) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "mcpConfigPath is required when mode is 'mcp-and-skill'",
-          path: ["mcpConfigPath"],
-        });
-      }
-      if (!value.skillDir) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "skillDir is required when mode is 'mcp-and-skill'",
-          path: ["skillDir"],
-        });
-      }
-    }
-    if (value.mode === "antigravity-plugin" && !value.pluginDir) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "pluginDir is required when mode is 'antigravity-plugin'",
-        path: ["pluginDir"],
-      });
-    }
-  });
+const scopedTargetConfigSchema = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("mcp-and-skill"),
+    mcpConfigPath: z.string().min(1),
+    skillDir: z.string().min(1),
+  }),
+  z.object({
+    mode: z.literal("antigravity-plugin"),
+    pluginDir: z.string().min(1),
+  }),
+]);
 
 const clientTargetConfigSchema = z.object({
   enabled: z.boolean().default(true),
@@ -49,21 +28,16 @@ const clientTargetConfigSchema = z.object({
   global: scopedTargetConfigSchema.optional(),
 });
 
-const mcpCommandConfigSchema = z
-  .object({
-    mode: z.enum(["local-node", "global-bin", "npx", "custom"]).default("local-node"),
-    command: z.string().min(1).optional(),
+const mcpCommandConfigSchema = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("local-node") }),
+  z.object({ mode: z.literal("global-bin") }),
+  z.object({ mode: z.literal("npx") }),
+  z.object({
+    mode: z.literal("custom"),
+    command: z.string().min(1),
     args: z.array(z.string()).optional(),
-  })
-  .superRefine((value, ctx) => {
-    if (value.mode === "custom" && !value.command) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "command is required when mcpCommand.mode is 'custom'",
-        path: ["command"],
-      });
-    }
-  });
+  }),
+]);
 
 const ximConfigFileSchema = z.object({
   $schema: z.string().optional(),
@@ -165,22 +139,22 @@ export function resolveMcpServerEntry(
   packageRoot: string,
 ): ResolvedMcpServerEntry {
   const { mcpCommand } = config;
-  if (mcpCommand.mode === "global-bin") {
-    return { command: "xim", args: ["mcp"] };
+  switch (mcpCommand.mode) {
+    case "global-bin":
+      return { command: "xim", args: ["mcp"] };
+    case "npx":
+      return { command: "npx", args: ["-y", "xim", "mcp"] };
+    case "custom":
+      return {
+        command: mcpCommand.command,
+        args: mcpCommand.args ?? ["mcp"],
+      };
+    case "local-node":
+      return {
+        command: "node",
+        args: [path.join(packageRoot, "dist", "bin.js"), "mcp"],
+      };
   }
-  if (mcpCommand.mode === "npx") {
-    return { command: "npx", args: ["-y", "xim", "mcp"] };
-  }
-  if (mcpCommand.mode === "custom" && mcpCommand.command) {
-    return {
-      command: mcpCommand.command,
-      args: mcpCommand.args ?? ["mcp"],
-    };
-  }
-  return {
-    command: "node",
-    args: [path.join(packageRoot, "dist", "bin.js"), "mcp"],
-  };
 }
 
 export class JsonConfigLoader implements ConfigLoader {

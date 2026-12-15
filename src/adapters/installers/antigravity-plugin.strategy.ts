@@ -12,9 +12,9 @@ export class AntigravityPluginInstallerStrategy implements ClientInstallerStrate
 
   public async install(context: InstallContext): Promise<InstallResult> {
     const { scopedConfig } = context;
-    if (!scopedConfig.pluginDir) {
+    if (scopedConfig.mode !== "antigravity-plugin") {
       throw new Error(
-        `Target '${context.targetName}' (${context.scope}) is missing pluginDir for antigravity-plugin mode.`,
+        `Target '${context.targetName}' (${context.scope}) expected mode 'antigravity-plugin', received '${scopedConfig.mode}'.`,
       );
     }
 

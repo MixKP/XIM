@@ -10,20 +10,16 @@ import {
   type CommitRequest,
   type GitCommitGateway,
 } from "../domain/git-commit.js";
+import { isPlainRecord } from "./filesystem-path.js";
 
 const execFileAsync = promisify(execFile);
 const KEBAB_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const NOISE_LINE_PATTERN = /^(\[STARTED\]|\[COMPLETED\]|⚠ Skipping backup|Preparing lint-staged)/;
 
-interface ProcessFailure {
-  readonly stdout?: string;
-  readonly stderr?: string;
-  readonly message?: string;
-}
-
 function formatCompactProcessError(error: unknown): string {
-  const failure = error as ProcessFailure;
-  const combined = [failure.stderr ?? "", failure.stdout ?? ""]
+  const stderr = isPlainRecord(error) && typeof error["stderr"] === "string" ? error["stderr"] : "";
+  const stdout = isPlainRecord(error) && typeof error["stdout"] === "string" ? error["stdout"] : "";
+  const combined = [stderr, stdout]
     .join("\n")
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -32,7 +28,7 @@ function formatCompactProcessError(error: unknown): string {
   if (combined.length > 0) {
     return combined.slice(-20).join("\n");
   }
-  return failure.message ?? String(error);
+  return error instanceof Error ? error.message : String(error);
 }
 
 export class GitCliGateway implements GitCommitGateway {

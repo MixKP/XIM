@@ -1,14 +1,8 @@
-import type { KnowledgeCategory, PatternRule } from "../domain/knowledge.js";
-
-const VALID_CATEGORIES = new Set<KnowledgeCategory>([
-  "anti-slop",
-  "architecture",
-  "design-pattern",
-  "naming",
-  "principle",
-  "workflow",
-  "general",
-]);
+import {
+  isKnowledgeCategory,
+  type KnowledgeCategory,
+  type PatternRule,
+} from "../domain/knowledge.js";
 
 export interface ParsedKnowledgeMarkdown {
   readonly title: string;
@@ -63,8 +57,8 @@ function parseInlineStringArray(rawValue: string): string[] {
 }
 
 function parseCategory(rawCategory: string | undefined): KnowledgeCategory {
-  if (rawCategory !== undefined && VALID_CATEGORIES.has(rawCategory as KnowledgeCategory)) {
-    return rawCategory as KnowledgeCategory;
+  if (rawCategory !== undefined && isKnowledgeCategory(rawCategory)) {
+    return rawCategory;
   }
   return "general";
 }

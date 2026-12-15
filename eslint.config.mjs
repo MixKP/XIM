@@ -20,6 +20,12 @@ export default tseslint.config(
       },
     },
     rules: {
+      "@typescript-eslint/consistent-type-assertions": [
+        "error",
+        {
+          assertionStyle: "never",
+        },
+      ],
       "@typescript-eslint/naming-convention": [
         "error",
         {
