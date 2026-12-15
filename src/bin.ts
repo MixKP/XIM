@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import path from "node:path";
+import { CliProjectScaffolder } from "./adapters/cli-project.scaffolder.js";
 import { GitCliGateway } from "./adapters/git-cli.gateway.js";
 import { AntigravityPluginInstallerStrategy } from "./adapters/installers/antigravity-plugin.strategy.js";
 import { ClientInstallerRegistry } from "./adapters/installers/client-installer.registry.js";
@@ -7,6 +8,7 @@ import { McpAndSkillInstallerStrategy } from "./adapters/installers/mcp-and-skil
 import { JsonConfigLoader } from "./adapters/json-config.loader.js";
 import { ManifestProjectStackDetector } from "./adapters/manifest-project-stack.detector.js";
 import { MarkdownKnowledgeRepository } from "./adapters/markdown-knowledge.repository.js";
+import { createDefaultScaffoldPresetRegistry } from "./adapters/scaffolders/scaffold-preset.registry.js";
 import { CliRouter } from "./cli/cli-router.js";
 import { CommitCommand } from "./cli/commands/commit.command.js";
 import { DoctorCommand } from "./cli/commands/doctor.command.js";
@@ -15,6 +17,7 @@ import { InitCommand } from "./cli/commands/init.command.js";
 import { ListCommand } from "./cli/commands/list.command.js";
 import { McpCommand } from "./cli/commands/mcp.command.js";
 import { MergeCommand } from "./cli/commands/merge.command.js";
+import { ScaffoldCommand } from "./cli/commands/scaffold.command.js";
 import type { GitWorkflowConfig, XimConfig } from "./domain/config.js";
 
 async function runCli(): Promise<void> {
@@ -29,10 +32,20 @@ async function runCli(): Promise<void> {
     new MarkdownKnowledgeRepository(config.knowledgeDirs, config.antiSlop.corePlaybooks);
   const createGitGateway = (workflowConfig: GitWorkflowConfig): GitCliGateway =>
     new GitCliGateway(workflowConfig);
+  const scaffoldPresetRegistry = createDefaultScaffoldPresetRegistry();
+  const createProjectScaffolder = (workflowConfig: GitWorkflowConfig): CliProjectScaffolder =>
+    new CliProjectScaffolder(workflowConfig, scaffoldPresetRegistry);
 
   const router = new CliRouter([
     new InitCommand({ packageRoot, configLoader, installerRegistry }),
-    new McpCommand(configLoader, createKnowledgeRepository, createGitGateway, stackDetector),
+    new McpCommand(
+      configLoader,
+      createKnowledgeRepository,
+      createGitGateway,
+      stackDetector,
+      createProjectScaffolder,
+    ),
+    new ScaffoldCommand(configLoader, createProjectScaffolder),
     new CommitCommand(configLoader, createGitGateway),
     new MergeCommand(configLoader, createGitGateway),
     new ListCommand(configLoader, createKnowledgeRepository),
