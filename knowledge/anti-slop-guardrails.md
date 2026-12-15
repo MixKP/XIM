@@ -18,7 +18,8 @@ AI slop happens in two opposite ways: **spaghetti shortcuts** (duplication, gian
 4. **Validate Preconditions Before Action (No Broad `try/catch` Control Flow):** Check inputs, file existence, and invariants upfront via Guard Clauses _before_ performing side effects. Never write broad `catch {}` blocks that swallow parse/validation failures and risk corrupting user files—handle only specific expected error codes (such as `ENOENT`) and fail fast with clear context.
 5. **One Method = One Responsibility (`SRP` & `SLAP`) + Composable Reuse:** Keep every function/method focused on one job at a single level of abstraction. When a well-defined operation repeats across 3 places (Rule of Three), extract it into a named, reusable unit.
 6. **No `any` Escape Hatches:** Validate untrusted input (`JSON.parse`, env vars, CLI args, external APIs) at the boundary using `unknown` + schema validation (e.g., `zod`).
-7. **No Commented-Out Dead Code or Dead Config:** Delete unused code, dead config flags, and obsolete branches; Git preserves history.
+7. **Self-Documenting Code Only (No Explanatory Comments):** Do not write `//` or `/* */` comments to explain _what_, _how_, or _where_ code works—express intent directly through clear file names, `verb + noun` method names, and small single-purpose functions. Only strictly required runtime directives (such as `#!/usr/bin/env node` on a CLI entry file) or unavoidable external constraint warnings that code cannot express are permitted.
+8. **No Commented-Out Dead Code or Dead Config:** Delete unused code, dead config flags, and obsolete branches; Git preserves history.
 
 ## Verification Before Done
 
