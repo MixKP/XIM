@@ -9,11 +9,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 5 core playbooks, 3 GoF catalogs, and all 25 classified patterns", async () => {
+  void it("loads all 5 core playbooks, 4 catalog guides, and all 31 classified patterns", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 8);
+    assert.equal(allSummaries.length, 9);
 
     const coreSummaries = await repository.findSummaries({ onlyCore: true });
     assert.equal(coreSummaries.length, 5);
@@ -48,6 +48,11 @@ void describe("MarkdownKnowledgeRepository", () => {
         expectedCount: 3,
         expectedClassification: "Architectural (Non-GoF)",
       },
+      {
+        slug: "architectural-styles",
+        expectedCount: 6,
+        expectedClassification: "Architectural Style",
+      },
     ];
 
     let totalPatternCount = 0;
@@ -64,7 +69,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 25);
+    assert.equal(totalPatternCount, 31);
   });
 
   void it("allows later knowledge directories to override built-in slugs and add custom guides", async () => {
@@ -107,7 +112,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 9);
+      assert.equal(summaries.length, 10);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });
