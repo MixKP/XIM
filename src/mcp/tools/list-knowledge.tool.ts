@@ -32,7 +32,15 @@ export class ListKnowledgeTool implements McpTool {
             .optional()
             .describe("Optional search phrase matching slug, title, summary, or tags."),
           category: z
-            .enum(["anti-slop", "architecture", "design-pattern", "naming", "workflow", "general"])
+            .enum([
+              "anti-slop",
+              "architecture",
+              "design-pattern",
+              "naming",
+              "principle",
+              "workflow",
+              "general",
+            ])
             .optional()
             .describe("Optional category filter."),
           tag: z.string().optional().describe("Optional exact tag filter."),
