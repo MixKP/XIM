@@ -1,5 +1,7 @@
+import { GitCliGateway } from "../../adapters/git-cli.gateway.js";
 import { JsonConfigLoader } from "../../adapters/json-config.loader.js";
 import { MarkdownKnowledgeRepository } from "../../adapters/markdown-knowledge.repository.js";
+import { CreateCommitTool } from "../../mcp/tools/create-commit.tool.js";
 import { GetKnowledgeTool } from "../../mcp/tools/get-knowledge.tool.js";
 import { ListKnowledgeTool } from "../../mcp/tools/list-knowledge.tool.js";
 import { RecommendPatternTool } from "../../mcp/tools/recommend-pattern.tool.js";
@@ -28,10 +30,12 @@ export class McpCommand implements CliCommand {
 
     const { config } = await this.configLoader.load(configPath);
     const repository = new MarkdownKnowledgeRepository(config.knowledgeDirs);
+    const gitGateway = new GitCliGateway(config.gitWorkflow);
     const tools = [
       new ListKnowledgeTool(repository),
       new GetKnowledgeTool(repository),
       new RecommendPatternTool(repository),
+      new CreateCommitTool(gitGateway),
     ];
 
     const server = createXimMcpServer(config, tools);

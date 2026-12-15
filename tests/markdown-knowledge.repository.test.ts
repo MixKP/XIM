@@ -13,7 +13,7 @@ void describe("MarkdownKnowledgeRepository", () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 4);
+    assert.equal(allSummaries.length, 5);
     assert.ok(allSummaries.every((summary) => summary.isCore));
 
     const namingMatches = await repository.findSummaries({ tag: "naming" });
@@ -70,7 +70,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 5);
+      assert.equal(summaries.length, 6);
       assert.equal(summaries[summaries.length - 1]?.slug, "api-errors");
     } finally {
       await rm(tempDir, { recursive: true, force: true });

@@ -5,6 +5,7 @@ import { ClientInstallerRegistry } from "./adapters/installers/client-installer.
 import { McpAndSkillInstallerStrategy } from "./adapters/installers/mcp-and-skill.strategy.js";
 import { JsonConfigLoader } from "./adapters/json-config.loader.js";
 import { CliRouter } from "./cli/cli-router.js";
+import { CommitCommand } from "./cli/commands/commit.command.js";
 import { DoctorCommand } from "./cli/commands/doctor.command.js";
 import { GetCommand } from "./cli/commands/get.command.js";
 import { InitCommand } from "./cli/commands/init.command.js";
@@ -22,6 +23,7 @@ async function runCli(): Promise<void> {
   const router = new CliRouter([
     new InitCommand({ packageRoot, configLoader, installerRegistry }),
     new McpCommand(configLoader),
+    new CommitCommand(configLoader),
     new ListCommand(configLoader),
     new GetCommand(configLoader),
     new DoctorCommand(packageRoot, configLoader),

@@ -12,9 +12,17 @@
       "anti-slop-guardrails",
       "design-pattern-selector",
       "clean-code-architecture",
-      "naming-conventions"
+      "naming-conventions",
+      "git-workflow"
     ],
     "requirePatternCheckBeforeCoding": true
+  },
+  "gitWorkflow": {
+    "mainBranch": "main",
+    "devBranch": "dev",
+    "branchPrefixes": ["feat", "fix", "refactor", "docs", "test", "chore", "perf", "build", "ci"],
+    "blockDirectCommitOnProtectedBranches": true,
+    "useCommitizenCheck": true
   },
   "targets": {
     "antigravity": {

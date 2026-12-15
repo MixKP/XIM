@@ -73,6 +73,37 @@
       },
       "additionalProperties": false
     },
+    "gitWorkflow": {
+      "type": "object",
+      "properties": {
+        "mainBranch": {
+          "type": "string",
+          "minLength": 1,
+          "default": "main"
+        },
+        "devBranch": {
+          "type": "string",
+          "minLength": 1,
+          "default": "dev"
+        },
+        "branchPrefixes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "blockDirectCommitOnProtectedBranches": {
+          "type": "boolean",
+          "default": true
+        },
+        "useCommitizenCheck": {
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "additionalProperties": false
+    },
     "targets": {
       "type": "object",
       "additionalProperties": {
