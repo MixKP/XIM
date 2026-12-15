@@ -351,7 +351,20 @@ export class TsCleanPresetStrategy implements ScaffoldPresetStrategy {
       scripts: {
         build: "tsc -p tsconfig.json",
         typecheck: "tsc --noEmit",
+        lint: "eslint . --max-warnings 0",
+        format: "prettier --write .",
+        "format:check": "prettier --check .",
+        check: "npm run typecheck && npm run lint && npm run format:check",
         test: "node --test",
+      },
+      devDependencies: {
+        "@eslint/js": "^9.22.0",
+        "@types/node": "^22.13.0",
+        eslint: "^9.22.0",
+        "eslint-config-prettier": "^10.1.1",
+        prettier: "^3.5.3",
+        typescript: "^5.8.2",
+        "typescript-eslint": "^8.26.0",
       },
     };
 
@@ -370,7 +383,45 @@ export class TsCleanPresetStrategy implements ScaffoldPresetStrategy {
         esModuleInterop: true,
         forceConsistentCasingInFileNames: true,
       },
-      include: ["src/**/*.ts"],
+      include: ["src/**/*.ts", "tests/**/*.ts"],
+    };
+
+    const eslintConfig = [
+      'import eslint from "@eslint/js";',
+      'import eslintConfigPrettier from "eslint-config-prettier";',
+      'import tseslint from "typescript-eslint";',
+      "",
+      "export default tseslint.config(",
+      '  { ignores: ["dist/**", "node_modules/**", "coverage/**"] },',
+      "  eslint.configs.recommended,",
+      "  ...tseslint.configs.recommendedTypeChecked.map((config) => ({",
+      "    ...config,",
+      '    files: ["src/**/*.ts", "tests/**/*.ts"],',
+      "  })),",
+      "  {",
+      '    files: ["src/**/*.ts", "tests/**/*.ts"],',
+      "    languageOptions: {",
+      "      parserOptions: {",
+      "        projectService: true,",
+      "        tsconfigRootDir: import.meta.dirname,",
+      "      },",
+      "    },",
+      "    rules: {",
+      '      "@typescript-eslint/consistent-type-assertions": ["error", { assertionStyle: "never" }],',
+      '      "@typescript-eslint/explicit-module-boundary-types": "error",',
+      '      "@typescript-eslint/no-explicit-any": "error",',
+      "    },",
+      "  },",
+      "  eslintConfigPrettier,",
+      ");",
+      "",
+    ].join("\n");
+
+    const prettierConfig = {
+      semi: true,
+      singleQuote: false,
+      trailingComma: "all",
+      printWidth: 100,
     };
 
     const files: GeneratedFileSpec[] = [
@@ -381,6 +432,14 @@ export class TsCleanPresetStrategy implements ScaffoldPresetStrategy {
       {
         filePath: path.join(context.targetDir, "tsconfig.json"),
         content: `${JSON.stringify(tsconfig, null, 2)}\n`,
+      },
+      {
+        filePath: path.join(context.targetDir, "eslint.config.mjs"),
+        content: eslintConfig,
+      },
+      {
+        filePath: path.join(context.targetDir, ".prettierrc.json"),
+        content: `${JSON.stringify(prettierConfig, null, 2)}\n`,
       },
       {
         filePath: path.join(context.targetDir, ".gitignore"),
