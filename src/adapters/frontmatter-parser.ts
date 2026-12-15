@@ -5,6 +5,7 @@ const VALID_CATEGORIES = new Set<KnowledgeCategory>([
   "architecture",
   "design-pattern",
   "naming",
+  "principle",
   "workflow",
   "general",
 ]);

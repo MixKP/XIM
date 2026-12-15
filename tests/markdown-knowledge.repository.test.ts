@@ -9,15 +9,18 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 5 core playbooks, 4 catalog guides, and all 31 classified patterns", async () => {
+  void it("loads all 6 core playbooks, 6 catalog guides, and all 37 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 9);
+    assert.equal(allSummaries.length, 12);
 
     const coreSummaries = await repository.findSummaries({ onlyCore: true });
-    assert.equal(coreSummaries.length, 5);
+    assert.equal(coreSummaries.length, 6);
     assert.ok(coreSummaries.every((summary) => summary.isCore));
+
+    const principleSummaries = await repository.findSummaries({ category: "principle" });
+    assert.equal(principleSummaries.length, 3);
 
     const namingMatches = await repository.findSummaries({ tag: "naming" });
     assert.equal(namingMatches.length, 1);
@@ -53,6 +56,16 @@ void describe("MarkdownKnowledgeRepository", () => {
         expectedCount: 6,
         expectedClassification: "Architectural Style",
       },
+      {
+        slug: "oop-and-functional-principles",
+        expectedCount: 4,
+        expectedClassification: "Programming Principle",
+      },
+      {
+        slug: "component-and-system-principles",
+        expectedCount: 2,
+        expectedClassification: "Component Principle",
+      },
     ];
 
     let totalPatternCount = 0;
@@ -69,7 +82,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 31);
+    assert.equal(totalPatternCount, 37);
   });
 
   void it("allows later knowledge directories to override built-in slugs and add custom guides", async () => {
@@ -112,7 +125,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 10);
+      assert.equal(summaries.length, 13);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });

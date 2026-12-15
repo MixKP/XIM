@@ -52,6 +52,24 @@ void describe("xim MCP tools", () => {
       /## Modular Monolith \(Package by Feature\) \[Architectural Style\] \(matched:/,
     );
     assert.match(archText, /`architectural-styles`/);
+
+    const parseResponse = await tool.execute({
+      taskOrSmell:
+        "repeated defensive null and type validation checks scattered across inner functions",
+    });
+    const parseText = parseResponse.content[0]?.text ?? "";
+    assert.match(parseText, /## Parse, Don't Validate \[Programming Principle\] \(matched:/);
+    assert.match(parseText, /`oop-and-functional-principles`/);
+
+    const adpResponse = await tool.execute({
+      taskOrSmell: "circular import dependency cycle between packages or modules",
+    });
+    const adpText = adpResponse.content[0]?.text ?? "";
+    assert.match(
+      adpText,
+      /## Acyclic Dependencies Principle \(ADP\) \[Component Principle\] \(matched:/,
+    );
+    assert.match(adpText, /`component-and-system-principles`/);
   });
 
   void it("lists and fetches multiple playbooks in a single call", async () => {
