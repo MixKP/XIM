@@ -1,5 +1,5 @@
 export type KnowledgeCategory =
-  "anti-slop" | "architecture" | "design-pattern" | "naming" | "workflow" | "general";
+  "anti-slop" | "architecture" | "design-pattern" | "naming" | "principle" | "workflow" | "general";
 
 export interface PatternRule {
   readonly patternName: string;

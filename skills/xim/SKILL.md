@@ -23,7 +23,8 @@ Call `xim_recommend_pattern` with a short description of the task, project struc
 
 Call `xim_list_knowledge` to check available guides, then fetch only what applies in one batch via `xim_get_knowledge` (`slugs: [...]`):
 
-- Core defaults: `anti-slop-guardrails`, `naming-conventions`, `clean-code-architecture`, `design-pattern-selector`, `git-workflow`.
+- Core defaults: `anti-slop-guardrails`, `engineering-principles`, `naming-conventions`, `clean-code-architecture`, `design-pattern-selector`, `git-workflow`.
+- Check the Principle Trade-off Hierarchy (`KISS`/`YAGNI`/`AHA` vs `SOLID`/`DRY`) before introducing abstractions.
 - Pull additional domain-specific playbooks only when the task requires them.
 
 ## 3. Execute & Verify Against Anti-Slop Guardrails
