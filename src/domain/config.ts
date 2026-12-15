@@ -10,6 +10,12 @@ export interface McpCommandConfig {
   readonly args?: readonly string[];
 }
 
+export interface ResolvedMcpServerEntry {
+  readonly command: string;
+  readonly args: readonly string[];
+  readonly env?: Readonly<Record<string, string>>;
+}
+
 export interface ScopedTargetConfig {
   readonly mode: TargetInstallMode;
   readonly mcpConfigPath?: string;
@@ -25,7 +31,6 @@ export interface ClientTargetConfig {
 
 export interface AntiSlopConfig {
   readonly corePlaybooks: readonly string[];
-  readonly requirePatternCheckBeforeCoding: boolean;
 }
 
 export interface GitWorkflowConfig {
@@ -45,4 +50,14 @@ export interface XimConfig {
   readonly antiSlop: AntiSlopConfig;
   readonly gitWorkflow: GitWorkflowConfig;
   readonly targets: Readonly<Record<string, ClientTargetConfig>>;
+}
+
+export interface LoadedConfigResult {
+  readonly config: XimConfig;
+  readonly configSourcePath: string | null;
+}
+
+export interface ConfigLoader {
+  load(explicitConfigPath?: string, workspaceRoot?: string): Promise<LoadedConfigResult>;
+  resolveMcpServerEntry(config: XimConfig): ResolvedMcpServerEntry;
 }

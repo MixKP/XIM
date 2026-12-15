@@ -44,12 +44,37 @@ export class GitCliGateway implements GitCommitGateway {
 
   public async commit(request: CommitRequest): Promise<CommitOutcome> {
     const { header, fullMessage } = formatConventionalCommit(request);
-    const repoPath = request.repoPath;
+    const activeBranch = await this.resolveWritableBranch(request.repoPath, request.branch);
+    const stagedFiles = await this.stageAndListFiles(request.repoPath, request.files);
 
+    if (stagedFiles.length === 0) {
+      return {
+        status: "noop",
+        branch: activeBranch,
+        header,
+        stagedFileCount: 0,
+      };
+    }
+
+    const shortSha = await this.commitMessageWithHooks(request.repoPath, fullMessage);
+
+    return {
+      status: "committed",
+      branch: activeBranch,
+      shortSha,
+      header,
+      stagedFileCount: stagedFiles.length,
+    };
+  }
+
+  private async resolveWritableBranch(
+    repoPath: string,
+    requestedBranch: string | undefined,
+  ): Promise<string> {
     let activeBranch = await this.readCurrentBranch(repoPath);
 
-    if (request.branch !== undefined && request.branch.trim().length > 0) {
-      activeBranch = await this.ensureTargetBranch(repoPath, activeBranch, request.branch.trim());
+    if (requestedBranch !== undefined && requestedBranch.trim().length > 0) {
+      activeBranch = await this.ensureTargetBranch(repoPath, activeBranch, requestedBranch.trim());
     }
 
     const isProtectedBranch =
@@ -62,27 +87,27 @@ export class GitCliGateway implements GitCommitGateway {
       );
     }
 
-    if (request.files !== undefined && request.files.length > 0) {
-      await this.runGit(repoPath, ["add", "--", ...request.files]);
+    return activeBranch;
+  }
+
+  private async stageAndListFiles(
+    repoPath: string,
+    files: readonly string[] | undefined,
+  ): Promise<readonly string[]> {
+    if (files !== undefined && files.length > 0) {
+      await this.runGit(repoPath, ["add", "--", ...files]);
     } else {
       await this.runGit(repoPath, ["add", "-A"]);
     }
 
     const stagedOutput = await this.runGit(repoPath, ["diff", "--cached", "--name-only"]);
-    const stagedFiles = stagedOutput
+    return stagedOutput
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter((line) => line.length > 0);
+  }
 
-    if (stagedFiles.length === 0) {
-      return {
-        status: "noop",
-        branch: activeBranch,
-        header,
-        stagedFileCount: 0,
-      };
-    }
-
+  private async commitMessageWithHooks(repoPath: string, fullMessage: string): Promise<string> {
     const tempDir = await mkdtemp(path.join(os.tmpdir(), "xim-commit-"));
     const messageFilePath = path.join(tempDir, "COMMIT_EDITMSG");
 
@@ -98,15 +123,7 @@ export class GitCliGateway implements GitCommitGateway {
       await rm(tempDir, { recursive: true, force: true });
     }
 
-    const shortSha = (await this.runGit(repoPath, ["rev-parse", "--short", "HEAD"])).trim();
-
-    return {
-      status: "committed",
-      branch: activeBranch,
-      shortSha,
-      header,
-      stagedFileCount: stagedFiles.length,
-    };
+    return (await this.runGit(repoPath, ["rev-parse", "--short", "HEAD"])).trim();
   }
 
   private async ensureTargetBranch(

@@ -137,4 +137,72 @@ void describe("InitCommand", () => {
       await rm(tempHome, { recursive: true, force: true });
     }
   });
+
+  void it("fails fast on malformed existing MCP JSON without overwriting the file", async () => {
+    const tempWorkspace = await mkdtemp(path.join(os.tmpdir(), "xim-init-malformed-"));
+    const tempHome = await mkdtemp(path.join(os.tmpdir(), "xim-init-malformed-home-"));
+
+    try {
+      const brokenMcpPath = path.join(tempWorkspace, ".mcp.json");
+      const brokenContent = "{ invalid json, }";
+      await writeFile(brokenMcpPath, brokenContent, "utf8");
+
+      const configLoader = new JsonConfigLoader(PACKAGE_ROOT, tempHome);
+      const installerRegistry = new ClientInstallerRegistry([
+        new McpAndSkillInstallerStrategy(),
+        new AntigravityPluginInstallerStrategy(),
+      ]);
+
+      const initCommand = new InitCommand({
+        packageRoot: PACKAGE_ROOT,
+        configLoader,
+        installerRegistry,
+        workspaceRoot: tempWorkspace,
+        homeDir: tempHome,
+      });
+
+      const exitCode = await initCommand.execute(["--scope", "project", "--target", "claude-code"]);
+      assert.equal(exitCode, 1);
+      assert.equal(await readFile(brokenMcpPath, "utf8"), brokenContent);
+    } finally {
+      await rm(tempWorkspace, { recursive: true, force: true });
+      await rm(tempHome, { recursive: true, force: true });
+    }
+  });
+
+  void it("validates all targets upfront so invalid targets prevent partial writes", async () => {
+    const tempWorkspace = await mkdtemp(path.join(os.tmpdir(), "xim-init-prevalidate-"));
+    const tempHome = await mkdtemp(path.join(os.tmpdir(), "xim-init-prevalidate-home-"));
+
+    try {
+      const configLoader = new JsonConfigLoader(PACKAGE_ROOT, tempHome);
+      const installerRegistry = new ClientInstallerRegistry([
+        new McpAndSkillInstallerStrategy(),
+        new AntigravityPluginInstallerStrategy(),
+      ]);
+
+      const initCommand = new InitCommand({
+        packageRoot: PACKAGE_ROOT,
+        configLoader,
+        installerRegistry,
+        workspaceRoot: tempWorkspace,
+        homeDir: tempHome,
+      });
+
+      const exitCode = await initCommand.execute([
+        "--scope",
+        "project",
+        "--target",
+        "antigravity,nonexistent-client",
+      ]);
+      assert.equal(exitCode, 1);
+      assert.equal(
+        await exists(path.join(tempWorkspace, ".agents", "plugins", "xim", "plugin.json")),
+        false,
+      );
+    } finally {
+      await rm(tempWorkspace, { recursive: true, force: true });
+      await rm(tempHome, { recursive: true, force: true });
+    }
+  });
 });

@@ -1,16 +1,22 @@
-import { JsonConfigLoader } from "../../adapters/json-config.loader.js";
-import { MarkdownKnowledgeRepository } from "../../adapters/markdown-knowledge.repository.js";
+import type { ConfigLoader } from "../../domain/config.js";
+import type { KnowledgeRepositoryFactory } from "../../domain/knowledge.js";
 import type { CliCommand } from "../cli-command.js";
+import { readRequiredFlagValue } from "../cli-flag-reader.js";
 
 export class ListCommand implements CliCommand {
   public readonly name = "list";
   public readonly description = "List or search available xim knowledge playbooks";
   public readonly usage = "list [query] [--core] [--tag <tag>]";
 
-  private readonly configLoader: JsonConfigLoader;
+  private readonly configLoader: ConfigLoader;
+  private readonly createKnowledgeRepository: KnowledgeRepositoryFactory;
 
-  public constructor(configLoader: JsonConfigLoader) {
+  public constructor(
+    configLoader: ConfigLoader,
+    createKnowledgeRepository: KnowledgeRepositoryFactory,
+  ) {
     this.configLoader = configLoader;
+    this.createKnowledgeRepository = createKnowledgeRepository;
   }
 
   public async execute(args: readonly string[]): Promise<number> {
@@ -19,23 +25,29 @@ export class ListCommand implements CliCommand {
     let tag: string | undefined;
     let configPath: string | undefined;
 
-    for (let index = 0; index < args.length; index += 1) {
-      const token = args[index];
-      if (token === "--core") {
-        isCoreOnly = true;
-      } else if (token === "--tag") {
-        tag = args[index + 1];
-        index += 1;
-      } else if (token === "--config") {
-        configPath = args[index + 1];
-        index += 1;
-      } else if (token !== undefined) {
-        queryParts = [...queryParts, token];
+    try {
+      for (let index = 0; index < args.length; index += 1) {
+        const token = args[index];
+        if (token === "--core") {
+          isCoreOnly = true;
+        } else if (token === "--tag") {
+          tag = readRequiredFlagValue(args, index, "--tag");
+          index += 1;
+        } else if (token === "--config") {
+          configPath = readRequiredFlagValue(args, index, "--config");
+          index += 1;
+        } else if (token !== undefined) {
+          queryParts = [...queryParts, token];
+        }
       }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      process.stderr.write(`Error: ${message}\n`);
+      return 1;
     }
 
     const { config } = await this.configLoader.load(configPath);
-    const repository = new MarkdownKnowledgeRepository(config.knowledgeDirs);
+    const repository = this.createKnowledgeRepository(config);
     const queryText = queryParts.join(" ").trim();
     const summaries = await repository.findSummaries({
       query: queryText.length > 0 ? queryText : undefined,

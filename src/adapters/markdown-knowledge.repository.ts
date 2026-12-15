@@ -6,6 +6,7 @@ import type {
   KnowledgeSearchQuery,
   KnowledgeSummary,
   PatternRecommendation,
+  PatternRule,
 } from "../domain/knowledge.js";
 import { parseKnowledgeMarkdown } from "./frontmatter-parser.js";
 
@@ -49,48 +50,103 @@ function toSummary(entry: KnowledgeEntry): KnowledgeSummary {
   };
 }
 
+function matchesKnowledgeFilter(entry: KnowledgeEntry, filter: KnowledgeSearchQuery): boolean {
+  if (filter.onlyCore === true && !entry.isCore) {
+    return false;
+  }
+  if (filter.category !== undefined && entry.category !== filter.category) {
+    return false;
+  }
+
+  const normalizedTag = filter.tag?.trim().toLowerCase();
+  if (
+    normalizedTag !== undefined &&
+    normalizedTag.length > 0 &&
+    !entry.tags.some((tag) => tag.toLowerCase() === normalizedTag)
+  ) {
+    return false;
+  }
+
+  const normalizedQuery = filter.query?.trim().toLowerCase();
+  if (normalizedQuery !== undefined && normalizedQuery.length > 0) {
+    const searchable = [entry.slug, entry.title, entry.summary, ...entry.tags]
+      .join(" ")
+      .toLowerCase();
+    const queryTokens = tokenizeText(normalizedQuery);
+    const isDirectMatch = searchable.includes(normalizedQuery);
+    const isTokenMatch =
+      queryTokens.length > 0 && queryTokens.every((token) => searchable.includes(token));
+    return isDirectMatch || isTokenMatch;
+  }
+
+  return true;
+}
+
+function scorePatternRule(
+  rule: PatternRule,
+  sourceSlug: string,
+  problemLower: string,
+  queryTokens: ReadonlySet<string>,
+): PatternRecommendation {
+  let score = 0;
+  const matchedSignals: string[] = [];
+
+  for (const token of tokenizeText(rule.patternName)) {
+    if (queryTokens.has(token)) {
+      score += 4;
+    }
+  }
+
+  for (const signal of rule.problemSignals) {
+    const signalLower = signal.toLowerCase();
+    const overlapCount = tokenizeText(signal).filter((token) => queryTokens.has(token)).length;
+    const isPhraseMatch = problemLower.includes(signalLower);
+
+    if (isPhraseMatch || overlapCount > 0) {
+      matchedSignals.push(signal);
+      score += isPhraseMatch ? 6 : overlapCount * 2;
+    }
+  }
+
+  for (const token of tokenizeText(rule.whenToUse)) {
+    if (queryTokens.has(token)) {
+      score += 1;
+    }
+  }
+
+  if (rule.classification !== undefined) {
+    for (const token of tokenizeText(rule.classification)) {
+      if (queryTokens.has(token)) {
+        score += 1;
+      }
+    }
+  }
+
+  return {
+    patternName: rule.patternName,
+    classification: rule.classification,
+    matchedSignals,
+    whenToUse: rule.whenToUse,
+    stopRule: rule.stopRule,
+    sourceSlug,
+    score,
+  };
+}
+
 export class MarkdownKnowledgeRepository implements KnowledgeRepository {
   private readonly knowledgeDirs: readonly string[];
+  private readonly coreSlugSet: ReadonlySet<string>;
 
-  public constructor(knowledgeDirs: readonly string[]) {
+  public constructor(knowledgeDirs: readonly string[], corePlaybookSlugs: readonly string[] = []) {
     this.knowledgeDirs = knowledgeDirs;
+    this.coreSlugSet = new Set(corePlaybookSlugs.map((slug) => slug.trim().toLowerCase()));
   }
 
   public async findSummaries(
     filter: KnowledgeSearchQuery = {},
   ): Promise<readonly KnowledgeSummary[]> {
     const entries = await this.loadAllEntries();
-    const normalizedQuery = filter.query?.trim().toLowerCase();
-    const normalizedTag = filter.tag?.trim().toLowerCase();
-
-    return entries
-      .filter((entry) => {
-        if (filter.onlyCore === true && !entry.isCore) {
-          return false;
-        }
-        if (filter.category !== undefined && entry.category !== filter.category) {
-          return false;
-        }
-        if (
-          normalizedTag !== undefined &&
-          normalizedTag.length > 0 &&
-          !entry.tags.some((tag) => tag.toLowerCase() === normalizedTag)
-        ) {
-          return false;
-        }
-        if (normalizedQuery !== undefined && normalizedQuery.length > 0) {
-          const searchable = [entry.slug, entry.title, entry.summary, ...entry.tags]
-            .join(" ")
-            .toLowerCase();
-          const queryTokens = tokenizeText(normalizedQuery);
-          const isDirectMatch = searchable.includes(normalizedQuery);
-          const isTokenMatch =
-            queryTokens.length > 0 && queryTokens.every((token) => searchable.includes(token));
-          return isDirectMatch || isTokenMatch;
-        }
-        return true;
-      })
-      .map(toSummary);
+    return entries.filter((entry) => matchesKnowledgeFilter(entry, filter)).map(toSummary);
   }
 
   public async findBySlug(slug: string): Promise<KnowledgeEntry | null> {
@@ -120,74 +176,21 @@ export class MarkdownKnowledgeRepository implements KnowledgeRepository {
     const problemLower = problemDescription.toLowerCase();
     const queryTokens = new Set(tokenizeText(problemDescription));
 
-    const scored: PatternRecommendation[] = [];
-    const fallbackAll: PatternRecommendation[] = [];
+    const allRecommendations = entries.flatMap((entry) =>
+      entry.patterns.map((rule) => scorePatternRule(rule, entry.slug, problemLower, queryTokens)),
+    );
+    const matchedRecommendations = allRecommendations.filter((item) => item.score > 0);
 
-    for (const entry of entries) {
-      for (const rule of entry.patterns) {
-        let score = 0;
-        const matchedSignals: string[] = [];
-
-        const patternTokens = tokenizeText(rule.patternName);
-        for (const token of patternTokens) {
-          if (queryTokens.has(token)) {
-            score += 4;
-          }
-        }
-
-        for (const signal of rule.problemSignals) {
-          const signalLower = signal.toLowerCase();
-          const signalTokens = tokenizeText(signal);
-          const overlapCount = signalTokens.filter((token) => queryTokens.has(token)).length;
-          const isPhraseMatch = problemLower.includes(signalLower);
-
-          if (isPhraseMatch || overlapCount > 0) {
-            matchedSignals.push(signal);
-            score += isPhraseMatch ? 6 : overlapCount * 2;
-          }
-        }
-
-        const whenTokens = tokenizeText(rule.whenToUse);
-        for (const token of whenTokens) {
-          if (queryTokens.has(token)) {
-            score += 1;
-          }
-        }
-
-        if (rule.classification !== undefined) {
-          const classificationTokens = tokenizeText(rule.classification);
-          for (const token of classificationTokens) {
-            if (queryTokens.has(token)) {
-              score += 1;
-            }
-          }
-        }
-
-        const recommendation: PatternRecommendation = {
-          patternName: rule.patternName,
-          classification: rule.classification,
-          matchedSignals,
-          whenToUse: rule.whenToUse,
-          stopRule: rule.stopRule,
-          sourceSlug: entry.slug,
-          score,
-        };
-
-        fallbackAll.push(recommendation);
-        if (score > 0) {
-          scored.push(recommendation);
-        }
-      }
-    }
-
-    if (scored.length > 0) {
-      return scored.sort(
+    if (matchedRecommendations.length > 0) {
+      return matchedRecommendations.sort(
         (left, right) =>
           right.score - left.score || left.patternName.localeCompare(right.patternName),
       );
     }
 
-    return fallbackAll.sort((left, right) => left.patternName.localeCompare(right.patternName));
+    return allRecommendations.sort((left, right) =>
+      left.patternName.localeCompare(right.patternName),
+    );
   }
 
   private async loadAllEntries(): Promise<KnowledgeEntry[]> {
@@ -206,7 +209,7 @@ export class MarkdownKnowledgeRepository implements KnowledgeRepository {
           category: parsed.category,
           tags: parsed.tags,
           summary: parsed.summary,
-          isCore: parsed.isCore,
+          isCore: parsed.isCore || this.coreSlugSet.has(slug.toLowerCase()),
           sourcePath: filePath,
           content: parsed.body,
           rawMarkdown,

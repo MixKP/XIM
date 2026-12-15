@@ -15,8 +15,7 @@
       "clean-code-architecture",
       "naming-conventions",
       "git-workflow"
-    ],
-    "requirePatternCheckBeforeCoding": true
+    ]
   },
   "gitWorkflow": {
     "mainBranch": "main",

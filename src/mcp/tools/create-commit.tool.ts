@@ -1,6 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { COMMIT_TYPES, type CommitType, type GitCommitGateway } from "../../domain/git-commit.js";
+import {
+  COMMIT_TYPES,
+  formatCommitReceipt,
+  type CommitType,
+  type GitCommitGateway,
+} from "../../domain/git-commit.js";
 import type { McpTextResponse, McpTool } from "../mcp-tool.js";
 
 export interface CreateCommitInput {
@@ -72,20 +77,8 @@ export class CreateCommitTool implements McpTool {
         files: input.files,
       });
 
-      if (outcome.status === "noop") {
-        return {
-          content: [{ type: "text", text: `noop [${outcome.branch}] nothing to commit` }],
-        };
-      }
-
-      const fileLabel = outcome.stagedFileCount === 1 ? "file" : "files";
       return {
-        content: [
-          {
-            type: "text",
-            text: `ok ${outcome.shortSha} [${outcome.branch}] ${outcome.header} (${outcome.stagedFileCount} ${fileLabel})`,
-          },
-        ],
+        content: [{ type: "text", text: formatCommitReceipt(outcome) }],
       };
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);

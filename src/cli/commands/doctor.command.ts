@@ -1,10 +1,11 @@
 import { access } from "node:fs/promises";
 import path from "node:path";
-import { JsonConfigLoader, resolveMcpServerEntry } from "../../adapters/json-config.loader.js";
-import { MarkdownKnowledgeRepository } from "../../adapters/markdown-knowledge.repository.js";
+import type { ConfigLoader } from "../../domain/config.js";
+import type { KnowledgeRepositoryFactory } from "../../domain/knowledge.js";
 import type { CliCommand } from "../cli-command.js";
+import { readRequiredFlagValue } from "../cli-flag-reader.js";
 
-async function pathExists(targetPath: string): Promise<boolean> {
+async function checkReadable(targetPath: string): Promise<boolean> {
   try {
     await access(targetPath);
     return true;
@@ -19,31 +20,43 @@ export class DoctorCommand implements CliCommand {
   public readonly usage = "doctor [--config <path>]";
 
   private readonly packageRoot: string;
-  private readonly configLoader: JsonConfigLoader;
+  private readonly configLoader: ConfigLoader;
+  private readonly createKnowledgeRepository: KnowledgeRepositoryFactory;
 
-  public constructor(packageRoot: string, configLoader: JsonConfigLoader) {
+  public constructor(
+    packageRoot: string,
+    configLoader: ConfigLoader,
+    createKnowledgeRepository: KnowledgeRepositoryFactory,
+  ) {
     this.packageRoot = packageRoot;
     this.configLoader = configLoader;
+    this.createKnowledgeRepository = createKnowledgeRepository;
   }
 
   public async execute(args: readonly string[]): Promise<number> {
     let configPath: string | undefined;
-    for (let index = 0; index < args.length; index += 1) {
-      if (args[index] === "--config") {
-        configPath = args[index + 1];
-        index += 1;
+    try {
+      for (let index = 0; index < args.length; index += 1) {
+        if (args[index] === "--config") {
+          configPath = readRequiredFlagValue(args, index, "--config");
+          index += 1;
+        }
       }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      process.stderr.write(`Error: ${message}\n`);
+      return 1;
     }
 
     const { config, configSourcePath } = await this.configLoader.load(configPath);
-    const repository = new MarkdownKnowledgeRepository(config.knowledgeDirs);
+    const repository = this.createKnowledgeRepository(config);
     const summaries = await repository.findSummaries();
     const skillTemplatePath = path.join(this.packageRoot, "skills", "xim", "SKILL.md");
     const distBinPath = path.join(this.packageRoot, "dist", "bin.js");
 
-    const hasSkillTemplate = await pathExists(skillTemplatePath);
-    const hasDistBin = await pathExists(distBinPath);
-    const mcpEntry = resolveMcpServerEntry(config, this.packageRoot);
+    const hasSkillTemplate = await checkReadable(skillTemplatePath);
+    const hasDistBin = await checkReadable(distBinPath);
+    const mcpEntry = this.configLoader.resolveMcpServerEntry(config);
 
     const lines = [
       `xim doctor (${config.serverName})`,
