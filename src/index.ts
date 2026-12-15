@@ -57,6 +57,7 @@ export type {
   InstallerStrategyResolver,
   InstallResult,
 } from "./domain/installer.js";
+export { isKnowledgeCategory, KNOWLEDGE_CATEGORIES } from "./domain/knowledge.js";
 export type {
   KnowledgeCategory,
   KnowledgeEntry,

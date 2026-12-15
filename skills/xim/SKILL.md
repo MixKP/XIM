@@ -24,6 +24,7 @@ Call `xim_recommend_pattern` with a short description of the task, project struc
 Call `xim_list_knowledge` to check available guides, then fetch only what applies in one batch via `xim_get_knowledge` (`slugs: [...]`):
 
 - Core defaults: `anti-slop-guardrails`, `engineering-principles`, `naming-conventions`, `clean-code-architecture`, `design-pattern-selector`, `git-workflow`.
+- **Target Language Idioms (required when coding):** Load the matching language guide (`typescript-best-practices`, `java-best-practices`, `python-best-practices`, `go-best-practices`, `rust-best-practices` — discoverable via `xim_list_knowledge({ category: "language" })`) so generated code uses human-native idioms of that language rather than generic cross-language AI patterns.
 - Check the Principle Trade-off Hierarchy (`KISS`/`YAGNI`/`AHA` vs `SOLID`/`DRY`) before introducing abstractions.
 - Pull additional domain-specific playbooks only when the task requires them.
 

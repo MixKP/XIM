@@ -4,11 +4,15 @@ export type TargetInstallMode = "mcp-and-skill" | "antigravity-plugin";
 
 export type McpCommandMode = "local-node" | "global-bin" | "npx" | "custom";
 
-export interface McpCommandConfig {
-  readonly mode: McpCommandMode;
-  readonly command?: string;
-  readonly args?: readonly string[];
-}
+export type McpCommandConfig =
+  | {
+      readonly mode: "local-node" | "global-bin" | "npx";
+    }
+  | {
+      readonly mode: "custom";
+      readonly command: string;
+      readonly args?: readonly string[];
+    };
 
 export interface ResolvedMcpServerEntry {
   readonly command: string;
@@ -16,12 +20,16 @@ export interface ResolvedMcpServerEntry {
   readonly env?: Readonly<Record<string, string>>;
 }
 
-export interface ScopedTargetConfig {
-  readonly mode: TargetInstallMode;
-  readonly mcpConfigPath?: string;
-  readonly skillDir?: string;
-  readonly pluginDir?: string;
-}
+export type ScopedTargetConfig =
+  | {
+      readonly mode: "mcp-and-skill";
+      readonly mcpConfigPath: string;
+      readonly skillDir: string;
+    }
+  | {
+      readonly mode: "antigravity-plugin";
+      readonly pluginDir: string;
+    };
 
 export interface ClientTargetConfig {
   readonly enabled: boolean;

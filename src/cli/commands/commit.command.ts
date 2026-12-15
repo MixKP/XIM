@@ -21,8 +21,10 @@ interface ParsedCommitFlags {
   readonly configPath?: string;
 }
 
+const COMMIT_TYPE_SET: ReadonlySet<string> = new Set(COMMIT_TYPES);
+
 function isCommitType(value: string): value is CommitType {
-  return (COMMIT_TYPES as readonly string[]).includes(value);
+  return COMMIT_TYPE_SET.has(value);
 }
 
 function parseCommitFlags(args: readonly string[]): ParsedCommitFlags {

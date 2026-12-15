@@ -9,11 +9,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 6 core playbooks, 6 catalog guides, and all 37 classified rules", async () => {
+  void it("loads all 6 core playbooks, 11 catalog/language guides, and all 52 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 12);
+    assert.equal(allSummaries.length, 17);
     assert.ok(
       allSummaries.every((summary) => summary.tags.length > 0),
       "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
@@ -25,6 +25,9 @@ void describe("MarkdownKnowledgeRepository", () => {
 
     const principleSummaries = await repository.findSummaries({ category: "principle" });
     assert.equal(principleSummaries.length, 3);
+
+    const languageSummaries = await repository.findSummaries({ category: "language" });
+    assert.equal(languageSummaries.length, 5);
 
     const microservicesMatches = await repository.findSummaries({ tag: "microservices" });
     assert.equal(microservicesMatches.length, 1);
@@ -78,6 +81,31 @@ void describe("MarkdownKnowledgeRepository", () => {
         expectedCount: 2,
         expectedClassification: "Component Principle",
       },
+      {
+        slug: "typescript-best-practices",
+        expectedCount: 3,
+        expectedClassification: "TypeScript Idiom",
+      },
+      {
+        slug: "java-best-practices",
+        expectedCount: 3,
+        expectedClassification: "Java Idiom",
+      },
+      {
+        slug: "python-best-practices",
+        expectedCount: 3,
+        expectedClassification: "Python Idiom",
+      },
+      {
+        slug: "go-best-practices",
+        expectedCount: 3,
+        expectedClassification: "Go Idiom",
+      },
+      {
+        slug: "rust-best-practices",
+        expectedCount: 3,
+        expectedClassification: "Rust Idiom",
+      },
     ];
 
     let totalPatternCount = 0;
@@ -94,7 +122,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 37);
+    assert.equal(totalPatternCount, 52);
   });
 
   void it("allows later knowledge directories to override built-in slugs and add custom guides", async () => {
@@ -137,7 +165,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 13);
+      assert.equal(summaries.length, 18);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });
