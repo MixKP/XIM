@@ -1,8 +1,13 @@
 {
   "name": "xim",
   "version": "0.1.0",
-  "description": "Configurable anti-slop engineering skills and MCP tools powered by Clean Code & Design Patterns",
+  "description": "TypeScript MCP server, CLI, and engineering playbooks for Clean Architecture, GoF Design Patterns, TDD, and Git workflows",
+  "license": "MIT",
+  "author": "MixKP",
   "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/MixKP/XIM.git"
@@ -13,12 +18,12 @@
   },
   "keywords": [
     "mcp",
+    "mcp-server",
     "model-context-protocol",
-    "ai-skills",
-    "clean-code",
+    "cli",
+    "clean-architecture",
     "design-patterns",
     "tdd",
-    "anti-slop",
     "typescript"
   ],
   "bin": {
