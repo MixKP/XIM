@@ -81,6 +81,7 @@ export function createDefaultXimConfig(packageRoot: string): XimConfig {
         "design-pattern-selector",
         "clean-code-architecture",
         "naming-conventions",
+        "tdd-and-testing",
         "git-workflow",
       ],
     },

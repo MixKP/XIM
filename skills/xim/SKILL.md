@@ -27,13 +27,12 @@ Call `xim_recommend_pattern` with `taskOrSmell` AND `cwd` (the target project ro
 
 Call `xim_get_knowledge` once with `slugs: [...]` from Step 1 (frontmatter is stripped automatically to minimize tokens). Only call `xim_list_knowledge` when browsing for extra custom guides.
 
-## 3. Execute & Verify Against Anti-Slop Guardrails
+## 3. Execute via TDD (Red -> Green -> Refactor) & Zero Technical Debt
 
-Before committing:
-
-1. Confirm zero banned junk drawers (`utils.ts`, `helpers.ts`), zero pass-through wrappers, zero `I`-prefixed interfaces, zero unsafe casts, and zero narrative comments (code must be self-documenting).
-2. Confirm I/O and framework details stay behind adapter boundaries, not inside domain logic.
-3. Run the project's quality gates (`typecheck`, `lint`, `format`, and `test`) and verify they pass cleanly.
+1. **Think Before Writing:** Verify target layer (`domain`/`adapters`/`cli`/`mcp`), exact relative import paths, explicit boundary types, and upfront preconditions _before_ writing files to disk.
+2. **Test-First (TDD):** Write a failing behavioral test first (**RED**), watch it fail for the expected reason, write the minimal clean code to pass (**GREEN**), then clean up duplication and structure while green (**REFACTOR**). On `fix/*` branches, always reproduce the bug in a failing test first.
+3. **Zero Anti-Slop & Zero Broken Windows:** Confirm zero banned junk drawers (`utils.ts`, `helpers.ts`), zero pass-through wrappers, zero `I`-prefixed interfaces, zero `any` / unsafe casts, zero narrative comments (self-documenting code only), and zero `eslint-disable` / `@ts-ignore` debt shortcuts.
+4. **Enforce Boundaries & Quality Gates:** Confirm I/O and framework details stay behind adapter boundaries, then run the project's quality gates (`typecheck`, `lint --max-warnings 0`, `format`, and `test`) and verify they pass cleanly.
 
 ## 4. Zero-Token Git, Rebase-Merge & Parallel Sub-Agent Discipline
 

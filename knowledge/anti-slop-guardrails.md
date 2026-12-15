@@ -20,9 +20,11 @@ AI slop happens in two opposite ways: **spaghetti shortcuts** (duplication, gian
 6. **No `any` Escape Hatches:** Validate untrusted input (`JSON.parse`, env vars, CLI args, external APIs) at the boundary using `unknown` + schema validation (e.g., `zod`).
 7. **Self-Documenting Code Only (No Explanatory Comments):** Do not write `//` or `/* */` comments to explain _what_, _how_, or _where_ code works—express intent directly through clear file names, `verb + noun` method names, and small single-purpose functions. Only strictly required runtime directives (such as `#!/usr/bin/env node` on a CLI entry file) or unavoidable external constraint warnings that code cannot express are permitted.
 8. **No Commented-Out Dead Code or Dead Config:** Delete unused code, dead config flags, and obsolete branches; Git preserves history.
+9. **Think-Before-Write & Zero Technical Debt Shortcuts:** Verify layer placement, exact relative import paths, explicit boundary types, and preconditions _before_ writing files to disk. Ban unannotated implicit-`any` variables (`let x;`), trial-and-error broken writes, and lint-suppression escape hatches (`eslint-disable`, `@ts-ignore`). See `technical-debt-management` and `tdd-and-testing`.
 
 ## Verification Before Done
 
+- New behavior and bug fixes follow **TDD (Red -> Green -> Refactor)** (`tdd-and-testing`): failing behavioral test first, minimal clean implementation second, refactor while green.
 - Every new file and method has a single, clear reason to change.
-- Public types and naming pass strict `typecheck`, `eslint`, and `prettier` checks with zero warnings.
+- Public types and naming pass strict `typecheck`, `eslint --max-warnings 0`, and `prettier` checks with zero warnings and zero `any`.
 - Behavior is verified by automated tests against real boundaries or lightweight fakes—never by asserting mock call counts alone.

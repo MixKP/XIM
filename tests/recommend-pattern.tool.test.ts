@@ -199,4 +199,24 @@ void describe("xim MCP tools", () => {
     assert.equal(response.isError, true);
     assert.match(response.content[0]?.text ?? "", /Available slugs:/);
   });
+
+  void it("recommends TDD red-green-refactor and technical debt prevention rules for feature and legacy tasks", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+
+    const tddResponse = await tool.execute({
+      taskOrSmell: "implement new feature with tdd test first red green refactor",
+    });
+    const tddText = tddResponse.content[0]?.text ?? "";
+    assert.equal(tddResponse.isError, undefined);
+    assert.match(tddText, /Red-Green-Refactor TDD Cycle/);
+    assert.match(tddText, /tdd-and-testing/);
+
+    const debtResponse = await tool.execute({
+      taskOrSmell: "prevent technical debt quick hack broken window legacy refactor",
+    });
+    const debtText = debtResponse.content[0]?.text ?? "";
+    assert.equal(debtResponse.isError, undefined);
+    assert.match(debtText, /technical-debt-management/);
+  });
 });
