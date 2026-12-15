@@ -31,7 +31,7 @@ Call `xim_list_knowledge` to check available guides, then fetch only what applie
 
 Before committing:
 
-1. Confirm zero banned junk drawers (`utils.ts`, `helpers.ts`), zero pass-through wrappers, and zero `I`-prefixed interfaces.
+1. Confirm zero banned junk drawers (`utils.ts`, `helpers.ts`), zero pass-through wrappers, zero `I`-prefixed interfaces, and zero narrative comments (code must be self-documenting).
 2. Confirm I/O and framework details stay behind adapter boundaries, not inside domain logic.
 3. Run the project's quality gates (`typecheck`, `lint`, `format`, and `test`) and verify they pass cleanly.
 
