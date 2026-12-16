@@ -1,11 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { KnowledgeRepository } from "../../domain/knowledge.js";
+import { extractMarkdownSections } from "../../domain/markdown-section.js";
 import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
 
 export interface GetKnowledgeInput {
   readonly slug?: string;
   readonly slugs?: readonly string[];
+  readonly sections?: readonly string[];
   readonly includeFrontmatter?: boolean;
 }
 
@@ -36,6 +38,12 @@ export class GetKnowledgeTool implements McpTool {
             .array(z.string().min(1))
             .optional()
             .describe("Multiple playbook slugs to fetch in a single call."),
+          sections: z
+            .array(z.string().min(1))
+            .optional()
+            .describe(
+              "Optional markdown heading or pattern keywords to extract only matching sections and save tokens.",
+            ),
           includeFrontmatter: z
             .boolean()
             .optional()
@@ -82,7 +90,24 @@ export class GetKnowledgeTool implements McpTool {
     }
 
     const shouldIncludeFrontmatter = input.includeFrontmatter === true;
+    const sectionFilters = (input.sections ?? [])
+      .map((section) => section.trim())
+      .filter((section) => section.length > 0);
+    const hasSectionFilters = sectionFilters.length > 0;
+
     const sections = entries.map((entry) => {
+      if (hasSectionFilters && !shouldIncludeFrontmatter) {
+        const extracted = extractMarkdownSections(entry.content, sectionFilters);
+        if (extracted.matchedMarkdown.length > 0) {
+          return `<!-- playbook: ${entry.slug} (${entry.category}) [sections: ${extracted.matchedHeadings.join(", ")}] -->\n${extracted.matchedMarkdown}`;
+        }
+        const headingsHint =
+          extracted.availableHeadings.length > 0
+            ? ` Available sections: ${extracted.availableHeadings.join(", ")}.`
+            : "";
+        return `<!-- playbook: ${entry.slug} (${entry.category}) -->\nNo sections matched [${sectionFilters.join(", ")}].${headingsHint}`;
+      }
+
       const bodyText = shouldIncludeFrontmatter ? entry.rawMarkdown.trim() : entry.content.trim();
       return `<!-- playbook: ${entry.slug} (${entry.category}) -->\n${bodyText}`;
     });

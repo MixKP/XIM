@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -81,6 +81,74 @@ void describe("ManifestProjectStackDetector", () => {
       await rm(angularDir, { recursive: true, force: true });
       await rm(javaDir, { recursive: true, force: true });
       await rm(polyglotDir, { recursive: true, force: true });
+    }
+  });
+
+  void it("detects stacks across monorepo workspace members, deep subdirectories, and expanded ecosystem packages", async () => {
+    const monoRoot = await mkdtemp(path.join(os.tmpdir(), "xim-stack-mono-"));
+    try {
+      await writeFile(
+        path.join(monoRoot, "pnpm-workspace.yaml"),
+        "packages:\n  - apps/*\n  - services/*\n",
+        "utf8",
+      );
+      await writeFile(
+        path.join(monoRoot, "package.json"),
+        JSON.stringify({ devDependencies: { turbo: "^2.0.0", typescript: "^5.8.0" } }),
+        "utf8",
+      );
+
+      const webComponentsDir = path.join(monoRoot, "apps", "web", "src", "components");
+      const apiDir = path.join(monoRoot, "apps", "api");
+      const billingDir = path.join(monoRoot, "services", "billing");
+      const edgeDir = path.join(monoRoot, "services", "edge");
+      await mkdir(webComponentsDir, { recursive: true });
+      await mkdir(apiDir, { recursive: true });
+      await mkdir(billingDir, { recursive: true });
+      await mkdir(edgeDir, { recursive: true });
+
+      await writeFile(
+        path.join(monoRoot, "apps", "web", "package.json"),
+        JSON.stringify({ dependencies: { vue: "^3.5.0" } }),
+        "utf8",
+      );
+      await writeFile(
+        path.join(apiDir, "package.json"),
+        JSON.stringify({ dependencies: { "@nestjs/core": "^11.0.0", fastify: "^5.0.0" } }),
+        "utf8",
+      );
+      await writeFile(
+        path.join(billingDir, "pom.xml"),
+        "<project><artifactId>spring-boot-starter-web</artifactId></project>\n",
+        "utf8",
+      );
+      await writeFile(
+        path.join(edgeDir, "go.mod"),
+        "module example.com/edge\nrequire github.com/go-chi/chi/v5 v5.1.0\n",
+        "utf8",
+      );
+
+      const detector = new ManifestProjectStackDetector();
+
+      const rootStack = await detector.detect(monoRoot);
+      assert.deepEqual(rootStack.languageSlugs, [
+        "go-best-practices",
+        "java-best-practices",
+        "typescript-best-practices",
+      ]);
+      assert.deepEqual(rootStack.frameworkSlugs, [
+        "express-hono-best-practices",
+        "go-http-frameworks-best-practices",
+        "nestjs-best-practices",
+        "spring-boot-best-practices",
+        "vue-best-practices",
+      ]);
+
+      const nestedStack = await detector.detect(webComponentsDir);
+      assert.ok(nestedStack.languageSlugs.includes("typescript-best-practices"));
+      assert.ok(nestedStack.frameworkSlugs.includes("vue-best-practices"));
+    } finally {
+      await rm(monoRoot, { recursive: true, force: true });
     }
   });
 });
