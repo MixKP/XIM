@@ -17,27 +17,27 @@ When creating a brand-new project, monorepo, monorepo member, or multi-repo work
 
 ## 1. Resolve Stack, Architecture & Patterns in One Call
 
-Call `xim_recommend_pattern` with `taskOrSmell` AND `cwd` (the target project root):
+Call `xim_recommend_pattern` with `taskOrSmell`, `cwd` (the target project root or subdirectory), and optionally `includeExcerpts: true` to inline targeted playbook excerpts in a single round-trip:
 
-- Auto-detects the repository's languages and frameworks (`typescript`, `java`, `python`, `go`, `rust`, `vue`, `angular`, `react-nextjs`, `nestjs`, `express-hono`, `spring-boot`, `fastapi`, `go-http-frameworks`) and filters out irrelevant foreign idioms.
+- Auto-detects the repository's languages and frameworks across single repos, monorepo workspaces, and subdirectories (`typescript`, `java`, `python`, `go`, `rust`, `vue`, `angular`, `react-nextjs`, `nestjs`, `express-hono`, `spring-boot`, `fastapi`, `go-http-frameworks`) and filters out irrelevant foreign idioms.
 - Matches both **Macro** Architectural Styles (`architectural-styles`) and **Micro** GoF Design Patterns / Principles / Language & Framework idioms—always obey every returned **YAGNI Stop-Rule**.
-- Returns the exact minimal `slugs` list to fetch next.
+- Returns the exact minimal `slugs` list (or inline excerpts when `includeExcerpts: true`).
 
-## 2. Fetch Only the Recommended Playbooks in One Batch
+## 2. Fetch Targeted Playbooks or Sections (When Needed)
 
-Call `xim_get_knowledge` once with `slugs: [...]` from Step 1 (frontmatter is stripped automatically to minimize tokens). Only call `xim_list_knowledge` when browsing for extra custom guides.
+If `includeExcerpts` was not used, call `xim_get_knowledge` once with `slugs: [...]` and optional `sections: [...]` (or read `xim://playbooks/{slug}` MCP resources). Only call `xim_list_knowledge` when browsing for extra custom guides.
 
 ## 3. Execute via TDD (Red -> Green -> Refactor) & Zero Technical Debt
 
 1. **Think Before Writing:** Verify target layer (`domain`/`adapters`/`cli`/`mcp`), exact relative import paths, explicit boundary types, and upfront preconditions _before_ writing files to disk.
 2. **Test-First (TDD):** Write a failing behavioral test first (**RED**), watch it fail for the expected reason, write the minimal clean code to pass (**GREEN**), then clean up duplication and structure while green (**REFACTOR**). On `fix/*` branches, always reproduce the bug in a failing test first.
 3. **Zero Anti-Slop & Zero Broken Windows:** Confirm zero banned junk drawers (`utils.ts`, `helpers.ts`), zero pass-through wrappers, zero `I`-prefixed interfaces, zero `any` / unsafe casts, zero narrative comments (self-documenting code only), and zero `eslint-disable` / `@ts-ignore` debt shortcuts.
-4. **Enforce Boundaries & Quality Gates:** Confirm I/O and framework details stay behind adapter boundaries, then run the project's quality gates (`typecheck`, `lint --max-warnings 0`, `format`, and `test`) and verify they pass cleanly.
+4. **Enforce Boundaries & Quality Gates:** Confirm I/O and framework details stay behind adapter boundaries, run **`xim_verify_changes`** to mechanically catch junk-drawer files, secret files, conflict markers, and lint/type suppressions, then run the project's quality gates (`typecheck`, `lint --max-warnings 0`, `format`, and `test`).
 
 ## 4. Zero-Token Git, Rebase-Merge & Parallel Sub-Agent Discipline
 
 1. Always branch `feat/<feature-name>` (or `fix/...`, `refactor/...`) from `dev`—never commit directly to `main` or `dev`.
-2. When running multiple sub-agents in parallel, isolate each sub-agent in its own working tree off `dev` (`Workspace: "share"` or `git worktree add -b feat/<slice> <dir> dev`) so concurrent writers never collide.
-3. Commit in **one single call** via `xim_create_commit` (do not run multi-step `git status`/`git add`/`cz`/`git log` shell loops).
+2. When running multiple sub-agents in parallel, isolate each sub-agent in its own working tree off `dev` via **`xim_prepare_worktree`** (or `Workspace: "share"`) so concurrent writers never collide.
+3. Commit in **one single call** via `xim_create_commit` (pass `shouldVerifyChanges: true` to gate commits against anti-slop errors automatically).
 4. As soon as quality gates pass, immediately call **`xim_merge_branch`** to rebase onto `dev` and fast-forward merge into `dev` (or merge PR targeting `dev` with **Rebase and merge** on GitHub remotes), keeping `dev` linear and up to date.
 5. **Never merge into `main`**—stop at `dev` so the human developer can review `dev` and perform the final `dev -> main` PR Rebase & Merge.

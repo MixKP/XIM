@@ -1,0 +1,82 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { promisify } from "node:util";
+import { GitDiffVerifier } from "../src/adapters/git-diff.verifier.js";
+import { JsonConfigLoader } from "../src/adapters/json-config.loader.js";
+import { ManifestProjectStackDetector } from "../src/adapters/manifest-project-stack.detector.js";
+import { MarkdownKnowledgeRepository } from "../src/adapters/markdown-knowledge.repository.js";
+import { CliRouter } from "../src/cli/cli-router.js";
+import { DoctorCommand } from "../src/cli/commands/doctor.command.js";
+import { GetCommand } from "../src/cli/commands/get.command.js";
+import { ListCommand } from "../src/cli/commands/list.command.js";
+import { RecommendCommand } from "../src/cli/commands/recommend.command.js";
+import { VerifyCommand } from "../src/cli/commands/verify.command.js";
+import type { XimConfig } from "../src/domain/config.js";
+import { DoctorTool } from "../src/mcp/tools/doctor.tool.js";
+
+const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
+const execFileAsync = promisify(execFile);
+
+void describe("CLI and MCP parity (DoctorTool, RecommendCommand, VerifyCommand, GetCommand)", () => {
+  void it("runs xim_doctor over MCP reporting playbooks, zero health issues, and detected stack", async () => {
+    const configLoader = new JsonConfigLoader(PACKAGE_ROOT);
+    const stackDetector = new ManifestProjectStackDetector();
+    const createRepo = (config: XimConfig): MarkdownKnowledgeRepository =>
+      new MarkdownKnowledgeRepository(config.knowledgeDirs, config.antiSlop.corePlaybooks);
+
+    const doctorTool = new DoctorTool(configLoader, createRepo, stackDetector);
+    const response = await doctorTool.execute({ cwd: PACKAGE_ROOT });
+    const text = response.content[0]?.text ?? "";
+
+    assert.equal(response.isError, undefined);
+    assert.match(text, /Playbooks: 28 loaded/);
+    assert.match(text, /Health audit: OK \(0 issues\)/);
+    assert.match(text, /languages=\[typescript-best-practices\]/);
+  });
+
+  void it("dispatches recommend, verify, doctor, list, and get --section through CliRouter", async () => {
+    const tempRepo = await mkdtemp(path.join(os.tmpdir(), "xim-cli-parity-"));
+    try {
+      await execFileAsync("git", ["init", "-b", "main"], { cwd: tempRepo });
+      await execFileAsync("git", ["config", "user.name", "Xim Test"], { cwd: tempRepo });
+      await execFileAsync("git", ["config", "user.email", "xim@example.com"], { cwd: tempRepo });
+      await writeFile(path.join(tempRepo, "app.ts"), "export const ready = true;\n", "utf8");
+      await execFileAsync("git", ["add", "-A"], { cwd: tempRepo });
+      await execFileAsync("git", ["commit", "-m", "chore: init"], { cwd: tempRepo });
+
+      const configLoader = new JsonConfigLoader(PACKAGE_ROOT);
+      const stackDetector = new ManifestProjectStackDetector();
+      const verifier = new GitDiffVerifier();
+      const createRepo = (config: XimConfig): MarkdownKnowledgeRepository =>
+        new MarkdownKnowledgeRepository(config.knowledgeDirs, config.antiSlop.corePlaybooks);
+
+      const router = new CliRouter([
+        new RecommendCommand(configLoader, createRepo, stackDetector),
+        new VerifyCommand(verifier),
+        new DoctorCommand(PACKAGE_ROOT, configLoader, createRepo, stackDetector),
+        new ListCommand(configLoader, createRepo),
+        new GetCommand(configLoader, createRepo),
+      ]);
+
+      assert.equal(await router.dispatch(["recommend", "strategy", "installers", "--excerpts"]), 0);
+      assert.equal(await router.dispatch(["verify", "--cwd", tempRepo]), 0);
+      assert.equal(await router.dispatch(["doctor", "--cwd", PACKAGE_ROOT]), 0);
+      assert.equal(await router.dispatch(["list", "--core"]), 0);
+      assert.equal(
+        await router.dispatch([
+          "get",
+          "typescript-best-practices",
+          "--section",
+          "Discriminated Unions",
+        ]),
+        0,
+      );
+    } finally {
+      await rm(tempRepo, { recursive: true, force: true });
+    }
+  });
+});

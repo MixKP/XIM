@@ -1,6 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import {
+  formatVerificationReceipt,
+  hasErrorSeverityViolations,
+  type ChangeVerifier,
+} from "../../domain/change-verification.js";
+import {
   COMMIT_TYPES,
   formatCommitReceipt,
   type CommitType,
@@ -18,6 +23,7 @@ export interface CreateCommitInput {
   readonly branch?: string;
   readonly files?: readonly string[];
   readonly cwd?: string;
+  readonly shouldVerifyChanges?: boolean;
 }
 
 export class CreateCommitTool implements McpTool {
@@ -26,9 +32,11 @@ export class CreateCommitTool implements McpTool {
     "Stage and commit changes with Conventional Commits + Commitizen validation in one token-minimal call. Blocks direct commits to main/dev and can create feat/<name> from dev.";
 
   private readonly gitGateway: GitCommitGateway;
+  private readonly changeVerifier?: ChangeVerifier;
 
-  public constructor(gitGateway: GitCommitGateway) {
+  public constructor(gitGateway: GitCommitGateway, changeVerifier?: ChangeVerifier) {
     this.gitGateway = gitGateway;
+    this.changeVerifier = changeVerifier;
   }
 
   public register(server: McpServer): void {
@@ -58,6 +66,12 @@ export class CreateCommitTool implements McpTool {
             .min(1)
             .optional()
             .describe("Repository path; defaults to current working directory."),
+          shouldVerifyChanges: z
+            .boolean()
+            .optional()
+            .describe(
+              "If true, run anti-slop change verification before committing and block on error-severity violations.",
+            ),
         },
       },
       async (input) => this.execute(input),
@@ -66,8 +80,22 @@ export class CreateCommitTool implements McpTool {
 
   public async execute(input: CreateCommitInput): Promise<McpTextResponse> {
     try {
+      const repoPath = input.cwd ?? process.cwd();
+      if (input.shouldVerifyChanges === true && this.changeVerifier !== undefined) {
+        const verificationOutcome = await this.changeVerifier.verify({
+          repoPath,
+          shouldCheckStagedOnly: false,
+        });
+        if (hasErrorSeverityViolations(verificationOutcome)) {
+          return {
+            isError: true,
+            content: [{ type: "text", text: formatVerificationReceipt(verificationOutcome) }],
+          };
+        }
+      }
+
       const outcome = await this.gitGateway.commit({
-        repoPath: input.cwd ?? process.cwd(),
+        repoPath,
         type: input.type,
         scope: input.scope,
         subject: input.subject,

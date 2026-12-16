@@ -1,0 +1,74 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import {
+  formatVerificationReceipt,
+  hasErrorSeverityViolations,
+  type ChangeVerifier,
+} from "../../domain/change-verification.js";
+import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
+
+export interface VerifyChangesInput {
+  readonly cwd?: string;
+  readonly shouldCheckStagedOnly?: boolean;
+}
+
+export class VerifyChangesTool implements McpTool {
+  public readonly name = "xim_verify_changes";
+  public readonly description =
+    "Mechanically scan staged, unstaged, and untracked Git changes for anti-slop violations (banned filenames, secret files, conflict markers, lint/type suppressions, I-prefixed interfaces, unsafe any/assertions, and CLI adapter imports).";
+
+  private readonly verifier: ChangeVerifier;
+
+  public constructor(verifier: ChangeVerifier) {
+    this.verifier = verifier;
+  }
+
+  public register(server: McpServer): void {
+    server.registerTool(
+      this.name,
+      {
+        description: this.description,
+        annotations: READ_ONLY_TOOL_ANNOTATIONS,
+        inputSchema: {
+          cwd: z
+            .string()
+            .min(1)
+            .optional()
+            .describe("Repository path to verify; defaults to current working directory."),
+          shouldCheckStagedOnly: z
+            .boolean()
+            .optional()
+            .describe("If true, inspect only staged changes; defaults to false (all changes)."),
+        },
+      },
+      async (input) => this.execute(input),
+    );
+  }
+
+  public async execute(input: VerifyChangesInput = {}): Promise<McpTextResponse> {
+    try {
+      const outcome = await this.verifier.verify({
+        repoPath: input.cwd ?? process.cwd(),
+        shouldCheckStagedOnly: input.shouldCheckStagedOnly ?? false,
+      });
+
+      const receipt = formatVerificationReceipt(outcome);
+      if (hasErrorSeverityViolations(outcome)) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: receipt }],
+        };
+      }
+
+      return {
+        content: [{ type: "text", text: receipt }],
+      };
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      return {
+        isError: true,
+        content: [{ type: "text", text: `error: ${message}` }],
+      };
+    }
+  }
+}

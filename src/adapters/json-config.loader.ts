@@ -131,6 +131,19 @@ export function createDefaultXimConfig(packageRoot: string): XimConfig {
           skillDir: "~/.cursor/skills",
         },
       },
+      windsurf: {
+        enabled: true,
+        project: {
+          mode: "mcp-and-skill",
+          mcpConfigPath: ".windsurf/mcp_config.json",
+          skillDir: ".windsurf/skills",
+        },
+        global: {
+          mode: "mcp-and-skill",
+          mcpConfigPath: "~/.codeium/windsurf/mcp_config.json",
+          skillDir: "~/.codeium/windsurf/skills",
+        },
+      },
     },
   };
 }
