@@ -26,11 +26,18 @@ export class AntigravityPluginInstallerStrategy implements ClientInstallerStrate
     const pluginManifestPath = path.join(pluginRoot, "plugin.json");
     const mcpConfigPath = path.join(pluginRoot, "mcp_config.json");
     const skillFilePath = path.join(pluginRoot, "skills", context.serverName, "SKILL.md");
+    const ruleFilePath = path.join(pluginRoot, "rules", "AGENTS.md");
+    const hasRouterRule =
+      context.routerRuleMarkdownContent !== undefined &&
+      context.routerRuleMarkdownContent.trim().length > 0;
 
     if (!context.isDryRun) {
       await mkdir(path.dirname(skillFilePath), { recursive: true });
 
-      const pluginManifest = { name: context.serverName };
+      const pluginManifest = {
+        name: context.serverName,
+        description: "MCP tools and skill for developing software like a software engineer",
+      };
       const mcpConfig = {
         mcpServers: {
           [context.serverName]: context.mcpEntry,
@@ -40,12 +47,21 @@ export class AntigravityPluginInstallerStrategy implements ClientInstallerStrate
       await writeFile(pluginManifestPath, `${JSON.stringify(pluginManifest, null, 2)}\n`, "utf8");
       await writeFile(mcpConfigPath, `${JSON.stringify(mcpConfig, null, 2)}\n`, "utf8");
       await writeFile(skillFilePath, context.skillMarkdownContent, "utf8");
+
+      if (hasRouterRule && context.routerRuleMarkdownContent !== undefined) {
+        await mkdir(path.dirname(ruleFilePath), { recursive: true });
+        await writeFile(ruleFilePath, context.routerRuleMarkdownContent, "utf8");
+      }
     }
+
+    const writtenPaths = hasRouterRule
+      ? [pluginManifestPath, mcpConfigPath, skillFilePath, ruleFilePath]
+      : [pluginManifestPath, mcpConfigPath, skillFilePath];
 
     return {
       targetName: context.targetName,
       scope: context.scope,
-      writtenPaths: [pluginManifestPath, mcpConfigPath, skillFilePath],
+      writtenPaths,
       isDryRun: context.isDryRun,
     };
   }

@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import type {
   ConfigLoader,
+  McpCommandConfig,
   ScopedTargetConfig,
   TargetScope,
   XimConfig,
@@ -23,6 +24,7 @@ interface ParsedInitFlags {
   readonly scope?: TargetScope;
   readonly targets?: readonly string[];
   readonly configPath?: string;
+  readonly mcpMode?: "local-node" | "global-bin" | "npx";
   readonly isDryRun: boolean;
   readonly shouldInitConfig: boolean;
 }
@@ -36,6 +38,7 @@ function parseInitFlags(args: readonly string[]): ParsedInitFlags {
   let scope: TargetScope | undefined;
   let targets: string[] | undefined;
   let configPath: string | undefined;
+  let mcpMode: "local-node" | "global-bin" | "npx" | undefined;
   let isDryRun = false;
   let shouldInitConfig = false;
 
@@ -51,6 +54,13 @@ function parseInitFlags(args: readonly string[]): ParsedInitFlags {
         throw new Error("--scope must be 'project' or 'global'.");
       }
       scope = nextValue;
+      index += 1;
+    } else if (token === "--mode") {
+      const nextValue = readRequiredFlagValue(args, index, "--mode");
+      if (nextValue !== "local-node" && nextValue !== "global-bin" && nextValue !== "npx") {
+        throw new Error("--mode must be 'local-node', 'global-bin', or 'npx'.");
+      }
+      mcpMode = nextValue;
       index += 1;
     } else if (token === "--target" || token === "--targets") {
       const nextValue = readRequiredFlagValue(args, index, token);
@@ -74,7 +84,7 @@ function parseInitFlags(args: readonly string[]): ParsedInitFlags {
     }
   }
 
-  return { scope, targets, configPath, isDryRun, shouldInitConfig };
+  return { scope, targets, configPath, mcpMode, isDryRun, shouldInitConfig };
 }
 
 function planValidatedTargets(
@@ -114,7 +124,8 @@ function planValidatedTargets(
 export class InitCommand implements CliCommand {
   public readonly name = "init";
   public readonly description = "Configure MCP server and front-door SKILL.md for AI clients";
-  public readonly usage = "init [--scope project|global] [--target a,b] [--dry-run]";
+  public readonly usage =
+    "init [--scope project|global] [--target a,b] [--mode local-node|global-bin|npx] [--dry-run]";
 
   private readonly packageRoot: string;
   private readonly configLoader: ConfigLoader;
@@ -149,7 +160,14 @@ export class InitCommand implements CliCommand {
 
       const skillTemplatePath = path.join(this.packageRoot, "skills", "xim", "SKILL.md");
       const skillMarkdownContent = await readFile(skillTemplatePath, "utf8");
-      const mcpEntry = this.configLoader.resolveMcpServerEntry(config);
+      const routerRuleMarkdownContent = await this.readOptionalRouterRule();
+      const effectiveMcpCommand: McpCommandConfig =
+        flags.mcpMode !== undefined ? { mode: flags.mcpMode } : config.mcpCommand;
+      const effectiveConfig: XimConfig = {
+        ...config,
+        mcpCommand: effectiveMcpCommand,
+      };
+      const mcpEntry = this.configLoader.resolveMcpServerEntry(effectiveConfig);
 
       for (const item of planned) {
         const strategy = this.installerRegistry.resolve(item.scopedConfig.mode);
@@ -160,6 +178,7 @@ export class InitCommand implements CliCommand {
           serverName: config.serverName,
           mcpEntry,
           skillMarkdownContent,
+          routerRuleMarkdownContent,
           workspaceRoot: this.workspaceRoot,
           homeDir: this.homeDir,
           isDryRun: flags.isDryRun,
@@ -174,11 +193,26 @@ export class InitCommand implements CliCommand {
         }
       }
 
+      if (scope === "project" && effectiveMcpCommand.mode === "local-node") {
+        process.stdout.write(
+          "Tip: '--mode npx' or '--mode global-bin' keeps project MCP configs portable across teammates.\n",
+        );
+      }
+
       return 0;
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
       process.stderr.write(`Error: ${message}\n`);
       return 1;
+    }
+  }
+
+  private async readOptionalRouterRule(): Promise<string | undefined> {
+    const ruleTemplatePath = path.join(this.packageRoot, "skills", "xim", "AGENTS.md");
+    try {
+      return await readFile(ruleTemplatePath, "utf8");
+    } catch {
+      return undefined;
     }
   }
 

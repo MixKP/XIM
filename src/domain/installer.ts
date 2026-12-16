@@ -14,6 +14,7 @@ export interface InstallContext {
   readonly serverName: string;
   readonly mcpEntry: ResolvedMcpServerEntry;
   readonly skillMarkdownContent: string;
+  readonly routerRuleMarkdownContent?: string;
   readonly workspaceRoot: string;
   readonly homeDir: string;
   readonly isDryRun: boolean;

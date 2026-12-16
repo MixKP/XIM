@@ -2,6 +2,7 @@
 import path from "node:path";
 import { CliProjectScaffolder } from "./adapters/cli-project.scaffolder.js";
 import { GitCliGateway } from "./adapters/git-cli.gateway.js";
+import { GitDiffVerifier } from "./adapters/git-diff.verifier.js";
 import { AntigravityPluginInstallerStrategy } from "./adapters/installers/antigravity-plugin.strategy.js";
 import { ClientInstallerRegistry } from "./adapters/installers/client-installer.registry.js";
 import { McpAndSkillInstallerStrategy } from "./adapters/installers/mcp-and-skill.strategy.js";
@@ -17,7 +18,9 @@ import { InitCommand } from "./cli/commands/init.command.js";
 import { ListCommand } from "./cli/commands/list.command.js";
 import { McpCommand } from "./cli/commands/mcp.command.js";
 import { MergeCommand } from "./cli/commands/merge.command.js";
+import { RecommendCommand } from "./cli/commands/recommend.command.js";
 import { ScaffoldCommand } from "./cli/commands/scaffold.command.js";
+import { VerifyCommand } from "./cli/commands/verify.command.js";
 import type { GitWorkflowConfig, XimConfig } from "./domain/config.js";
 
 async function runCli(): Promise<void> {
@@ -35,6 +38,7 @@ async function runCli(): Promise<void> {
   const scaffoldPresetRegistry = createDefaultScaffoldPresetRegistry();
   const createProjectScaffolder = (workflowConfig: GitWorkflowConfig): CliProjectScaffolder =>
     new CliProjectScaffolder(workflowConfig, scaffoldPresetRegistry);
+  const changeVerifier = new GitDiffVerifier();
 
   const router = new CliRouter([
     new InitCommand({ packageRoot, configLoader, installerRegistry }),
@@ -44,8 +48,11 @@ async function runCli(): Promise<void> {
       createGitGateway,
       stackDetector,
       createProjectScaffolder,
+      changeVerifier,
     ),
     new ScaffoldCommand(configLoader, createProjectScaffolder),
+    new RecommendCommand(configLoader, createKnowledgeRepository, stackDetector),
+    new VerifyCommand(changeVerifier),
     new CommitCommand(configLoader, createGitGateway),
     new MergeCommand(configLoader, createGitGateway),
     new ListCommand(configLoader, createKnowledgeRepository),

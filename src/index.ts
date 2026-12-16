@@ -8,6 +8,7 @@ export {
 } from "./adapters/filesystem-path.js";
 export { parseKnowledgeMarkdown } from "./adapters/frontmatter-parser.js";
 export { GitCliGateway } from "./adapters/git-cli.gateway.js";
+export { GitDiffVerifier } from "./adapters/git-diff.verifier.js";
 export { AntigravityPluginInstallerStrategy } from "./adapters/installers/antigravity-plugin.strategy.js";
 export { ClientInstallerRegistry } from "./adapters/installers/client-installer.registry.js";
 export { McpAndSkillInstallerStrategy } from "./adapters/installers/mcp-and-skill.strategy.js";
@@ -54,7 +55,24 @@ export { InitCommand } from "./cli/commands/init.command.js";
 export { ListCommand } from "./cli/commands/list.command.js";
 export { McpCommand } from "./cli/commands/mcp.command.js";
 export { MergeCommand } from "./cli/commands/merge.command.js";
+export { RecommendCommand } from "./cli/commands/recommend.command.js";
 export { ScaffoldCommand } from "./cli/commands/scaffold.command.js";
+export { VerifyCommand } from "./cli/commands/verify.command.js";
+export {
+  analyzeAddedCodeLine,
+  analyzeChangedFilePath,
+  formatVerificationReceipt,
+  hasErrorSeverityViolations,
+} from "./domain/change-verification.js";
+export type {
+  ChangeVerifier,
+  ChangeVerifierFactory,
+  ChangeViolation,
+  VerificationRuleId,
+  VerificationSeverity,
+  VerifyChangesOutcome,
+  VerifyChangesRequest,
+} from "./domain/change-verification.js";
 export type {
   AntiSlopConfig,
   ClientTargetConfig,
@@ -153,12 +171,14 @@ export {
 } from "./mcp/mcp-tool.js";
 export type { McpTextResponse, McpTool } from "./mcp/mcp-tool.js";
 export { CreateCommitTool } from "./mcp/tools/create-commit.tool.js";
+export { DoctorTool } from "./mcp/tools/doctor.tool.js";
 export { GetKnowledgeTool } from "./mcp/tools/get-knowledge.tool.js";
 export { ListKnowledgeTool } from "./mcp/tools/list-knowledge.tool.js";
 export { MergeBranchTool } from "./mcp/tools/merge-branch.tool.js";
 export { PrepareWorktreeTool } from "./mcp/tools/prepare-worktree.tool.js";
 export { RecommendPatternTool } from "./mcp/tools/recommend-pattern.tool.js";
 export { ScaffoldProjectTool } from "./mcp/tools/scaffold-project.tool.js";
+export { VerifyChangesTool } from "./mcp/tools/verify-changes.tool.js";
 export { registerXimPrompts } from "./mcp/xim-mcp.prompts.js";
 export { registerXimResources } from "./mcp/xim-mcp.resources.js";
 export { createXimMcpServer, startStdioMcpServer } from "./mcp/xim-mcp.server.js";

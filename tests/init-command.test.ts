@@ -93,6 +93,66 @@ void describe("InitCommand", () => {
 
       const claudeSkillPath = path.join(tempWorkspace, ".claude", "skills", "xim", "SKILL.md");
       assert.equal(await exists(claudeSkillPath), true);
+
+      const pluginRulePath = path.join(
+        tempWorkspace,
+        ".agents",
+        "plugins",
+        "xim",
+        "rules",
+        "AGENTS.md",
+      );
+      assert.equal(await exists(pluginRulePath), true);
+      const pluginRuleContent = await readFile(pluginRulePath, "utf8");
+      assert.match(pluginRuleContent, /xim_recommend_pattern/);
+      assert.match(pluginRuleContent, /xim_verify_changes/);
+    } finally {
+      await rm(tempWorkspace, { recursive: true, force: true });
+      await rm(tempHome, { recursive: true, force: true });
+    }
+  });
+
+  void it("supports portable --mode npx override and windsurf target installs", async () => {
+    const tempWorkspace = await mkdtemp(path.join(os.tmpdir(), "xim-init-portable-"));
+    const tempHome = await mkdtemp(path.join(os.tmpdir(), "xim-init-portable-home-"));
+
+    try {
+      const configLoader = new JsonConfigLoader(PACKAGE_ROOT, tempHome);
+      const installerRegistry = new ClientInstallerRegistry([
+        new McpAndSkillInstallerStrategy(),
+        new AntigravityPluginInstallerStrategy(),
+      ]);
+
+      const initCommand = new InitCommand({
+        packageRoot: PACKAGE_ROOT,
+        configLoader,
+        installerRegistry,
+        workspaceRoot: tempWorkspace,
+        homeDir: tempHome,
+      });
+
+      const exitCode = await initCommand.execute([
+        "--scope",
+        "project",
+        "--target",
+        "claude-code,windsurf",
+        "--mode",
+        "npx",
+      ]);
+      assert.equal(exitCode, 0);
+
+      const claudeMcpJson = await readValidatedJsonObject(path.join(tempWorkspace, ".mcp.json"));
+      const claudeServers = claudeMcpJson["mcpServers"];
+      assert.ok(isPlainRecord(claudeServers));
+      const ximEntry = claudeServers["xim"];
+      assert.ok(isPlainRecord(ximEntry));
+      assert.equal(ximEntry["command"], "npx");
+      assert.deepEqual(ximEntry["args"], ["-y", "xim", "mcp"]);
+
+      const windsurfMcpPath = path.join(tempWorkspace, ".windsurf", "mcp_config.json");
+      const windsurfSkillPath = path.join(tempWorkspace, ".windsurf", "skills", "xim", "SKILL.md");
+      assert.equal(await exists(windsurfMcpPath), true);
+      assert.equal(await exists(windsurfSkillPath), true);
     } finally {
       await rm(tempWorkspace, { recursive: true, force: true });
       await rm(tempHome, { recursive: true, force: true });
