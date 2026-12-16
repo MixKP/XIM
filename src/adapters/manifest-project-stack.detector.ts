@@ -1,7 +1,51 @@
-import { readFile } from "node:fs/promises";
+import type { Dirent } from "node:fs";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import type { DetectedStack, ProjectStackDetector } from "../domain/project-stack.js";
 import { isPlainRecord, pathExists } from "./filesystem-path.js";
+
+const IGNORED_DIRECTORY_NAMES: ReadonlySet<string> = new Set([
+  ".git",
+  ".next",
+  ".nuxt",
+  ".turbo",
+  ".venv",
+  "__pycache__",
+  "build",
+  "coverage",
+  "dist",
+  "node_modules",
+  "target",
+  "venv",
+]);
+
+const WORKSPACE_CONTAINER_DIRS: ReadonlySet<string> = new Set([
+  "apps",
+  "crates",
+  "libs",
+  "modules",
+  "packages",
+  "services",
+]);
+
+const ROOT_MANIFEST_FILES: readonly string[] = [
+  "package.json",
+  "tsconfig.json",
+  "pnpm-workspace.yaml",
+  "pom.xml",
+  "build.gradle",
+  "build.gradle.kts",
+  "pyproject.toml",
+  "requirements.txt",
+  "Pipfile",
+  "setup.py",
+  "uv.lock",
+  "go.mod",
+  "go.work",
+  "Cargo.toml",
+];
+
+const MAX_ANCESTOR_WALK_DEPTH = 6;
 
 function collectDependencyNames(pkgJson: Record<string, unknown>): ReadonlySet<string> {
   const names = new Set<string>();
@@ -34,17 +78,75 @@ function parseJsonSafely(rawText: string): Record<string, unknown> | null {
   }
 }
 
+async function listChildDirectories(parentDir: string): Promise<readonly string[]> {
+  let entries: Dirent[];
+  try {
+    entries = await readdir(parentDir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+
+  const dirs: string[] = [];
+  for (const entry of entries) {
+    if (entry.isDirectory() && !IGNORED_DIRECTORY_NAMES.has(entry.name)) {
+      dirs.push(path.join(parentDir, entry.name));
+    }
+  }
+  return dirs.sort((left, right) => left.localeCompare(right));
+}
+
+async function hasAnyManifest(dirPath: string): Promise<boolean> {
+  for (const fileName of ROOT_MANIFEST_FILES) {
+    if (await pathExists(path.join(dirPath, fileName))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function hasWorkspaceMarker(dirPath: string): Promise<boolean> {
+  if (
+    (await pathExists(path.join(dirPath, "pnpm-workspace.yaml"))) ||
+    (await pathExists(path.join(dirPath, "go.work")))
+  ) {
+    return true;
+  }
+
+  const rawPkg = await readTextIfPresent(path.join(dirPath, "package.json"));
+  if (rawPkg !== null) {
+    const parsed = parseJsonSafely(rawPkg);
+    if (parsed !== null && parsed["workspaces"] !== undefined) {
+      return true;
+    }
+  }
+
+  const rawCargo = await readTextIfPresent(path.join(dirPath, "Cargo.toml"));
+  if (rawCargo !== null && rawCargo.includes("[workspace]")) {
+    return true;
+  }
+
+  return false;
+}
+
+function formatSignalLabel(baseRoot: string, scanDir: string, detail: string): string {
+  const relative = path.relative(baseRoot, scanDir).replace(/\\/g, "/");
+  return relative.length > 0 && !relative.startsWith("..") ? `${relative}/${detail}` : detail;
+}
+
 export class ManifestProjectStackDetector implements ProjectStackDetector {
   public async detect(workspacePath: string): Promise<DetectedStack> {
     const languages = new Set<string>();
     const frameworks = new Set<string>();
     const signals: string[] = [];
 
-    await this.detectNodeEcosystem(workspacePath, languages, frameworks, signals);
-    await this.detectJavaEcosystem(workspacePath, languages, frameworks, signals);
-    await this.detectPythonEcosystem(workspacePath, languages, frameworks, signals);
-    await this.detectGoEcosystem(workspacePath, languages, frameworks, signals);
-    await this.detectRustEcosystem(workspacePath, languages, signals);
+    const scanDirectories = await this.collectDirectoriesToScan(path.resolve(workspacePath));
+    for (const scanDir of scanDirectories) {
+      await this.detectNodeEcosystem(workspacePath, scanDir, languages, frameworks, signals);
+      await this.detectJavaEcosystem(workspacePath, scanDir, languages, frameworks, signals);
+      await this.detectPythonEcosystem(workspacePath, scanDir, languages, frameworks, signals);
+      await this.detectGoEcosystem(workspacePath, scanDir, languages, frameworks, signals);
+      await this.detectRustEcosystem(workspacePath, scanDir, languages, signals);
+    }
 
     return {
       workspacePath,
@@ -54,18 +156,83 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
     };
   }
 
+  private async collectDirectoriesToScan(startDir: string): Promise<readonly string[]> {
+    const orderedDirs: string[] = [];
+    const seen = new Set<string>();
+    const addDir = (dirPath: string): void => {
+      const resolved = path.resolve(dirPath);
+      if (!seen.has(resolved)) {
+        seen.add(resolved);
+        orderedDirs.push(resolved);
+      }
+    };
+
+    const hasLocalManifest = await hasAnyManifest(startDir);
+    if (hasLocalManifest) {
+      addDir(startDir);
+    }
+
+    let currentDir = startDir;
+    for (let depth = 0; depth < MAX_ANCESTOR_WALK_DEPTH; depth += 1) {
+      const parentDir = path.dirname(currentDir);
+      if (parentDir === currentDir) {
+        break;
+      }
+
+      const isParentManifestDir = await hasAnyManifest(parentDir);
+      const isParentWorkspace = await hasWorkspaceMarker(parentDir);
+      const isParentGitRoot = await pathExists(path.join(parentDir, ".git"));
+
+      if ((!hasLocalManifest && isParentManifestDir) || isParentWorkspace) {
+        addDir(parentDir);
+      }
+
+      if (isParentWorkspace || isParentGitRoot) {
+        break;
+      }
+      currentDir = parentDir;
+    }
+
+    if (orderedDirs.length === 0) {
+      addDir(startDir);
+    }
+
+    const isWorkspaceRoot = await hasWorkspaceMarker(startDir);
+    const childDirs = await listChildDirectories(startDir);
+
+    for (const childDir of childDirs) {
+      const childName = path.basename(childDir);
+      if (WORKSPACE_CONTAINER_DIRS.has(childName)) {
+        const nestedMembers = await listChildDirectories(childDir);
+        for (const memberDir of nestedMembers) {
+          addDir(memberDir);
+        }
+        continue;
+      }
+
+      const isMultiRepoMember =
+        !hasLocalManifest && (await pathExists(path.join(childDir, ".git")));
+      if (isWorkspaceRoot || isMultiRepoMember) {
+        addDir(childDir);
+      }
+    }
+
+    return orderedDirs;
+  }
+
   private async detectNodeEcosystem(
-    workspacePath: string,
+    workspaceRoot: string,
+    scanDir: string,
     languages: Set<string>,
     frameworks: Set<string>,
     signals: string[],
   ): Promise<void> {
-    if (await pathExists(path.join(workspacePath, "tsconfig.json"))) {
+    if (await pathExists(path.join(scanDir, "tsconfig.json"))) {
       languages.add("typescript-best-practices");
-      signals.push("tsconfig.json");
+      signals.push(formatSignalLabel(workspaceRoot, scanDir, "tsconfig.json"));
     }
 
-    const rawPackageJson = await readTextIfPresent(path.join(workspacePath, "package.json"));
+    const rawPackageJson = await readTextIfPresent(path.join(scanDir, "package.json"));
     if (rawPackageJson === null) {
       return;
     }
@@ -82,7 +249,13 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
       languages.add("typescript-best-practices");
       matchedPackages.push("typescript");
     }
-    if (deps.has("vue") || deps.has("nuxt") || deps.has("pinia")) {
+    if (
+      deps.has("vue") ||
+      deps.has("nuxt") ||
+      deps.has("pinia") ||
+      deps.has("vitepress") ||
+      deps.has("@vuejs/core")
+    ) {
       frameworks.add("vue-best-practices");
       matchedPackages.push("vue");
     }
@@ -91,7 +264,13 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
       languages.add("typescript-best-practices");
       matchedPackages.push("@angular/core");
     }
-    if (deps.has("react") || deps.has("next")) {
+    if (
+      deps.has("react") ||
+      deps.has("react-dom") ||
+      deps.has("next") ||
+      deps.has("@remix-run/react") ||
+      deps.has("gatsby")
+    ) {
       frameworks.add("react-nextjs-best-practices");
       matchedPackages.push(deps.has("next") ? "next" : "react");
     }
@@ -100,25 +279,41 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
       languages.add("typescript-best-practices");
       matchedPackages.push("@nestjs/core");
     }
-    if (deps.has("hono") || deps.has("express")) {
+    if (
+      deps.has("hono") ||
+      deps.has("@hono/node-server") ||
+      deps.has("express") ||
+      deps.has("fastify") ||
+      deps.has("koa")
+    ) {
       frameworks.add("express-hono-best-practices");
-      matchedPackages.push(deps.has("hono") ? "hono" : "express");
+      const matchedName = deps.has("hono")
+        ? "hono"
+        : deps.has("fastify")
+          ? "fastify"
+          : deps.has("koa")
+            ? "koa"
+            : "express";
+      matchedPackages.push(matchedName);
     }
 
     if (matchedPackages.length > 0) {
-      signals.push(`package.json:${matchedPackages.join(",")}`);
+      signals.push(
+        formatSignalLabel(workspaceRoot, scanDir, `package.json:${matchedPackages.join(",")}`),
+      );
     }
   }
 
   private async detectJavaEcosystem(
-    workspacePath: string,
+    workspaceRoot: string,
+    scanDir: string,
     languages: Set<string>,
     frameworks: Set<string>,
     signals: string[],
   ): Promise<void> {
     const javaManifests = ["pom.xml", "build.gradle", "build.gradle.kts"];
     for (const fileName of javaManifests) {
-      const content = await readTextIfPresent(path.join(workspacePath, fileName));
+      const content = await readTextIfPresent(path.join(scanDir, fileName));
       if (content === null) {
         continue;
       }
@@ -127,42 +322,50 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
         content.includes("spring-boot") || content.includes("org.springframework.boot");
       if (hasSpringBoot) {
         frameworks.add("spring-boot-best-practices");
-        signals.push(`${fileName}:spring-boot`);
+        signals.push(formatSignalLabel(workspaceRoot, scanDir, `${fileName}:spring-boot`));
       } else {
-        signals.push(fileName);
+        signals.push(formatSignalLabel(workspaceRoot, scanDir, fileName));
       }
     }
   }
 
   private async detectPythonEcosystem(
-    workspacePath: string,
+    workspaceRoot: string,
+    scanDir: string,
     languages: Set<string>,
     frameworks: Set<string>,
     signals: string[],
   ): Promise<void> {
-    const pythonManifests = ["pyproject.toml", "requirements.txt"];
+    const pythonManifests = [
+      "pyproject.toml",
+      "requirements.txt",
+      "Pipfile",
+      "setup.py",
+      "uv.lock",
+    ];
     for (const fileName of pythonManifests) {
-      const content = await readTextIfPresent(path.join(workspacePath, fileName));
+      const content = await readTextIfPresent(path.join(scanDir, fileName));
       if (content === null) {
         continue;
       }
       languages.add("python-best-practices");
       if (content.toLowerCase().includes("fastapi")) {
         frameworks.add("fastapi-best-practices");
-        signals.push(`${fileName}:fastapi`);
+        signals.push(formatSignalLabel(workspaceRoot, scanDir, `${fileName}:fastapi`));
       } else {
-        signals.push(fileName);
+        signals.push(formatSignalLabel(workspaceRoot, scanDir, fileName));
       }
     }
   }
 
   private async detectGoEcosystem(
-    workspacePath: string,
+    workspaceRoot: string,
+    scanDir: string,
     languages: Set<string>,
     frameworks: Set<string>,
     signals: string[],
   ): Promise<void> {
-    const content = await readTextIfPresent(path.join(workspacePath, "go.mod"));
+    const content = await readTextIfPresent(path.join(scanDir, "go.mod"));
     if (content === null) {
       return;
     }
@@ -170,23 +373,25 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
     const hasHttpFramework =
       content.includes("gin-gonic/gin") ||
       content.includes("labstack/echo") ||
-      content.includes("gofiber/fiber");
+      content.includes("gofiber/fiber") ||
+      content.includes("go-chi/chi");
     if (hasHttpFramework) {
       frameworks.add("go-http-frameworks-best-practices");
-      signals.push("go.mod:http-framework");
+      signals.push(formatSignalLabel(workspaceRoot, scanDir, "go.mod:http-framework"));
     } else {
-      signals.push("go.mod");
+      signals.push(formatSignalLabel(workspaceRoot, scanDir, "go.mod"));
     }
   }
 
   private async detectRustEcosystem(
-    workspacePath: string,
+    workspaceRoot: string,
+    scanDir: string,
     languages: Set<string>,
     signals: string[],
   ): Promise<void> {
-    if (await pathExists(path.join(workspacePath, "Cargo.toml"))) {
+    if (await pathExists(path.join(scanDir, "Cargo.toml"))) {
       languages.add("rust-best-practices");
-      signals.push("Cargo.toml");
+      signals.push(formatSignalLabel(workspaceRoot, scanDir, "Cargo.toml"));
     }
   }
 }

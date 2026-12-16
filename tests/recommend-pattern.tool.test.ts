@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { ManifestProjectStackDetector } from "../src/adapters/manifest-project-stack.detector.js";
 import { MarkdownKnowledgeRepository } from "../src/adapters/markdown-knowledge.repository.js";
+import { extractMarkdownSections } from "../src/domain/markdown-section.js";
 import { GetKnowledgeTool } from "../src/mcp/tools/get-knowledge.tool.js";
 import { ListKnowledgeTool } from "../src/mcp/tools/list-knowledge.tool.js";
 import { RecommendPatternTool } from "../src/mcp/tools/recommend-pattern.tool.js";
@@ -233,5 +234,62 @@ void describe("xim MCP tools", () => {
     assert.match(text, /No specialized pattern matched/);
     assert.equal(text.includes("Abstract Factory"), false);
     assert.match(text, /"anti-slop-guardrails"/);
+  });
+
+  void it("supports targeted section filtering in xim_get_knowledge and single-round-trip excerpts in xim_recommend_pattern", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const getTool = new GetKnowledgeTool(repository);
+    const recommendTool = new RecommendPatternTool(repository);
+
+    const fullTs = await getTool.execute({ slug: "typescript-best-practices" });
+    const filteredTs = await getTool.execute({
+      slug: "typescript-best-practices",
+      sections: ["Discriminated Unions"],
+    });
+    const fullText = fullTs.content[0]?.text ?? "";
+    const filteredText = filteredTs.content[0]?.text ?? "";
+
+    assert.equal(filteredTs.isError, undefined);
+    assert.match(filteredText, /## 1\. Discriminated Unions Over Optional-Field Bags/);
+    assert.equal(filteredText.includes("Branded Primitives"), false);
+    assert.ok(filteredText.length < fullText.length * 0.6);
+
+    const strategyExcerpt = await getTool.execute({
+      slug: "behavioral-patterns",
+      sections: ["Strategy"],
+    });
+    assert.equal(strategyExcerpt.isError, undefined);
+    assert.match(strategyExcerpt.content[0]?.text ?? "", /\*\*Strategy:\*\*/);
+
+    const defaultRecommend = await recommendTool.execute({
+      taskOrSmell: "multiple target installers without growing if else switch statement",
+    });
+    assert.equal((defaultRecommend.content[0]?.text ?? "").includes("## Playbook Excerpts"), false);
+
+    const excerptRecommend = await recommendTool.execute({
+      taskOrSmell: "multiple target installers without growing if else switch statement",
+      includeExcerpts: true,
+    });
+    const excerptText = excerptRecommend.content[0]?.text ?? "";
+    assert.equal(excerptRecommend.isError, undefined);
+    assert.match(excerptText, /## Playbook Excerpts/);
+    assert.match(excerptText, /anti-slop-guardrails/);
+    assert.match(excerptText, /\*\*Strategy:\*\*/);
+
+    const fencedSample = [
+      "# Demo Guide",
+      "",
+      "## Real Section",
+      "```bash",
+      "## Fake Heading Inside Code Block",
+      "echo ok",
+      "```",
+      "",
+      "## Second Section",
+      "Body text.",
+    ].join("\n");
+    const extracted = extractMarkdownSections(fencedSample, ["Fake Heading"]);
+    assert.equal(extracted.matchedMarkdown, "");
+    assert.deepEqual(extracted.availableHeadings, ["Real Section", "Second Section"]);
   });
 });

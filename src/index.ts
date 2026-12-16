@@ -112,6 +112,8 @@ export type {
   PatternRule,
   PatternSearchOptions,
 } from "./domain/knowledge.js";
+export { extractMarkdownSections } from "./domain/markdown-section.js";
+export type { ExtractedMarkdownSections } from "./domain/markdown-section.js";
 export {
   formatScaffoldReceipt,
   HONO_TEMPLATES,
