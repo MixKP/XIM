@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import { promisify } from "node:util";
 import { GitCliGateway } from "../src/adapters/git-cli.gateway.js";
 import type { GitWorkflowConfig } from "../src/domain/config.js";
+import { formatConventionalCommit } from "../src/domain/git-commit.js";
 import { CreateCommitTool } from "../src/mcp/tools/create-commit.tool.js";
 
 const execFileAsync = promisify(execFile);
@@ -163,6 +164,107 @@ void describe("CreateCommitTool (xim_create_commit)", () => {
 
       const secondBranchSha = await runGit(repoDir, ["rev-parse", "feat/second-slice"]);
       assert.equal(secondBranchSha, devSha);
+    } finally {
+      await rm(repoDir, { recursive: true, force: true });
+    }
+  });
+
+  void it("strips duplicate type prefixes and enforces maximum 100-character header length", () => {
+    const normalizedScoped = formatConventionalCommit({
+      repoPath: "/tmp/demo",
+      type: "feat",
+      scope: "auth",
+      subject: "feat(auth): add oauth login.",
+    });
+    assert.equal(normalizedScoped.header, "feat(auth): add oauth login");
+
+    const normalizedPlain = formatConventionalCommit({
+      repoPath: "/tmp/demo",
+      type: "fix",
+      subject: "FIX: handle null token",
+    });
+    assert.equal(normalizedPlain.header, "fix: handle null token");
+
+    assert.throws(
+      () =>
+        formatConventionalCommit({
+          repoPath: "/tmp/demo",
+          type: "feat",
+          scope: "platform",
+          subject: "x".repeat(95),
+        }),
+      /exceeds 100 characters/,
+    );
+  });
+
+  void it("blocks committing potential secret files while allowing template env examples", async () => {
+    const repoDir = await createTempRepoWithMainAndDev();
+    try {
+      const tool = new CreateCommitTool(new GitCliGateway(TEST_WORKFLOW_CONFIG));
+      await writeFile(path.join(repoDir, ".env"), "API_KEY=secret\n", "utf8");
+      await writeFile(path.join(repoDir, "server.key"), "PRIVATE KEY\n", "utf8");
+      await writeFile(path.join(repoDir, "safe.ts"), "export const safe = 1;\n", "utf8");
+
+      const blockedResponse = await tool.execute({
+        cwd: repoDir,
+        branch: "feat/secret-guard",
+        type: "feat",
+        subject: "add safe file",
+      });
+      assert.equal(blockedResponse.isError, true);
+      assert.match(blockedResponse.content[0]?.text ?? "", /potential secret file/);
+      assert.match(blockedResponse.content[0]?.text ?? "", /\.env/);
+      assert.match(blockedResponse.content[0]?.text ?? "", /server\.key/);
+
+      const stagedAfterBlock = await runGit(repoDir, ["diff", "--cached", "--name-only"]);
+      assert.equal(stagedAfterBlock.includes(".env"), false);
+      assert.equal(stagedAfterBlock.includes("server.key"), false);
+
+      await rm(path.join(repoDir, ".env"));
+      await rm(path.join(repoDir, "server.key"));
+      await writeFile(path.join(repoDir, ".env.example"), "API_KEY=\n", "utf8");
+
+      const allowedResponse = await tool.execute({
+        cwd: repoDir,
+        branch: "feat/secret-guard",
+        type: "feat",
+        subject: "add safe file and env template",
+      });
+      assert.equal(allowedResponse.isError, undefined);
+      assert.match(allowedResponse.content[0]?.text ?? "", /^ok [0-9a-f]+ \[feat\/secret-guard\]/);
+    } finally {
+      await rm(repoDir, { recursive: true, force: true });
+    }
+  });
+
+  void it("recovers cleanly from detached HEAD when explicit branch is provided and errors clearly otherwise", async () => {
+    const repoDir = await createTempRepoWithMainAndDev();
+    try {
+      await runGit(repoDir, ["checkout", "--detach"]);
+      await writeFile(path.join(repoDir, "detached.ts"), "export const detached = true;\n", "utf8");
+      const tool = new CreateCommitTool(new GitCliGateway(TEST_WORKFLOW_CONFIG));
+
+      const missingBranchResponse = await tool.execute({
+        cwd: repoDir,
+        type: "feat",
+        subject: "commit without branch on detached head",
+      });
+      assert.equal(missingBranchResponse.isError, true);
+      assert.match(missingBranchResponse.content[0]?.text ?? "", /detached HEAD/i);
+
+      const recoveredResponse = await tool.execute({
+        cwd: repoDir,
+        branch: "feat/from-detached",
+        type: "feat",
+        subject: "recover from detached head",
+      });
+      assert.equal(recoveredResponse.isError, undefined);
+      assert.match(
+        recoveredResponse.content[0]?.text ?? "",
+        /^ok [0-9a-f]+ \[feat\/from-detached\]/,
+      );
+      const activeBranch = await runGit(repoDir, ["symbolic-ref", "--short", "HEAD"]);
+      assert.equal(activeBranch, "feat/from-detached");
     } finally {
       await rm(repoDir, { recursive: true, force: true });
     }

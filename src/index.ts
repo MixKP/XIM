@@ -71,9 +71,11 @@ export type {
 } from "./domain/config.js";
 export {
   COMMIT_TYPES,
+  findBlockedSecretFiles,
   formatCommitReceipt,
   formatConventionalCommit,
   formatMergeReceipt,
+  formatWorktreeReceipt,
 } from "./domain/git-commit.js";
 export type {
   CommitOutcome,
@@ -85,8 +87,11 @@ export type {
   GitMergeGateway,
   GitWorkflowGateway,
   GitWorkflowGatewayFactory,
+  GitWorktreeGateway,
   MergeBranchOutcome,
   MergeBranchRequest,
+  PrepareWorktreeOutcome,
+  PrepareWorktreeRequest,
 } from "./domain/git-commit.js";
 export type {
   ClientInstallerStrategy,
@@ -149,6 +154,7 @@ export { CreateCommitTool } from "./mcp/tools/create-commit.tool.js";
 export { GetKnowledgeTool } from "./mcp/tools/get-knowledge.tool.js";
 export { ListKnowledgeTool } from "./mcp/tools/list-knowledge.tool.js";
 export { MergeBranchTool } from "./mcp/tools/merge-branch.tool.js";
+export { PrepareWorktreeTool } from "./mcp/tools/prepare-worktree.tool.js";
 export { RecommendPatternTool } from "./mcp/tools/recommend-pattern.tool.js";
 export { ScaffoldProjectTool } from "./mcp/tools/scaffold-project.tool.js";
 export { registerXimPrompts } from "./mcp/xim-mcp.prompts.js";

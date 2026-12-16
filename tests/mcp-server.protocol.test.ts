@@ -16,6 +16,7 @@ import { CreateCommitTool } from "../src/mcp/tools/create-commit.tool.js";
 import { GetKnowledgeTool } from "../src/mcp/tools/get-knowledge.tool.js";
 import { ListKnowledgeTool } from "../src/mcp/tools/list-knowledge.tool.js";
 import { MergeBranchTool } from "../src/mcp/tools/merge-branch.tool.js";
+import { PrepareWorktreeTool } from "../src/mcp/tools/prepare-worktree.tool.js";
 import { RecommendPatternTool } from "../src/mcp/tools/recommend-pattern.tool.js";
 import { ScaffoldProjectTool } from "../src/mcp/tools/scaffold-project.tool.js";
 import { createXimMcpServer } from "../src/mcp/xim-mcp.server.js";
@@ -58,6 +59,7 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
       new RecommendPatternTool(repository, stackDetector),
       new CreateCommitTool(gitGateway),
       new MergeBranchTool(gitGateway),
+      new PrepareWorktreeTool(gitGateway),
       new ScaffoldProjectTool(scaffolder),
     ];
 
@@ -88,7 +90,7 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
         assert.equal(listed.annotations?.openWorldHint, false);
       }
 
-      for (const gitToolName of ["xim_create_commit", "xim_merge_branch"]) {
+      for (const gitToolName of ["xim_create_commit", "xim_merge_branch", "xim_prepare_worktree"]) {
         const listed = toolMap.get(gitToolName);
         assert.ok(listed !== undefined, `Missing tool ${gitToolName}`);
         assert.equal(listed.annotations?.readOnlyHint, false);
