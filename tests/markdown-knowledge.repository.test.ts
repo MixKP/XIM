@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { parseKnowledgeMarkdown } from "../src/adapters/frontmatter-parser.js";
 import { MarkdownKnowledgeRepository } from "../src/adapters/markdown-knowledge.repository.js";
 import { isKnowledgeCategory } from "../src/domain/knowledge.js";
 
@@ -334,5 +335,84 @@ void describe("MarkdownKnowledgeRepository", () => {
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }
+  });
+
+  void it("returns empty recommendations for stopword-only or unrelated queries and matches stemmed tokens", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+
+    const stopwordOnly = await repository.recommendPatterns("to in of with the and for or by");
+    assert.deepEqual(stopwordOnly, []);
+
+    const unrelated = await repository.recommendPatterns("quantum banana smoothie recipe");
+    assert.deepEqual(unrelated, []);
+
+    const stemmed = await repository.recommendPatterns(
+      "constructing complex immutable configurations with builders",
+    );
+    assert.ok(stemmed.length > 0);
+    assert.equal(stemmed[0]?.patternName, "Builder");
+  });
+
+  void it("parses quoted commas, YAML block arrays, and multiline folded or literal scalars in frontmatter", () => {
+    const rawMarkdown = [
+      "---",
+      "title: Custom YAML Guide",
+      "category: workflow",
+      'tags: ["clean, architecture", "gof, patterns", plain]',
+      "summary: >-",
+      "  Multi-line summary describing",
+      "  custom engineering guardrails.",
+      "isCore: false",
+      "patterns:",
+      "  - patternName: Custom Guard",
+      "    classification: Workflow Pattern",
+      "    problemSignals:",
+      "      - first block signal",
+      "      - second block signal",
+      "    whenToUse: >",
+      "      Use when validating custom",
+      "      YAML frontmatter blocks.",
+      "    stopRule: |-",
+      "      Keep frontmatter concise.",
+      "      Avoid unnecessary nesting.",
+      "---",
+      "",
+      "# Custom YAML Guide",
+    ].join("\n");
+
+    const parsed = parseKnowledgeMarkdown(rawMarkdown, "custom-yaml-guide");
+    assert.equal(parsed.title, "Custom YAML Guide");
+    assert.deepEqual(parsed.tags, ["clean, architecture", "gof, patterns", "plain"]);
+    assert.equal(parsed.summary, "Multi-line summary describing custom engineering guardrails.");
+    assert.equal(parsed.patterns.length, 1);
+    assert.deepEqual(parsed.patterns[0]?.problemSignals, [
+      "first block signal",
+      "second block signal",
+    ]);
+    assert.equal(
+      parsed.patterns[0]?.whenToUse,
+      "Use when validating custom YAML frontmatter blocks.",
+    );
+    assert.equal(
+      parsed.patterns[0]?.stopRule,
+      "Keep frontmatter concise.\nAvoid unnecessary nesting.",
+    );
+
+    const blockTagsMarkdown = [
+      "---",
+      "title: Block Tags Guide",
+      "category: workflow",
+      "tags:",
+      "  - alpha",
+      "  - beta",
+      "summary: Block list tags",
+      "isCore: false",
+      "---",
+      "",
+      "# Body",
+    ].join("\n");
+
+    const parsedBlockTags = parseKnowledgeMarkdown(blockTagsMarkdown, "block-tags");
+    assert.deepEqual(parsedBlockTags.tags, ["alpha", "beta"]);
   });
 });

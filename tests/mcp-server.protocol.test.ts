@@ -1,0 +1,155 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { CliProjectScaffolder } from "../src/adapters/cli-project.scaffolder.js";
+import { isPlainRecord } from "../src/adapters/filesystem-path.js";
+import { GitCliGateway } from "../src/adapters/git-cli.gateway.js";
+import { createDefaultXimConfig } from "../src/adapters/json-config.loader.js";
+import { ManifestProjectStackDetector } from "../src/adapters/manifest-project-stack.detector.js";
+import { MarkdownKnowledgeRepository } from "../src/adapters/markdown-knowledge.repository.js";
+import { createDefaultScaffoldPresetRegistry } from "../src/adapters/scaffolders/scaffold-preset.registry.js";
+import { XIM_VERSION } from "../src/domain/version.js";
+import { CreateCommitTool } from "../src/mcp/tools/create-commit.tool.js";
+import { GetKnowledgeTool } from "../src/mcp/tools/get-knowledge.tool.js";
+import { ListKnowledgeTool } from "../src/mcp/tools/list-knowledge.tool.js";
+import { MergeBranchTool } from "../src/mcp/tools/merge-branch.tool.js";
+import { RecommendPatternTool } from "../src/mcp/tools/recommend-pattern.tool.js";
+import { ScaffoldProjectTool } from "../src/mcp/tools/scaffold-project.tool.js";
+import { createXimMcpServer } from "../src/mcp/xim-mcp.server.js";
+
+const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
+
+function extractFirstTextContent(content: unknown): string {
+  if (!Array.isArray(content)) {
+    return "";
+  }
+  const firstItem: unknown = content[0];
+  if (isPlainRecord(firstItem) && typeof firstItem["text"] === "string") {
+    return firstItem["text"];
+  }
+  return "";
+}
+
+void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
+  void it("exposes annotated tools, playbook resources, workflow prompts, and matches package.json version", async () => {
+    const rawPackageJson = await readFile(path.join(PACKAGE_ROOT, "package.json"), "utf8");
+    const parsedPackageJson: unknown = JSON.parse(rawPackageJson);
+    assert.ok(isPlainRecord(parsedPackageJson));
+    assert.equal(parsedPackageJson["version"], XIM_VERSION);
+
+    const config = createDefaultXimConfig(PACKAGE_ROOT);
+    const repository = new MarkdownKnowledgeRepository(
+      config.knowledgeDirs,
+      config.antiSlop.corePlaybooks,
+    );
+    const stackDetector = new ManifestProjectStackDetector();
+    const gitGateway = new GitCliGateway(config.gitWorkflow);
+    const scaffolder = new CliProjectScaffolder(
+      config.gitWorkflow,
+      createDefaultScaffoldPresetRegistry(),
+    );
+
+    const tools = [
+      new ListKnowledgeTool(repository),
+      new GetKnowledgeTool(repository),
+      new RecommendPatternTool(repository, stackDetector),
+      new CreateCommitTool(gitGateway),
+      new MergeBranchTool(gitGateway),
+      new ScaffoldProjectTool(scaffolder),
+    ];
+
+    const server = createXimMcpServer(config, tools, { repository });
+    const client = new Client({ name: "xim-test-client", version: "1.0.0" });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    try {
+      const serverVersion = client.getServerVersion();
+      assert.equal(serverVersion?.name, "xim");
+      assert.equal(serverVersion?.version, XIM_VERSION);
+
+      const { tools: listedTools } = await client.listTools();
+      const toolMap = new Map(listedTools.map((tool) => [tool.name, tool]));
+
+      for (const readOnlyName of [
+        "xim_list_knowledge",
+        "xim_get_knowledge",
+        "xim_recommend_pattern",
+      ]) {
+        const listed = toolMap.get(readOnlyName);
+        assert.ok(listed !== undefined, `Missing tool ${readOnlyName}`);
+        assert.equal(listed.annotations?.readOnlyHint, true);
+        assert.equal(listed.annotations?.destructiveHint, false);
+        assert.equal(listed.annotations?.idempotentHint, true);
+        assert.equal(listed.annotations?.openWorldHint, false);
+      }
+
+      for (const gitToolName of ["xim_create_commit", "xim_merge_branch"]) {
+        const listed = toolMap.get(gitToolName);
+        assert.ok(listed !== undefined, `Missing tool ${gitToolName}`);
+        assert.equal(listed.annotations?.readOnlyHint, false);
+        assert.equal(listed.annotations?.destructiveHint, false);
+        assert.equal(listed.annotations?.openWorldHint, false);
+      }
+
+      const scaffoldTool = toolMap.get("xim_scaffold_project");
+      assert.ok(scaffoldTool !== undefined);
+      assert.equal(scaffoldTool.annotations?.readOnlyHint, false);
+      assert.equal(scaffoldTool.annotations?.openWorldHint, true);
+
+      const { resources } = await client.listResources();
+      assert.ok(resources.some((resource) => resource.uri === "xim://playbooks/core"));
+      assert.ok(resources.length >= 29);
+
+      const { resourceTemplates } = await client.listResourceTemplates();
+      assert.ok(
+        resourceTemplates.some((template) => template.uriTemplate === "xim://playbooks/{slug}"),
+      );
+
+      const coreResource = await client.readResource({ uri: "xim://playbooks/core" });
+      const coreFirst = coreResource.contents[0];
+      assert.ok(coreFirst !== undefined && "text" in coreFirst);
+      assert.match(coreFirst.text, /anti-slop-guardrails/);
+      assert.equal(coreFirst.text.includes("problemSignals:"), false);
+
+      const namingResource = await client.readResource({
+        uri: "xim://playbooks/naming-conventions",
+      });
+      const namingFirst = namingResource.contents[0];
+      assert.ok(namingFirst !== undefined && "text" in namingFirst);
+      assert.match(namingFirst.text, /Naming Conventions/i);
+      assert.equal(namingFirst.text.includes("isCore:"), false);
+
+      const { prompts } = await client.listPrompts();
+      const promptNames = prompts.map((prompt) => prompt.name);
+      assert.ok(promptNames.includes("xim-tdd-feature"));
+      assert.ok(promptNames.includes("xim-fix-bug"));
+      assert.ok(promptNames.includes("xim-architecture-review"));
+
+      const tddPrompt = await client.getPrompt({
+        name: "xim-tdd-feature",
+        arguments: { task: "add oauth login", cwd: "/tmp/demo" },
+      });
+      assert.ok(tddPrompt.messages.length > 0);
+      const firstMessageContent = tddPrompt.messages[0]?.content;
+      assert.ok(firstMessageContent !== undefined && firstMessageContent.type === "text");
+      assert.match(firstMessageContent.text, /xim_recommend_pattern/);
+      assert.match(firstMessageContent.text, /\/tmp\/demo/);
+
+      const toolResult = await client.callTool({
+        name: "xim_recommend_pattern",
+        arguments: {
+          taskOrSmell: "strategy pattern multiple target installers",
+        },
+      });
+      const responseText = extractFirstTextContent(toolResult.content);
+      assert.match(responseText, /## Strategy \[GoF Behavioral\]/);
+    } finally {
+      await Promise.all([client.close(), server.close()]);
+    }
+  });
+});

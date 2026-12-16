@@ -138,6 +138,12 @@ export {
   normalizeLanguageSlug,
 } from "./domain/project-stack.js";
 export type { DetectedStack, ProjectStackDetector } from "./domain/project-stack.js";
+export { XIM_VERSION } from "./domain/version.js";
+export {
+  GIT_MUTATION_TOOL_ANNOTATIONS,
+  READ_ONLY_TOOL_ANNOTATIONS,
+  SCAFFOLD_TOOL_ANNOTATIONS,
+} from "./mcp/mcp-tool.js";
 export type { McpTextResponse, McpTool } from "./mcp/mcp-tool.js";
 export { CreateCommitTool } from "./mcp/tools/create-commit.tool.js";
 export { GetKnowledgeTool } from "./mcp/tools/get-knowledge.tool.js";
@@ -145,4 +151,7 @@ export { ListKnowledgeTool } from "./mcp/tools/list-knowledge.tool.js";
 export { MergeBranchTool } from "./mcp/tools/merge-branch.tool.js";
 export { RecommendPatternTool } from "./mcp/tools/recommend-pattern.tool.js";
 export { ScaffoldProjectTool } from "./mcp/tools/scaffold-project.tool.js";
+export { registerXimPrompts } from "./mcp/xim-mcp.prompts.js";
+export { registerXimResources } from "./mcp/xim-mcp.resources.js";
 export { createXimMcpServer, startStdioMcpServer } from "./mcp/xim-mcp.server.js";
+export type { XimMcpServerOptions } from "./mcp/xim-mcp.server.js";

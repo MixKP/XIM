@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { KnowledgeRepository } from "../../domain/knowledge.js";
-import type { McpTextResponse, McpTool } from "../mcp-tool.js";
+import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
 
 export interface GetKnowledgeInput {
   readonly slug?: string;
@@ -25,6 +25,7 @@ export class GetKnowledgeTool implements McpTool {
       this.name,
       {
         description: this.description,
+        annotations: READ_ONLY_TOOL_ANNOTATIONS,
         inputSchema: {
           slug: z
             .string()

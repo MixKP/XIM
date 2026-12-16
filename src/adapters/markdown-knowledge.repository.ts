@@ -27,11 +27,105 @@ interface LoadedKnowledgeRecord {
   readonly hasValidCategory: boolean;
 }
 
+const STOP_WORDS: ReadonlySet<string> = new Set([
+  "a",
+  "an",
+  "and",
+  "are",
+  "as",
+  "at",
+  "be",
+  "been",
+  "being",
+  "but",
+  "by",
+  "can",
+  "do",
+  "does",
+  "for",
+  "from",
+  "had",
+  "has",
+  "have",
+  "how",
+  "in",
+  "into",
+  "is",
+  "it",
+  "its",
+  "may",
+  "of",
+  "on",
+  "onto",
+  "or",
+  "our",
+  "should",
+  "so",
+  "such",
+  "than",
+  "that",
+  "the",
+  "their",
+  "them",
+  "then",
+  "there",
+  "these",
+  "they",
+  "this",
+  "those",
+  "to",
+  "too",
+  "very",
+  "was",
+  "we",
+  "were",
+  "what",
+  "when",
+  "where",
+  "which",
+  "who",
+  "whom",
+  "why",
+  "will",
+  "with",
+  "would",
+  "you",
+  "your",
+]);
+
+function normalizeSearchToken(token: string): string {
+  if (token.length >= 6 && token.endsWith("ies")) {
+    return `${token.slice(0, -3)}y`;
+  }
+  if (token.length >= 6 && token.endsWith("ing")) {
+    return token.slice(0, -3);
+  }
+  if (
+    token.length >= 4 &&
+    token.endsWith("s") &&
+    !token.endsWith("ss") &&
+    !token.endsWith("us") &&
+    !token.endsWith("is") &&
+    !token.endsWith("js") &&
+    !token.endsWith("ts") &&
+    !token.endsWith("rs")
+  ) {
+    return token.slice(0, -1);
+  }
+  return token;
+}
+
 function tokenizeText(input: string): string[] {
   return input
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter((token) => token.length >= 2);
+}
+
+function tokenizeSearchTerms(input: string): string[] {
+  return tokenizeText(input)
+    .filter((token) => !STOP_WORDS.has(token))
+    .map(normalizeSearchToken);
 }
 
 async function collectMarkdownSnapshots(directory: string): Promise<FileSnapshot[]> {
@@ -113,7 +207,7 @@ function scorePatternRule(
   let score = 0;
   const matchedSignals: string[] = [];
 
-  for (const token of tokenizeText(rule.patternName)) {
+  for (const token of tokenizeSearchTerms(rule.patternName)) {
     if (queryTokens.has(token)) {
       score += 4;
     }
@@ -121,7 +215,8 @@ function scorePatternRule(
 
   for (const signal of rule.problemSignals) {
     const signalLower = signal.toLowerCase();
-    const overlapCount = tokenizeText(signal).filter((token) => queryTokens.has(token)).length;
+    const signalTerms = tokenizeSearchTerms(signal);
+    const overlapCount = signalTerms.filter((token) => queryTokens.has(token)).length;
     const isPhraseMatch = problemLower.includes(signalLower);
 
     if (isPhraseMatch || overlapCount > 0) {
@@ -130,14 +225,14 @@ function scorePatternRule(
     }
   }
 
-  for (const token of tokenizeText(rule.whenToUse)) {
+  for (const token of tokenizeSearchTerms(rule.whenToUse)) {
     if (queryTokens.has(token)) {
       score += 1;
     }
   }
 
   if (rule.classification !== undefined) {
-    for (const token of tokenizeText(rule.classification)) {
+    for (const token of tokenizeSearchTerms(rule.classification)) {
       if (queryTokens.has(token)) {
         score += 1;
       }
@@ -272,22 +367,19 @@ export class MarkdownKnowledgeRepository implements KnowledgeRepository {
       );
 
     const problemLower = options.problemDescription.toLowerCase();
-    const queryTokens = new Set(tokenizeText(options.problemDescription));
+    const queryTokens = new Set(tokenizeSearchTerms(options.problemDescription));
+    if (queryTokens.size === 0) {
+      return [];
+    }
 
     const allRecommendations = eligibleEntries.flatMap((entry) =>
       entry.patterns.map((rule) => scorePatternRule(rule, entry.slug, problemLower, queryTokens)),
     );
     const matchedRecommendations = allRecommendations.filter((item) => item.score > 0);
 
-    if (matchedRecommendations.length > 0) {
-      return matchedRecommendations.sort(
-        (left, right) =>
-          right.score - left.score || left.patternName.localeCompare(right.patternName),
-      );
-    }
-
-    return allRecommendations.sort((left, right) =>
-      left.patternName.localeCompare(right.patternName),
+    return matchedRecommendations.sort(
+      (left, right) =>
+        right.score - left.score || left.patternName.localeCompare(right.patternName),
     );
   }
 

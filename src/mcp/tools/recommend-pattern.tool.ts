@@ -6,7 +6,7 @@ import {
   normalizeLanguageSlug,
   type ProjectStackDetector,
 } from "../../domain/project-stack.js";
-import type { McpTextResponse, McpTool } from "../mcp-tool.js";
+import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
 
 export interface RecommendPatternInput {
   readonly taskOrSmell: string;
@@ -34,6 +34,7 @@ export class RecommendPatternTool implements McpTool {
       this.name,
       {
         description: this.description,
+        annotations: READ_ONLY_TOOL_ANNOTATIONS,
         inputSchema: {
           taskOrSmell: z
             .string()
@@ -98,7 +99,10 @@ export class RecommendPatternTool implements McpTool {
     lines.push("");
 
     if (topMatches.length === 0) {
-      lines.push("No structured pattern rules are currently defined in configured knowledgeDirs.");
+      lines.push(
+        "No specialized pattern matched — prefer plain self-documenting functions and strict types (YAGNI).",
+      );
+      lines.push("");
     } else {
       for (const recommendation of topMatches) {
         const classificationBadge = recommendation.classification

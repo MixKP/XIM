@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { formatMergeReceipt, type GitMergeGateway } from "../../domain/git-commit.js";
-import type { McpTextResponse, McpTool } from "../mcp-tool.js";
+import { GIT_MUTATION_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
 
 export interface MergeBranchInput {
   readonly branch?: string;
@@ -25,6 +25,7 @@ export class MergeBranchTool implements McpTool {
       this.name,
       {
         description: this.description,
+        annotations: GIT_MUTATION_TOOL_ANNOTATIONS,
         inputSchema: {
           branch: z
             .string()

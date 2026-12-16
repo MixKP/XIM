@@ -5,7 +5,7 @@ import {
   type KnowledgeCategory,
   type KnowledgeRepository,
 } from "../../domain/knowledge.js";
-import type { McpTextResponse, McpTool } from "../mcp-tool.js";
+import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
 
 export interface ListKnowledgeInput {
   readonly query?: string;
@@ -30,6 +30,7 @@ export class ListKnowledgeTool implements McpTool {
       this.name,
       {
         description: this.description,
+        annotations: READ_ONLY_TOOL_ANNOTATIONS,
         inputSchema: {
           query: z
             .string()
