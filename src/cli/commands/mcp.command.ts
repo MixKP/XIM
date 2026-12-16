@@ -67,7 +67,7 @@ export class McpCommand implements CliCommand {
         : []),
     ];
 
-    const server = createXimMcpServer(config, tools);
+    const server = createXimMcpServer(config, tools, { repository });
     await startStdioMcpServer(server);
     return 0;
   }

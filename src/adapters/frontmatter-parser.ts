@@ -35,6 +35,16 @@ interface MutablePatternDraft {
   stopRule?: string;
 }
 
+type BlockScalarMode = "folded" | "literal";
+
+function countLeadingSpaces(line: string): number {
+  let count = 0;
+  while (count < line.length && line[count] === " ") {
+    count += 1;
+  }
+  return count;
+}
+
 function stripQuotes(rawValue: string): string {
   const trimmed = rawValue.trim();
   if (
@@ -46,6 +56,42 @@ function stripQuotes(rawValue: string): string {
   return trimmed;
 }
 
+function splitInlineArrayElements(inner: string): string[] {
+  const elements: string[] = [];
+  let current = "";
+  let activeQuote: '"' | "'" | null = null;
+
+  for (let index = 0; index < inner.length; index += 1) {
+    const ch = inner[index] ?? "";
+    if (activeQuote !== null) {
+      if (ch === activeQuote) {
+        activeQuote = null;
+      }
+      current += ch;
+      continue;
+    }
+
+    if (ch === '"' || ch === "'") {
+      activeQuote = ch;
+      current += ch;
+    } else if (ch === ",") {
+      const cleaned = stripQuotes(current);
+      if (cleaned.length > 0) {
+        elements.push(cleaned);
+      }
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+
+  const trailing = stripQuotes(current);
+  if (trailing.length > 0) {
+    elements.push(trailing);
+  }
+  return elements;
+}
+
 function parseInlineStringArray(rawValue: string): string[] {
   const trimmed = rawValue.trim();
   if (!trimmed.startsWith("[") || !trimmed.endsWith("]")) {
@@ -55,10 +101,7 @@ function parseInlineStringArray(rawValue: string): string[] {
   if (inner.length === 0) {
     return [];
   }
-  return inner
-    .split(",")
-    .map((token) => stripQuotes(token))
-    .filter((token) => token.length > 0);
+  return splitInlineArrayElements(inner);
 }
 
 function splitKeyValue(line: string): { readonly key: string; readonly value: string } | null {
@@ -70,6 +113,76 @@ function splitKeyValue(line: string): { readonly key: string; readonly value: st
     key: line.slice(0, colonIndex).trim(),
     value: line.slice(colonIndex + 1).trim(),
   };
+}
+
+function resolveBlockScalarMode(rawValue: string): BlockScalarMode | null {
+  if (rawValue === ">" || rawValue === ">-") {
+    return "folded";
+  }
+  if (rawValue === "|" || rawValue === "|-") {
+    return "literal";
+  }
+  return null;
+}
+
+function readBlockScalar(
+  lines: readonly string[],
+  startIndex: number,
+  parentIndent: number,
+  mode: BlockScalarMode,
+): { readonly value: string; readonly nextIndex: number } {
+  const collected: string[] = [];
+  let cursor = startIndex;
+
+  while (cursor + 1 < lines.length) {
+    const candidate = lines[cursor + 1] ?? "";
+    const trimmed = candidate.trim();
+    if (trimmed.length === 0) {
+      cursor += 1;
+      continue;
+    }
+    const indent = countLeadingSpaces(candidate);
+    if (indent <= parentIndent) {
+      break;
+    }
+    collected.push(trimmed);
+    cursor += 1;
+  }
+
+  const separator = mode === "folded" ? " " : "\n";
+  return {
+    value: collected.join(separator),
+    nextIndex: cursor,
+  };
+}
+
+function readBlockListItems(
+  lines: readonly string[],
+  startIndex: number,
+  parentIndent: number,
+): { readonly items: string[]; readonly nextIndex: number } {
+  const items: string[] = [];
+  let cursor = startIndex;
+
+  while (cursor + 1 < lines.length) {
+    const candidate = lines[cursor + 1] ?? "";
+    const trimmed = candidate.trim();
+    if (trimmed.length === 0 || trimmed.startsWith("#")) {
+      cursor += 1;
+      continue;
+    }
+    const indent = countLeadingSpaces(candidate);
+    if (indent <= parentIndent || !trimmed.startsWith("- ")) {
+      break;
+    }
+    const cleaned = stripQuotes(trimmed.slice(2));
+    if (cleaned.length > 0) {
+      items.push(cleaned);
+    }
+    cursor += 1;
+  }
+
+  return { items, nextIndex: cursor };
 }
 
 function extractFrontmatterAndBody(
@@ -162,9 +275,12 @@ function parsePatternLines(patternLines: readonly string[]): PatternRule[] {
   const patterns: PatternRule[] = [];
   let currentPattern: MutablePatternDraft | null = null;
 
-  for (const line of patternLines) {
+  for (let index = 0; index < patternLines.length; index += 1) {
+    const line = patternLines[index] ?? "";
     const trimmed = line.trim();
-    if (trimmed.startsWith("- ")) {
+    const indent = countLeadingSpaces(line);
+
+    if (trimmed.startsWith("- ") && indent <= 2) {
       const finalized = finalizePatternDraft(currentPattern);
       if (finalized !== null) {
         patterns.push(finalized);
@@ -177,12 +293,31 @@ function parsePatternLines(patternLines: readonly string[]): PatternRule[] {
       continue;
     }
 
-    if (currentPattern !== null) {
-      const entry = splitKeyValue(trimmed);
-      if (entry !== null) {
-        applyPatternField(currentPattern, entry.key, entry.value);
-      }
+    if (currentPattern === null) {
+      continue;
     }
+
+    const entry = splitKeyValue(trimmed);
+    if (entry === null) {
+      continue;
+    }
+
+    const blockMode = resolveBlockScalarMode(entry.value);
+    if (blockMode !== null) {
+      const scalar = readBlockScalar(patternLines, index, indent, blockMode);
+      applyPatternField(currentPattern, entry.key, scalar.value);
+      index = scalar.nextIndex;
+      continue;
+    }
+
+    if (entry.key === "problemSignals" && entry.value.length === 0) {
+      const listResult = readBlockListItems(patternLines, index, indent);
+      currentPattern.problemSignals = listResult.items;
+      index = listResult.nextIndex;
+      continue;
+    }
+
+    applyPatternField(currentPattern, entry.key, entry.value);
   }
 
   const trailingPattern = finalizePatternDraft(currentPattern);
@@ -249,7 +384,8 @@ export function parseKnowledgeMarkdown(
   const patternLines: string[] = [];
   let isReadingPatterns = false;
 
-  for (const line of logicalLines) {
+  for (let index = 0; index < logicalLines.length; index += 1) {
+    const line = logicalLines[index] ?? "";
     if (isReadingPatterns && (line.startsWith("  ") || line.startsWith("- "))) {
       patternLines.push(line);
       continue;
@@ -262,9 +398,26 @@ export function parseKnowledgeMarkdown(
     }
     if (entry.key === "patterns") {
       isReadingPatterns = true;
-    } else {
-      applyTopLevelField(topLevel, entry.key, entry.value);
+      continue;
     }
+
+    const indent = countLeadingSpaces(line);
+    const blockMode = resolveBlockScalarMode(entry.value);
+    if (blockMode !== null) {
+      const scalar = readBlockScalar(logicalLines, index, indent, blockMode);
+      applyTopLevelField(topLevel, entry.key, scalar.value);
+      index = scalar.nextIndex;
+      continue;
+    }
+
+    if (entry.key === "tags" && entry.value.length === 0) {
+      const listResult = readBlockListItems(logicalLines, index, indent);
+      topLevel.tags = listResult.items;
+      index = listResult.nextIndex;
+      continue;
+    }
+
+    applyTopLevelField(topLevel, entry.key, entry.value);
   }
 
   return {

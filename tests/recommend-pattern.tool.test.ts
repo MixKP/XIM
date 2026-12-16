@@ -219,4 +219,19 @@ void describe("xim MCP tools", () => {
     assert.equal(debtResponse.isError, undefined);
     assert.match(debtText, /technical-debt-management/);
   });
+
+  void it("returns YAGNI guidance instead of alphabetical fallback when no pattern matches", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+
+    const response = await tool.execute({
+      taskOrSmell: "quantum banana smoothie recipe",
+    });
+    const text = response.content[0]?.text ?? "";
+
+    assert.equal(response.isError, undefined);
+    assert.match(text, /No specialized pattern matched/);
+    assert.equal(text.includes("Abstract Factory"), false);
+    assert.match(text, /"anti-slop-guardrails"/);
+  });
 });

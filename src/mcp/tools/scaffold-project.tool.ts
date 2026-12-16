@@ -11,7 +11,7 @@ import {
   type ScaffoldPreset,
   type ScaffoldTopology,
 } from "../../domain/project-scaffold.js";
-import type { McpTextResponse, McpTool } from "../mcp-tool.js";
+import { SCAFFOLD_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
 
 export interface ScaffoldProjectInput {
   readonly projectName: string;
@@ -50,6 +50,7 @@ export class ScaffoldProjectTool implements McpTool {
       this.name,
       {
         description: this.description,
+        annotations: SCAFFOLD_TOOL_ANNOTATIONS,
         inputSchema: {
           projectName: z
             .string()

@@ -6,7 +6,7 @@ import {
   type CommitType,
   type GitCommitGateway,
 } from "../../domain/git-commit.js";
-import type { McpTextResponse, McpTool } from "../mcp-tool.js";
+import { GIT_MUTATION_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
 
 export interface CreateCommitInput {
   readonly type: CommitType;
@@ -36,6 +36,7 @@ export class CreateCommitTool implements McpTool {
       this.name,
       {
         description: this.description,
+        annotations: GIT_MUTATION_TOOL_ANNOTATIONS,
         inputSchema: {
           type: z.enum(COMMIT_TYPES).describe("Conventional Commit type."),
           scope: z.string().min(1).optional().describe("Optional commit scope."),
