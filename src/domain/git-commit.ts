@@ -25,6 +25,7 @@ export interface CommitRequest {
   readonly isBreaking?: boolean;
   readonly branch?: string;
   readonly files?: readonly string[];
+  readonly allowSecretFiles?: boolean;
 }
 
 export type CommitOutcome =
@@ -76,6 +77,28 @@ export interface FormattedCommitMessage {
   readonly fullMessage: string;
 }
 
+export interface PrepareWorktreeRequest {
+  readonly repoPath: string;
+  readonly branch: string;
+  readonly worktreePath?: string;
+}
+
+export type PrepareWorktreeOutcome =
+  | {
+      readonly status: "created";
+      readonly branch: string;
+      readonly baseBranch: string;
+      readonly worktreePath: string;
+      readonly shortSha: string;
+    }
+  | {
+      readonly status: "reused";
+      readonly branch: string;
+      readonly baseBranch: string;
+      readonly worktreePath: string;
+      readonly shortSha: string;
+    };
+
 export interface GitCommitGateway {
   commit(request: CommitRequest): Promise<CommitOutcome>;
 }
@@ -84,7 +107,11 @@ export interface GitMergeGateway {
   mergeIntoDev(request: MergeBranchRequest): Promise<MergeBranchOutcome>;
 }
 
-export interface GitWorkflowGateway extends GitCommitGateway, GitMergeGateway {}
+export interface GitWorktreeGateway {
+  prepareWorktree(request: PrepareWorktreeRequest): Promise<PrepareWorktreeOutcome>;
+}
+
+export interface GitWorkflowGateway extends GitCommitGateway, GitMergeGateway, GitWorktreeGateway {}
 
 export type GitCommitGatewayFactory = (workflowConfig: GitWorkflowConfig) => GitCommitGateway;
 
@@ -114,8 +141,61 @@ export function formatMergeReceipt(outcome: MergeBranchOutcome): string {
   return `ok ${outcome.shortSha} [${outcome.sourceBranch} -> ${outcome.targetBranch}] rebased & merged (${outcome.commitCount} ${commitLabel})${deletedSuffix}`;
 }
 
+export function formatWorktreeReceipt(outcome: PrepareWorktreeOutcome): string {
+  const verb = outcome.status === "created" ? "created" : "reused";
+  return `ok ${outcome.shortSha} [${outcome.branch}] worktree ${verb} at ${outcome.worktreePath} (base: ${outcome.baseBranch})`;
+}
+
+const MAX_COMMIT_HEADER_LENGTH = 100;
+
+const SAFE_ENV_FILENAMES: ReadonlySet<string> = new Set([
+  ".env.example",
+  ".env.sample",
+  ".env.template",
+  ".env.dist",
+  ".env.test",
+]);
+
+const BLOCKED_SECRET_BASENAME_PATTERNS: readonly RegExp[] = [
+  /^\.env(?:\..+)?$/i,
+  /\.(?:pem|key|p12|pfx)$/i,
+  /^id_(?:rsa|ed25519)$/i,
+  /^credentials\.json$/i,
+  /^client_secret.*\.json$/i,
+  /^.*service-account.*\.json$/i,
+];
+
+function extractBaseName(filePath: string): string {
+  const normalized = filePath.replace(/\\/g, "/");
+  const lastSlash = normalized.lastIndexOf("/");
+  return lastSlash === -1 ? normalized : normalized.slice(lastSlash + 1);
+}
+
+export function findBlockedSecretFiles(filePaths: readonly string[]): readonly string[] {
+  const blocked: string[] = [];
+
+  for (const filePath of filePaths) {
+    const baseName = extractBaseName(filePath);
+    if (SAFE_ENV_FILENAMES.has(baseName.toLowerCase())) {
+      continue;
+    }
+    const isBlocked = BLOCKED_SECRET_BASENAME_PATTERNS.some((pattern) => pattern.test(baseName));
+    if (isBlocked) {
+      blocked.push(filePath);
+    }
+  }
+
+  return blocked;
+}
+
+function stripDuplicateCommitPrefix(subject: string, commitType: CommitType): string {
+  const prefixPattern = new RegExp(`^${commitType}(?:\\([^)]+\\))?!?\\s*:\\s*`, "i");
+  return subject.replace(prefixPattern, "").trim();
+}
+
 export function formatConventionalCommit(request: CommitRequest): FormattedCommitMessage {
-  const normalizedSubject = request.subject.trim().replace(/\.+$/, "").trim();
+  const strippedSubject = stripDuplicateCommitPrefix(request.subject.trim(), request.type);
+  const normalizedSubject = strippedSubject.replace(/\.+$/, "").trim();
   if (normalizedSubject.length === 0) {
     throw new Error("Commit subject is required.");
   }
@@ -124,6 +204,12 @@ export function formatConventionalCommit(request: CommitRequest): FormattedCommi
   const scopeSegment = normalizedScope.length > 0 ? `(${normalizedScope})` : "";
   const breakingMarker = request.isBreaking === true ? "!" : "";
   const header = `${request.type}${scopeSegment}${breakingMarker}: ${normalizedSubject}`;
+
+  if (header.length > MAX_COMMIT_HEADER_LENGTH) {
+    throw new Error(
+      `Commit header exceeds ${MAX_COMMIT_HEADER_LENGTH} characters (got ${header.length}). Shorten 'subject' and move details to 'body'.`,
+    );
+  }
 
   const sections: string[] = [header];
   const normalizedBody = request.body?.trim();

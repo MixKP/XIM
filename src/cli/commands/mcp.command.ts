@@ -7,6 +7,7 @@ import { CreateCommitTool } from "../../mcp/tools/create-commit.tool.js";
 import { GetKnowledgeTool } from "../../mcp/tools/get-knowledge.tool.js";
 import { ListKnowledgeTool } from "../../mcp/tools/list-knowledge.tool.js";
 import { MergeBranchTool } from "../../mcp/tools/merge-branch.tool.js";
+import { PrepareWorktreeTool } from "../../mcp/tools/prepare-worktree.tool.js";
 import { RecommendPatternTool } from "../../mcp/tools/recommend-pattern.tool.js";
 import { ScaffoldProjectTool } from "../../mcp/tools/scaffold-project.tool.js";
 import { createXimMcpServer, startStdioMcpServer } from "../../mcp/xim-mcp.server.js";
@@ -62,6 +63,7 @@ export class McpCommand implements CliCommand {
       new RecommendPatternTool(repository, this.stackDetector),
       new CreateCommitTool(gitGateway),
       new MergeBranchTool(gitGateway),
+      new PrepareWorktreeTool(gitGateway),
       ...(this.createProjectScaffolder !== undefined
         ? [new ScaffoldProjectTool(this.createProjectScaffolder(config.gitWorkflow))]
         : []),

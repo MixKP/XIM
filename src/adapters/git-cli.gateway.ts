@@ -5,12 +5,15 @@ import path from "node:path";
 import { promisify } from "node:util";
 import type { GitWorkflowConfig } from "../domain/config.js";
 import {
+  findBlockedSecretFiles,
   formatConventionalCommit,
   type CommitOutcome,
   type CommitRequest,
   type GitWorkflowGateway,
   type MergeBranchOutcome,
   type MergeBranchRequest,
+  type PrepareWorktreeOutcome,
+  type PrepareWorktreeRequest,
 } from "../domain/git-commit.js";
 import { isPlainRecord } from "./filesystem-path.js";
 
@@ -60,6 +63,16 @@ export class GitCliGateway implements GitWorkflowGateway {
       };
     }
 
+    if (request.allowSecretFiles !== true) {
+      const blockedSecrets = findBlockedSecretFiles(stagedFiles);
+      if (blockedSecrets.length > 0) {
+        await this.runGit(request.repoPath, ["reset", "HEAD", "--", ...blockedSecrets]);
+        throw new Error(
+          `Refusing to commit potential secret file(s): ${blockedSecrets.join(", ")}. Add them to .gitignore or pass explicit safe files.`,
+        );
+      }
+    }
+
     const shortSha = await this.commitMessageWithHooks(request.repoPath, fullMessage);
 
     return {
@@ -92,7 +105,7 @@ export class GitCliGateway implements GitWorkflowGateway {
 
     const commitCount = await this.countCommitsAhead(callerPath, devBranch, sourceBranch);
     if (commitCount === 0) {
-      const callerCurrentBranch = await this.readCurrentBranch(callerPath);
+      const callerCurrentBranch = await this.readCurrentBranchOrNull(callerPath);
       if (devWorktree === undefined && callerCurrentBranch === sourceBranch) {
         await this.runGit(callerPath, ["switch", devBranch]);
       }
@@ -115,7 +128,7 @@ export class GitCliGateway implements GitWorkflowGateway {
     if (sourceWorktree !== undefined) {
       rebaseWorktreePath = sourceWorktree.worktreePath;
     } else {
-      restoreBranchOnAbort = await this.readCurrentBranch(callerPath);
+      restoreBranchOnAbort = await this.readCurrentBranchOrNull(callerPath);
       await this.runGit(callerPath, ["switch", sourceBranch]);
       rebaseWorktreePath = callerPath;
     }
@@ -153,14 +166,92 @@ export class GitCliGateway implements GitWorkflowGateway {
     };
   }
 
+  public async prepareWorktree(request: PrepareWorktreeRequest): Promise<PrepareWorktreeOutcome> {
+    const callerPath = await realpath(request.repoPath);
+    const devBranch = this.workflowConfig.devBranch;
+    const targetBranch = request.branch.trim();
+
+    if (targetBranch === this.workflowConfig.mainBranch || targetBranch === devBranch) {
+      throw new Error(
+        `Cannot prepare a feature worktree for protected branch '${targetBranch}'. Use '<prefix>/<kebab-name>'.`,
+      );
+    }
+
+    this.validateBranchName(targetBranch);
+
+    const hasDevBranch = await this.hasLocalBranch(callerPath, devBranch);
+    if (!hasDevBranch) {
+      throw new Error(`Target integration branch '${devBranch}' does not exist.`);
+    }
+
+    const worktrees = await this.listWorktrees(callerPath);
+    const existingWorktree = worktrees.find((entry) => entry.branch === targetBranch);
+    if (existingWorktree !== undefined) {
+      const shortSha = (
+        await this.runGit(existingWorktree.worktreePath, ["rev-parse", "--short", "HEAD"])
+      ).trim();
+      return {
+        status: "reused",
+        branch: targetBranch,
+        baseBranch: devBranch,
+        worktreePath: existingWorktree.worktreePath,
+        shortSha,
+      };
+    }
+
+    const repoRootPath = await this.resolveCanonicalPath(
+      (await this.runGit(callerPath, ["rev-parse", "--show-toplevel"])).trim(),
+    );
+    const defaultSlug = targetBranch.replace(/\//g, "-");
+    const destinationPath =
+      request.worktreePath !== undefined && request.worktreePath.trim().length > 0
+        ? path.resolve(request.worktreePath)
+        : path.join(path.dirname(repoRootPath), `${path.basename(repoRootPath)}-wt-${defaultSlug}`);
+
+    const hasExistingBranch = await this.hasLocalBranch(callerPath, targetBranch);
+    if (hasExistingBranch) {
+      await this.runGit(callerPath, ["worktree", "add", destinationPath, targetBranch]);
+    } else {
+      await this.runGit(callerPath, [
+        "worktree",
+        "add",
+        "-b",
+        targetBranch,
+        destinationPath,
+        devBranch,
+      ]);
+    }
+
+    const canonicalWorktreePath = await this.resolveCanonicalPath(destinationPath);
+    const shortSha = (
+      await this.runGit(canonicalWorktreePath, ["rev-parse", "--short", "HEAD"])
+    ).trim();
+
+    return {
+      status: "created",
+      branch: targetBranch,
+      baseBranch: devBranch,
+      worktreePath: canonicalWorktreePath,
+      shortSha,
+    };
+  }
+
   private async resolveWritableBranch(
     repoPath: string,
     requestedBranch: string | undefined,
   ): Promise<string> {
-    let activeBranch = await this.readCurrentBranch(repoPath);
+    const currentBranch = await this.readCurrentBranchOrNull(repoPath);
+    const trimmedRequested = requestedBranch?.trim();
 
-    if (requestedBranch !== undefined && requestedBranch.trim().length > 0) {
-      activeBranch = await this.ensureTargetBranch(repoPath, activeBranch, requestedBranch.trim());
+    let activeBranch: string;
+    if (trimmedRequested !== undefined && trimmedRequested.length > 0) {
+      activeBranch = await this.ensureTargetBranch(repoPath, currentBranch, trimmedRequested);
+    } else if (currentBranch !== null) {
+      activeBranch = currentBranch;
+    } else {
+      throw new Error(
+        "Repository is in detached HEAD state. Specify 'branch' (e.g. 'feat/<name>') explicitly.",
+      );
     }
 
     const isProtectedBranch =
@@ -214,7 +305,7 @@ export class GitCliGateway implements GitWorkflowGateway {
 
   private async ensureTargetBranch(
     repoPath: string,
-    currentBranch: string,
+    currentBranch: string | null,
     targetBranch: string,
   ): Promise<string> {
     this.validateBranchName(targetBranch);
@@ -238,8 +329,9 @@ export class GitCliGateway implements GitWorkflowGateway {
       if (currentBranch !== devBranch && currentSha !== devSha) {
         const hasDirtyTree = await this.hasWorkingTreeChanges(repoPath);
         if (hasDirtyTree) {
+          const sourceLabel = currentBranch ?? "detached HEAD";
           throw new Error(
-            `Cannot create '${targetBranch}' from '${currentBranch}' with uncommitted changes because '${currentBranch}' differs from '${devBranch}'. Switch to '${devBranch}' first.`,
+            `Cannot create '${targetBranch}' from '${sourceLabel}' with uncommitted changes because '${sourceLabel}' differs from '${devBranch}'. Switch to '${devBranch}' first.`,
           );
         }
         await this.runGit(repoPath, ["switch", "-c", targetBranch, devBranch]);
@@ -256,10 +348,18 @@ export class GitCliGateway implements GitWorkflowGateway {
     explicitBranch: string | undefined,
   ): Promise<string> {
     const trimmedBranch = explicitBranch?.trim();
-    const sourceBranch =
-      trimmedBranch !== undefined && trimmedBranch.length > 0
-        ? trimmedBranch
-        : await this.readCurrentBranch(callerPath);
+    let sourceBranch: string;
+    if (trimmedBranch !== undefined && trimmedBranch.length > 0) {
+      sourceBranch = trimmedBranch;
+    } else {
+      const currentBranch = await this.readCurrentBranchOrNull(callerPath);
+      if (currentBranch === null) {
+        throw new Error(
+          "Repository is in detached HEAD state. Specify 'branch' (e.g. 'feat/<name>') explicitly.",
+        );
+      }
+      sourceBranch = currentBranch;
+    }
 
     const { mainBranch, devBranch } = this.workflowConfig;
     if (sourceBranch === mainBranch || sourceBranch === devBranch) {
@@ -446,9 +546,20 @@ export class GitCliGateway implements GitWorkflowGateway {
     }
   }
 
-  private async readCurrentBranch(repoPath: string): Promise<string> {
-    const output = await this.runGit(repoPath, ["symbolic-ref", "--short", "HEAD"]);
-    return output.trim();
+  private async readCurrentBranchOrNull(repoPath: string): Promise<string | null> {
+    try {
+      const { stdout } = await execFileAsync(
+        "git",
+        ["symbolic-ref", "--quiet", "--short", "HEAD"],
+        {
+          cwd: repoPath,
+        },
+      );
+      const trimmed = stdout.trim();
+      return trimmed.length > 0 ? trimmed : null;
+    } catch {
+      return null;
+    }
   }
 
   private async hasLocalBranch(repoPath: string, branchName: string): Promise<boolean> {
