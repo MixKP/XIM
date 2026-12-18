@@ -1,12 +1,7 @@
-import {
-  isKnowledgeCategory,
-  KNOWLEDGE_CATEGORIES,
-  type KnowledgeCategory,
-  type KnowledgeRepositoryFactory,
-} from "../../domain/knowledge/knowledge.js";
+import type { KnowledgeRepositoryFactory } from "../../domain/knowledge/knowledge.js";
 import type { ConfigLoader } from "../../domain/setup/config.js";
 import type { CliCommand } from "../cli-command.js";
-import { readRequiredFlagValue } from "../cli-flag-reader.js";
+import { ListOptions } from "../options/list.options.js";
 
 export class ListCommand implements CliCommand {
   public readonly name = "guides";
@@ -37,48 +32,22 @@ export class ListCommand implements CliCommand {
   }
 
   public async execute(args: readonly string[]): Promise<number> {
-    let queryParts: string[] = [];
-    let isCoreOnly = false;
-    let category: KnowledgeCategory | undefined;
-    let tag: string | undefined;
-    let configPath: string | undefined;
-
+    let options: ListOptions;
     try {
-      for (let index = 0; index < args.length; index += 1) {
-        const token = args[index];
-        if (token === "--core") {
-          isCoreOnly = true;
-        } else if (token === "--category") {
-          const rawCategory = readRequiredFlagValue(args, index, "--category");
-          if (!isKnowledgeCategory(rawCategory)) {
-            throw new Error(`--category must be one of: ${KNOWLEDGE_CATEGORIES.join(", ")}`);
-          }
-          category = rawCategory;
-          index += 1;
-        } else if (token === "--tag") {
-          tag = readRequiredFlagValue(args, index, "--tag");
-          index += 1;
-        } else if (token === "--config") {
-          configPath = readRequiredFlagValue(args, index, "--config");
-          index += 1;
-        } else if (token !== undefined) {
-          queryParts = [...queryParts, token];
-        }
-      }
+      options = ListOptions.fromArgs(args);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
       process.stderr.write(`Error: ${message}\n`);
       return 1;
     }
 
-    const { config } = await this.configLoader.load(configPath);
+    const { config } = await this.configLoader.load(options.configPath);
     const repository = this.createKnowledgeRepository(config);
-    const queryText = queryParts.join(" ").trim();
     const summaries = await repository.findSummaries({
-      query: queryText.length > 0 ? queryText : undefined,
-      category,
-      tag,
-      onlyCore: isCoreOnly,
+      query: options.query,
+      category: options.category,
+      tag: options.tag,
+      onlyCore: options.isCoreOnly,
     });
 
     if (summaries.length === 0) {

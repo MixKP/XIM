@@ -2,7 +2,7 @@ import type { KnowledgeRepositoryFactory } from "../../domain/knowledge/knowledg
 import { extractMarkdownSections } from "../../domain/knowledge/markdown-section.js";
 import type { ConfigLoader } from "../../domain/setup/config.js";
 import type { CliCommand } from "../cli-command.js";
-import { readRequiredFlagValue } from "../cli-flag-reader.js";
+import { GetOptions } from "../options/get.options.js";
 
 export class GetCommand implements CliCommand {
   public readonly name = "read";
@@ -36,38 +36,22 @@ export class GetCommand implements CliCommand {
   }
 
   public async execute(args: readonly string[]): Promise<number> {
-    let slug: string | undefined;
-    let configPath: string | undefined;
-    let shouldIncludeRaw = false;
-    const sectionQueries: string[] = [];
-
+    let options: GetOptions;
     try {
-      for (let index = 0; index < args.length; index += 1) {
-        const token = args[index];
-        if (token === "--config") {
-          configPath = readRequiredFlagValue(args, index, "--config");
-          index += 1;
-        } else if (token === "--raw") {
-          shouldIncludeRaw = true;
-        } else if (token === "--section" || token === "-s") {
-          sectionQueries.push(readRequiredFlagValue(args, index, token));
-          index += 1;
-        } else if (slug === undefined && token !== undefined) {
-          slug = token;
-        }
-      }
+      options = GetOptions.fromArgs(args);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
       process.stderr.write(`Error: ${message}\n`);
       return 1;
     }
 
+    const slug = options.slug;
     if (!slug) {
       process.stderr.write("Usage: xim get <slug>\n");
       return 1;
     }
 
-    const { config } = await this.configLoader.load(configPath);
+    const { config } = await this.configLoader.load(options.configPath);
     const repository = this.createKnowledgeRepository(config);
     const entry = await repository.findBySlug(slug);
 
@@ -78,15 +62,15 @@ export class GetCommand implements CliCommand {
       return 1;
     }
 
-    if (sectionQueries.length > 0) {
-      const extracted = extractMarkdownSections(entry.content, sectionQueries);
+    if (options.sectionQueries.length > 0) {
+      const extracted = extractMarkdownSections(entry.content, options.sectionQueries);
       if (extracted.matchedMarkdown.length === 0) {
         const headingsHint =
           extracted.availableHeadings.length > 0
             ? ` Available sections: ${extracted.availableHeadings.join(", ")}`
             : "";
         process.stderr.write(
-          `No sections matched [${sectionQueries.join(", ")}] in '${slug}'.${headingsHint}\n`,
+          `No sections matched [${options.sectionQueries.join(", ")}] in '${slug}'.${headingsHint}\n`,
         );
         return 1;
       }
@@ -94,7 +78,7 @@ export class GetCommand implements CliCommand {
       return 0;
     }
 
-    const output = shouldIncludeRaw ? entry.rawMarkdown.trimEnd() : entry.content.trimEnd();
+    const output = options.shouldIncludeRaw ? entry.rawMarkdown.trimEnd() : entry.content.trimEnd();
     process.stdout.write(`${output}\n`);
     return 0;
   }

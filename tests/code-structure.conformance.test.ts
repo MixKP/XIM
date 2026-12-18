@@ -8,6 +8,8 @@ const SRC_ROOT = path.join(PACKAGE_ROOT, "src");
 const DOMAIN_ROOT = path.join(SRC_ROOT, "domain");
 const ADAPTERS_ROOT = path.join(SRC_ROOT, "adapters");
 const CLI_ROOT = path.join(SRC_ROOT, "cli");
+const CLI_COMMANDS_ROOT = path.join(CLI_ROOT, "commands");
+const CLI_OPTIONS_ROOT = path.join(CLI_ROOT, "options");
 const KNOWLEDGE_ROOT = path.join(PACKAGE_ROOT, "knowledge");
 
 const MAX_SOURCE_FILE_LINES = 650;
@@ -18,6 +20,7 @@ const ALLOWED_DOMAIN_CAPABILITY_DIRS: ReadonlySet<string> = new Set([
   "knowledge",
   "scaffold",
   "setup",
+  "shared",
   "verification",
 ]);
 
@@ -27,8 +30,39 @@ const ALLOWED_ADAPTER_CAPABILITY_DIRS: ReadonlySet<string> = new Set([
   "installers",
   "knowledge",
   "scaffolders",
+  "shared",
   "system",
 ]);
+
+const BANNED_JUNK_DRAWER_FILENAMES: ReadonlySet<string> = new Set([
+  "utils.ts",
+  "helpers.ts",
+  "common.ts",
+  "shared.ts",
+  "misc.ts",
+]);
+
+const EXPECTED_CLI_OPTIONS_FILES: readonly string[] = [
+  "arch.options.ts",
+  "commit.options.ts",
+  "doctor.options.ts",
+  "get.options.ts",
+  "init.options.ts",
+  "list.options.ts",
+  "mcp.options.ts",
+  "merge.options.ts",
+  "recommend.options.ts",
+  "scaffold.options.ts",
+  "verify.options.ts",
+  "worktree.options.ts",
+];
+
+const STANDALONE_FUNCTION_PATTERN = /^function\s+/m;
+const MANUAL_INDEX_LOOP_PATTERN = /for\s*\(\s*let\s+index\b/;
+const EXPORTED_OPTIONS_CLASS_PATTERN = /export\s+class\s+[A-Z][A-Za-z0-9]*Options\b/;
+const PUBLIC_STATIC_FROM_ARGS_PATTERN = /public\s+static\s+fromArgs\s*\(/;
+const PUBLIC_GETTER_PATTERN = /public\s+get\s+[a-z][A-Za-z0-9]*\s*\(/;
+const PUBLIC_SETTER_PATTERN = /public\s+set\s+/;
 
 const ALLOWED_KNOWLEDGE_CATEGORY_DIRS: ReadonlySet<string> = new Set([
   "architecture",
@@ -149,6 +183,84 @@ void describe("Architectural & file organization conformance (Option A)", () => 
       assert.ok(
         ALLOWED_KNOWLEDGE_CATEGORY_DIRS.has(entry.name),
         `Unexpected knowledge category folder: ${entry.name}`,
+      );
+    }
+  });
+
+  void it("forbids junk-drawer filenames inside domain, adapter, and cli shared folders", async () => {
+    const sharedDirs = [
+      path.join(DOMAIN_ROOT, "shared"),
+      path.join(ADAPTERS_ROOT, "shared"),
+      path.join(CLI_ROOT, "shared"),
+    ];
+
+    for (const sharedDir of sharedDirs) {
+      const sharedFiles = await collectFilesRecursively(sharedDir, ".ts");
+      assert.ok(
+        sharedFiles.length > 0,
+        `Expected at least one responsibility-named module in ${path.relative(PACKAGE_ROOT, sharedDir)}`,
+      );
+      for (const filePath of sharedFiles) {
+        const baseName = path.basename(filePath);
+        assert.equal(
+          BANNED_JUNK_DRAWER_FILENAMES.has(baseName),
+          false,
+          `Junk-drawer filename '${baseName}' is forbidden in ${path.relative(PACKAGE_ROOT, sharedDir)}`,
+        );
+      }
+    }
+  });
+
+  void it("keeps every src/cli/commands/*.command.ts free of standalone functions and manual index loops", async () => {
+    const commandFiles = await collectFilesRecursively(CLI_COMMANDS_ROOT, ".command.ts");
+    assert.ok(
+      commandFiles.length >= 12,
+      `Expected at least 12 command files, found ${commandFiles.length}`,
+    );
+
+    for (const filePath of commandFiles) {
+      const content = await readFile(filePath, "utf8");
+      const relPath = path.relative(PACKAGE_ROOT, filePath);
+      assert.equal(
+        STANDALONE_FUNCTION_PATTERN.test(content),
+        false,
+        `${relPath} must not contain standalone function declarations`,
+      );
+      assert.equal(
+        MANUAL_INDEX_LOOP_PATTERN.test(content),
+        false,
+        `${relPath} must not contain manual for (let index ...) flag parsing loops`,
+      );
+    }
+  });
+
+  void it("defines all 12 immutable CLI Options Value Object classes in src/cli/options/", async () => {
+    const optionFiles = await collectFilesRecursively(CLI_OPTIONS_ROOT, ".options.ts");
+    const optionBaseNames = optionFiles.map((filePath) => path.basename(filePath));
+    assert.deepEqual(optionBaseNames, EXPECTED_CLI_OPTIONS_FILES);
+
+    for (const filePath of optionFiles) {
+      const content = await readFile(filePath, "utf8");
+      const relPath = path.relative(PACKAGE_ROOT, filePath);
+      assert.equal(
+        EXPORTED_OPTIONS_CLASS_PATTERN.test(content),
+        true,
+        `${relPath} must export a <Name>Options class`,
+      );
+      assert.equal(
+        PUBLIC_STATIC_FROM_ARGS_PATTERN.test(content),
+        true,
+        `${relPath} must define public static fromArgs(...)`,
+      );
+      assert.equal(
+        PUBLIC_GETTER_PATTERN.test(content),
+        true,
+        `${relPath} must expose public get getters`,
+      );
+      assert.equal(
+        PUBLIC_SETTER_PATTERN.test(content),
+        false,
+        `${relPath} must remain immutable (zero public set mutators)`,
       );
     }
   });

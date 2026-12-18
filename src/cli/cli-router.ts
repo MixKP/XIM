@@ -26,18 +26,6 @@ const GROUP_SECTIONS: ReadonlyArray<{
   { group: "server", title: "AI Integration" },
 ];
 
-function hasHelpFlag(args: readonly string[]): boolean {
-  for (const token of args) {
-    if (token === "--") {
-      return false;
-    }
-    if (token === "--help" || token === "-h") {
-      return true;
-    }
-  }
-  return false;
-}
-
 export class CliRouter {
   private readonly orderedCommands: readonly CliCommand[];
   private readonly commandLookup: ReadonlyMap<string, CliCommand>;
@@ -100,12 +88,24 @@ export class CliRouter {
       return 1;
     }
 
-    if (hasHelpFlag(restArgs)) {
+    if (this.#hasHelpFlag(restArgs)) {
       this.printCommandHelp(matchedCommand);
       return 0;
     }
 
     return matchedCommand.execute(restArgs);
+  }
+
+  #hasHelpFlag(args: readonly string[]): boolean {
+    for (const token of args) {
+      if (token === "--") {
+        return false;
+      }
+      if (token === "--help" || token === "-h") {
+        return true;
+      }
+    }
+    return false;
   }
 
   private printUnknownCommand(rawCommand: string): void {

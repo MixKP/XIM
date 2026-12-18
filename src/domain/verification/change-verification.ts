@@ -1,4 +1,5 @@
 import { findBlockedSecretFiles } from "../git/git-commit.js";
+import { extractPathBaseName } from "../shared/path-text.js";
 
 export type VerificationSeverity = "error" | "warning";
 
@@ -63,15 +64,9 @@ const SUPPRESSION_PATTERNS: readonly RegExp[] = [
 const I_PREFIXED_INTERFACE_PATTERN = /^\s*(?:export\s+)?interface\s+I[A-Z][A-Za-z0-9]*/;
 const UNSAFE_ANY_OR_ASSERTION_PATTERN = /(?::\s*any\b|\bas\s+(?!const\b)[A-Z][A-Za-z0-9_]*)/;
 
-function extractFileBaseName(filePath: string): string {
-  const normalized = filePath.replace(/\\/g, "/");
-  const lastSlash = normalized.lastIndexOf("/");
-  return lastSlash === -1 ? normalized : normalized.slice(lastSlash + 1);
-}
-
 export function analyzeChangedFilePath(filePath: string): readonly ChangeViolation[] {
   const violations: ChangeViolation[] = [];
-  const baseName = extractFileBaseName(filePath);
+  const baseName = extractPathBaseName(filePath);
 
   if (BANNED_FILENAME_PATTERN.test(baseName)) {
     violations.push({

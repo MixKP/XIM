@@ -1,103 +1,11 @@
 import {
   COMMIT_TYPES,
   formatCommitReceipt,
-  parseHumanCommitInput,
-  type CommitType,
   type GitCommitGatewayFactory,
 } from "../../domain/git/git-commit.js";
 import type { ConfigLoader } from "../../domain/setup/config.js";
 import type { CliCommand } from "../cli-command.js";
-import { readRequiredFlagValue } from "../cli-flag-reader.js";
-
-interface ParsedCommitFlags {
-  readonly type: CommitType;
-  readonly scope?: string;
-  readonly subject: string;
-  readonly body?: string;
-  readonly footer?: string;
-  readonly isBreaking: boolean;
-  readonly branch?: string;
-  readonly files: readonly string[];
-  readonly cwd?: string;
-  readonly configPath?: string;
-}
-
-const COMMIT_TYPE_SET: ReadonlySet<string> = new Set(COMMIT_TYPES);
-
-function isCommitType(value: string): value is CommitType {
-  return COMMIT_TYPE_SET.has(value);
-}
-
-function parseCommitFlags(args: readonly string[]): ParsedCommitFlags {
-  let type: CommitType | undefined;
-  let scope: string | undefined;
-  let subject: string | undefined;
-  let body: string | undefined;
-  let footer: string | undefined;
-  let isBreaking = false;
-  let branch: string | undefined;
-  const files: string[] = [];
-  let cwd: string | undefined;
-  let configPath: string | undefined;
-  const positionalTokens: string[] = [];
-
-  for (let index = 0; index < args.length; index += 1) {
-    const token = args[index];
-    if (token === "--breaking") {
-      isBreaking = true;
-    } else if (token === "--type" || token === "-t") {
-      const nextValue = readRequiredFlagValue(args, index, token);
-      if (!isCommitType(nextValue)) {
-        throw new Error(`--type must be one of: ${COMMIT_TYPES.join(", ")}`);
-      }
-      type = nextValue;
-      index += 1;
-    } else if (token === "--scope" || token === "-s") {
-      scope = readRequiredFlagValue(args, index, token);
-      index += 1;
-    } else if (token === "--subject" || token === "-m") {
-      subject = readRequiredFlagValue(args, index, token);
-      index += 1;
-    } else if (token === "--body") {
-      body = readRequiredFlagValue(args, index, token);
-      index += 1;
-    } else if (token === "--footer") {
-      footer = readRequiredFlagValue(args, index, token);
-      index += 1;
-    } else if (token === "--branch" || token === "-b") {
-      branch = readRequiredFlagValue(args, index, token);
-      index += 1;
-    } else if (token === "--file" || token === "-f") {
-      files.push(readRequiredFlagValue(args, index, token));
-      index += 1;
-    } else if (token === "--cwd") {
-      cwd = readRequiredFlagValue(args, index, token);
-      index += 1;
-    } else if (token === "--config") {
-      configPath = readRequiredFlagValue(args, index, token);
-      index += 1;
-    } else if (token !== undefined && !token.startsWith("-")) {
-      positionalTokens.push(token);
-    } else {
-      throw new Error(`Unknown option for 'xim commit': ${token}`);
-    }
-  }
-
-  const parsedHeader = parseHumanCommitInput(positionalTokens, type, scope, subject, isBreaking);
-
-  return {
-    type: parsedHeader.type,
-    scope: parsedHeader.scope,
-    subject: parsedHeader.subject,
-    body,
-    footer,
-    isBreaking: parsedHeader.isBreaking,
-    branch,
-    files,
-    cwd,
-    configPath,
-  };
-}
+import { CommitOptions } from "../options/commit.options.js";
 
 export class CommitCommand implements CliCommand {
   public readonly name = "commit";
@@ -135,7 +43,7 @@ export class CommitCommand implements CliCommand {
 
   public async execute(args: readonly string[]): Promise<number> {
     try {
-      const flags = parseCommitFlags(args);
+      const flags = CommitOptions.fromArgs(args);
       const repoPath = flags.cwd ?? process.cwd();
       const { config } = await this.configLoader.load(flags.configPath, repoPath);
       const gateway = this.createGitGateway(config.gitWorkflow);

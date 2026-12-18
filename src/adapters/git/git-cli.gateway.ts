@@ -15,7 +15,7 @@ import {
   type PrepareWorktreeOutcome,
   type PrepareWorktreeRequest,
 } from "../../domain/git/git-commit.js";
-import { isPlainRecord } from "../system/filesystem-path.js";
+import { formatProcessOutputError } from "../shared/process-error.formatter.js";
 
 const execFileAsync = promisify(execFile);
 const KEBAB_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -28,18 +28,10 @@ interface WorktreeInfo {
 }
 
 function formatCompactProcessError(error: unknown): string {
-  const stderr = isPlainRecord(error) && typeof error["stderr"] === "string" ? error["stderr"] : "";
-  const stdout = isPlainRecord(error) && typeof error["stdout"] === "string" ? error["stdout"] : "";
-  const combined = [stderr, stdout]
-    .join("\n")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0 && !NOISE_LINE_PATTERN.test(line));
-
-  if (combined.length > 0) {
-    return combined.slice(-20).join("\n");
-  }
-  return error instanceof Error ? error.message : String(error);
+  return formatProcessOutputError(error, {
+    maxLines: 20,
+    noiseLinePattern: NOISE_LINE_PATTERN,
+  });
 }
 
 function parsePorcelainWorktrees(rawOutput: string): readonly WorktreeInfo[] {

@@ -2,7 +2,7 @@ import type { KnowledgeRepositoryFactory } from "../../domain/knowledge/knowledg
 import type { ProjectStackDetector } from "../../domain/knowledge/project-stack.js";
 import type { ConfigLoader } from "../../domain/setup/config.js";
 import type { CliCommand } from "../cli-command.js";
-import { readRequiredFlagValue } from "../cli-flag-reader.js";
+import { DoctorOptions } from "../options/doctor.options.js";
 
 export class DoctorCommand implements CliCommand {
   public readonly name = "doctor";
@@ -32,28 +32,20 @@ export class DoctorCommand implements CliCommand {
   }
 
   public async execute(args: readonly string[]): Promise<number> {
-    let configPath: string | undefined;
-    let targetCwd: string | undefined;
-
+    let options: DoctorOptions;
     try {
-      for (let index = 0; index < args.length; index += 1) {
-        const token = args[index];
-        if (token === "--config") {
-          configPath = readRequiredFlagValue(args, index, "--config");
-          index += 1;
-        } else if (token === "--cwd") {
-          targetCwd = readRequiredFlagValue(args, index, "--cwd");
-          index += 1;
-        }
-      }
+      options = DoctorOptions.fromArgs(args);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
       process.stderr.write(`Error: ${message}\n`);
       return 1;
     }
 
-    const workspaceRoot = targetCwd ?? process.cwd();
-    const { config, configSourcePath } = await this.configLoader.load(configPath, workspaceRoot);
+    const workspaceRoot = options.targetCwd ?? process.cwd();
+    const { config, configSourcePath } = await this.configLoader.load(
+      options.configPath,
+      workspaceRoot,
+    );
     const repository = this.createKnowledgeRepository(config);
     const summaries = await repository.findSummaries();
     const auditIssues = await repository.auditHealth();

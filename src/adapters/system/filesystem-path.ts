@@ -43,6 +43,26 @@ function parseJsonObjectStrict(rawText: string, filePath: string): Record<string
   return parsed;
 }
 
+export async function readTextFileIfPresent(filePath: string): Promise<string | null> {
+  if (!(await pathExists(filePath))) {
+    return null;
+  }
+  try {
+    return await readFile(filePath, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+export function parseJsonObjectSafely(rawText: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(rawText);
+    return isPlainRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function readValidatedJsonObject(filePath: string): Promise<Record<string, unknown>> {
   const hasFile = await pathExists(filePath);
   if (!hasFile) {

@@ -21,7 +21,7 @@ import { ScaffoldProjectTool } from "../../mcp/tools/scaffold-project.tool.js";
 import { VerifyChangesTool } from "../../mcp/tools/verify-changes.tool.js";
 import { createXimMcpServer, startStdioMcpServer } from "../../mcp/xim-mcp.server.js";
 import type { CliCommand } from "../cli-command.js";
-import { readRequiredFlagValue } from "../cli-flag-reader.js";
+import { McpOptions } from "../options/mcp.options.js";
 
 export class McpCommand implements CliCommand {
   public readonly name = "mcp";
@@ -64,21 +64,16 @@ export class McpCommand implements CliCommand {
   }
 
   public async execute(args: readonly string[]): Promise<number> {
-    let configPath: string | undefined;
+    let options: McpOptions;
     try {
-      for (let index = 0; index < args.length; index += 1) {
-        if (args[index] === "--config") {
-          configPath = readRequiredFlagValue(args, index, "--config");
-          index += 1;
-        }
-      }
+      options = McpOptions.fromArgs(args);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
       process.stderr.write(`Error: ${message}\n`);
       return 1;
     }
 
-    const { config } = await this.configLoader.load(configPath);
+    const { config } = await this.configLoader.load(options.configPath);
     const repository = this.createKnowledgeRepository(config);
     const gitGateway = this.createGitGateway(config.gitWorkflow);
     const tools = [
