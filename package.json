@@ -40,7 +40,8 @@
     "xim.config.schema.json"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "npm run clean && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix --max-warnings 0",
@@ -51,6 +52,7 @@
     "check": "npm run typecheck && npm run lint && npm run lint:md && npm run format:check",
     "test": "tsx --test tests/*.test.ts",
     "test:coverage": "tsx --test --experimental-test-coverage tests/*.test.ts",
+    "prepare": "node -e \"if (require('node:fs').existsSync('tsconfig.build.json')) require('node:child_process').execSync('npm run build', { stdio: 'inherit' })\"",
     "prepack": "npm run build"
   },
   "simple-git-hooks": {
