@@ -424,6 +424,18 @@ export class TsCleanPresetStrategy implements ScaffoldPresetStrategy {
       printWidth: 100,
     };
 
+    const markdownlintConfig = {
+      default: true,
+      MD013: false,
+      MD024: {
+        siblings_only: true,
+      },
+      MD025: {
+        front_matter_title: "",
+      },
+      MD060: false,
+    };
+
     const files: GeneratedFileSpec[] = [
       {
         filePath: path.join(context.targetDir, "package.json"),
@@ -440,6 +452,14 @@ export class TsCleanPresetStrategy implements ScaffoldPresetStrategy {
       {
         filePath: path.join(context.targetDir, ".prettierrc.json"),
         content: `${JSON.stringify(prettierConfig, null, 2)}\n`,
+      },
+      {
+        filePath: path.join(context.targetDir, ".markdownlint.json"),
+        content: `${JSON.stringify(markdownlintConfig, null, 2)}\n`,
+      },
+      {
+        filePath: path.join(context.targetDir, "README.md"),
+        content: `# ${context.projectName}\n`,
       },
       {
         filePath: path.join(context.targetDir, ".gitignore"),

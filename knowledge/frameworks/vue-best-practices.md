@@ -97,6 +97,7 @@ Reserve `watch(() => source.value, async (next, _prev, onCleanup) => ...)` stric
 ## 3. Composables (`composables/use-*.ts`) & Reactivity Preservation
 
 - Always return plain `ref`s (wrapped with `readonly(...)` when mutation belongs inside the composable) rather than a `reactive({...})` object, so callers can safely destructure without losing reactivity:
+
   ```ts
   export function useOrderDraft() {
     const items = ref<readonly OrderItem[]>([]);
@@ -113,12 +114,14 @@ Reserve `watch(() => source.value, async (next, _prev, onCleanup) => ...)` stric
     };
   }
   ```
+
 - Register lifecycle hooks (`onMounted`, `onUnmounted`) synchronously inside `setup`—never after an `await`.
 
 ## 4. Pinia Setup Stores & `storeToRefs`
 
 - Prefer Setup stores (`defineStore("cart", () => { ... })`) for full TypeScript inference and composable reuse.
 - **Never** destructure reactive state directly from a store (`const { items } = useCartStore()` breaks reactivity). Always use:
+
   ```ts
   const cartStore = useCartStore();
   const { items, totalPrice } = storeToRefs(cartStore);

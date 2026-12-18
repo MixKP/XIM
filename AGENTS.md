@@ -24,11 +24,11 @@ Respect unidirectional dependency boundaries at all times:
 - **Self-Documenting Code**: Zero narrative comments (`//` or `/* */`) in `.ts` files (`#!/usr/bin/env node` on line 1 of `src/bin.ts` is the sole runtime directive). Express intent through descriptive names and small single-purpose functions (SRP + SLAP).
 - **Strict Type Safety**: Zero `any` (including uninitialized untyped `let` variables), zero `as Type` assertions (`as const` only), explicit module boundary types (`@typescript-eslint/explicit-module-boundary-types: "error"`), Discriminated Unions for domain outcomes, and upfront boundary validation.
 - **Naming & Structure Conventions**: Pure dot-free `kebab-case.ts` filenames, private (non-exported) stateless `class <Name>Service` with a single `export const <name>Service = new <Name>Service();`, no `I`-prefixed interfaces, boolean identifiers prefixed with `is`/`has`/`can`/`should`/`did`/`will`, zero junk-drawer modules (`utils.ts`, `helpers.ts`, `common.ts`), and bounded complexity (`McCabe CC <= 20`, `nesting <= 4`, `params <= 5`, `file <= 650 lines`).
-- **Zero Broken Windows**: Never add `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, or skipped broken tests to bypass quality checks.
+- **Zero Broken Windows**: Never add `eslint-disable`, `<!-- markdownlint-disable -->`, `@ts-ignore`, `@ts-expect-error`, or skipped broken tests to bypass quality checks.
 
 ## 4. Knowledge Base Standards (`knowledge/**/*.md`)
 
-- Every playbook must use `kebab-case.md` with valid YAML frontmatter (`title`, `summary`, `category`, `tags`, `isCore`) and pass `node dist/bin.js doctor` with `0 issues`.
+- Every playbook must use `kebab-case.md` with valid YAML frontmatter (`title`, `summary`, `category`, `tags`, `isCore`) and pass both `npm run lint:md` (`markdownlint`) and `node dist/bin.js doctor` with `0 issues`.
 - Whenever playbooks or classified rules are added or modified, update corresponding repository/tool tests so counts and health checks stay exact.
 
 ## 5. Mandatory Verification & Git Rebase-Merge Workflow
@@ -37,9 +37,11 @@ Respect unidirectional dependency boundaries at all times:
 - **Branching**: Always branch `<prefix>/<kebab-name>` (`feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `build`, `ci` — lowercase letters, digits, and hyphens only, no dots) from `dev`.
 - **Parallel Sub-Agents**: Isolate each concurrent writer in its own working tree off `dev` (`git worktree` / shared workspace) so writers never collide.
 - **Pre-Commit Quality Gate** (must exit `0` before every commit):
+
   ```bash
   npm run format && npm run check && (! grep -rn "adapters/" src/cli/) && npm run build && npm test && node dist/bin.js doctor
   ```
+
 - **Zero-Token Commit & Merge**:
   - Commit in one call via `node dist/bin.js commit` (or `xim_create_commit`).
   - Immediately rebase and fast-forward merge into `dev` via `node dist/bin.js merge --branch <branch> --delete-branch` (or `xim_merge_branch`).

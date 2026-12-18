@@ -42,12 +42,12 @@ Grounded in _Clean Architecture_ (Robert C. Martin) and canonical distributed/pr
 
 ## 2. Component Coupling Principles (3 — How Modules Depend on Each Other)
 
-4. **ADP (Acyclic Dependencies Principle):** Allow zero cycles in the module/component dependency graph. Break circular imports using Dependency Inversion (`DIP`) or extracting a minimal contract.
-5. **SDP (Stable Dependencies Principle):** Depend in the direction of higher stability—volatile UI/CLI/adapter modules depend on stable core domain modules, never the reverse.
-6. **SAP (Stable Abstractions Principle):** A module should be as abstract as it is stable—core stable modules expose clean interfaces/types for extension, while volatile outer adapters stay concrete.
+1. **ADP (Acyclic Dependencies Principle):** Allow zero cycles in the module/component dependency graph. Break circular imports using Dependency Inversion (`DIP`) or extracting a minimal contract.
+2. **SDP (Stable Dependencies Principle):** Depend in the direction of higher stability—volatile UI/CLI/adapter modules depend on stable core domain modules, never the reverse.
+3. **SAP (Stable Abstractions Principle):** A module should be as abstract as it is stable—core stable modules expose clean interfaces/types for extension, while volatile outer adapters stay concrete.
 
 ## 3. System, Security & Evolution Principles (3)
 
-7. **PoLP (Principle of Least Privilege):** Grant every module, export, function, API token, and user the minimum visibility (`private`/`readonly`), permissions, and data access required for its job.
-8. **Postel's Law (Robustness Principle — Jon Postel):** _"Be conservative in what you send, be liberal in what you accept."_ Emit strict, clean, well-typed outputs; handle backward-compatible or benign input variations gracefully at external boundaries (without violating strict schema security!).
-9. **Hyrum's Law & Chesterton's Fence:** With enough consumers, every observable behavior of an interface will be depended upon (Hyrum's Law); never remove or refactor an unfamiliar constraint or guard until you understand _why_ it exists (Chesterton's Fence).
+1. **PoLP (Principle of Least Privilege):** Grant every module, export, function, API token, and user the minimum visibility (`private`/`readonly`), permissions, and data access required for its job.
+2. **Postel's Law (Robustness Principle — Jon Postel):** _"Be conservative in what you send, be liberal in what you accept."_ Emit strict, clean, well-typed outputs; handle backward-compatible or benign input variations gracefully at external boundaries (without violating strict schema security!).
+3. **Hyrum's Law & Chesterton's Fence:** With enough consumers, every observable behavior of an interface will be depended upon (Hyrum's Law); never remove or refactor an unfamiliar constraint or guard until you understand _why_ it exists (Chesterton's Fence).

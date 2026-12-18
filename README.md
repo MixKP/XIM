@@ -100,7 +100,8 @@ Add custom playbooks by placing `kebab-case.md` files with YAML frontmatter in `
 ## Development
 
 ```bash
-npm run check          # typecheck + eslint + prettier
+npm run check          # typecheck + eslint + markdownlint + prettier
+npm run lint:md        # lint all playbooks & Markdown docs via markdownlint
 npm test               # test suite
 npm run test:coverage  # V8 line, branch & function coverage
 npm run build          # compile to dist/

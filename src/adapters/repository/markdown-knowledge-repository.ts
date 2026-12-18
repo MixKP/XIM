@@ -14,6 +14,7 @@ import type {
 import type { KnowledgeRepository } from "../../domain/repository/knowledge-repository.js";
 import { projectStackService } from "../../domain/class/project-stack-service.js";
 import { frontmatterParserService } from "../class/frontmatter-parser-service.js";
+import { markdownLintService } from "../class/markdown-lint-service.js";
 
 interface FileSnapshot {
   readonly filePath: string;
@@ -282,6 +283,10 @@ const auditSingleRecord = (record: LoadedKnowledgeRecord): KnowledgeAuditIssue[]
   }
   if (entry.content.trim().length === 0) {
     issues.push(createAuditError(entry, "Playbook markdown body is empty."));
+  } else {
+    issues.push(
+      ...markdownLintService.lintPlaybookContent(entry.slug, entry.sourcePath, entry.rawMarkdown),
+    );
   }
 
   for (const rule of entry.patterns) {

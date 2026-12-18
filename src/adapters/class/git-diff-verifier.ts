@@ -9,6 +9,7 @@ import type {
   VerifyChangesOutcome,
   VerifyChangesRequest,
 } from "../../domain/model/change-verification.js";
+import { markdownLintService } from "./markdown-lint-service.js";
 
 const execFileAsync = promisify(execFile);
 const HUNK_HEADER_PATTERN = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
@@ -100,6 +101,7 @@ export class GitDiffVerifier implements ChangeVerifier {
       }
     }
 
+    const markdownConfig = markdownLintService.resolveWorkspaceConfig(repoPath);
     for (const relativeFilePath of inspectedFiles) {
       const fileContent = await this.readInspectedFileContent(
         repoPath,
@@ -109,6 +111,7 @@ export class GitDiffVerifier implements ChangeVerifier {
       if (fileContent !== null) {
         rawViolations.push(
           ...changeVerificationService.analyzeCodeFileMetrics(relativeFilePath, fileContent),
+          ...markdownLintService.lintMarkdownContent(relativeFilePath, fileContent, markdownConfig),
         );
       }
     }

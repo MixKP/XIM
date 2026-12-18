@@ -7,6 +7,7 @@ const BANNED_FILENAME_PATTERN =
   /^(?:utils|helpers|common|shared|misc)\.(?:ts|tsx|js|jsx|mjs|cjs|py|go|rs|java)$/i;
 
 const CODE_FILE_EXTENSION_PATTERN = /\.(?:ts|tsx|js|jsx|mjs|cjs|py|go|rs|java)$/i;
+const MARKDOWN_FILE_EXTENSION_PATTERN = /\.mdx?$/i;
 const TYPESCRIPT_FILE_EXTENSION_PATTERN = /\.tsx?$/i;
 const DOMAIN_SOURCE_PATH_PATTERN = /(?:^|\/)src\/domain\/.+\.ts$/;
 const CLI_SOURCE_PATH_PATTERN = /(?:^|\/)src\/cli\/.+\.ts$/;
@@ -33,6 +34,9 @@ const SUPPRESSION_PATTERNS: readonly RegExp[] = [
   /#\[allow\(/,
   /\/\/\s*nolint\b/,
 ];
+
+const MARKDOWNLINT_SUPPRESSION_PATTERN =
+  /^\s*<!--\s*markdownlint-disable(?:-file|-line|-next-line)?\b/i;
 
 const I_PREFIXED_INTERFACE_PATTERN = /^\s*(?:export\s+)?interface\s+I[A-Z][A-Za-z0-9]*/;
 const UNSAFE_ANY_OR_ASSERTION_PATTERN = /(?::\s*any\b|\bas\s+(?!const\b)[A-Z][A-Za-z0-9_]*)/;
@@ -106,6 +110,19 @@ class ChangeVerificationService {
         lineNumber,
         detail:
           "Hardcoded credential or private key detected; load secrets from environment or a secret manager.",
+      });
+    }
+
+    if (
+      MARKDOWN_FILE_EXTENSION_PATTERN.test(normalizedPath) &&
+      MARKDOWNLINT_SUPPRESSION_PATTERN.test(lineContent)
+    ) {
+      violations.push({
+        ruleId: "lint-or-type-suppression",
+        severity: "error",
+        filePath,
+        lineNumber,
+        detail: "Lint or type-check suppression directive detected (Zero Broken Windows).",
       });
     }
 

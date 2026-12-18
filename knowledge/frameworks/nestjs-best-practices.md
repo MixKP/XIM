@@ -59,6 +59,7 @@ export class OrdersController {
 ## 2. Boundary Validation & Strict Whitelisting
 
 - Configure a strict global pipe in `main.ts`:
+
   ```ts
   app.useGlobalPipes(
     new ValidationPipe({
@@ -68,6 +69,7 @@ export class OrdersController {
     }),
   );
   ```
+
 - Never trust raw `@Body()` or `@Query()` without a validated DTO class or Zod validation pipe.
 
 ## 3. Acyclic Feature Modules (Zero `forwardRef()`)

@@ -243,7 +243,7 @@ void describe("ScaffoldProjectTool (xim_scaffold_project)", () => {
       assert.equal(response.isError, undefined);
       assert.match(
         response.content[0]?.text ?? "",
-        /^ok \[single-repo\] .+clean-service \(commands=0, files=9, git=clean-service:main->dev@[0-9a-f]+\)$/,
+        /^ok \[single-repo\] .+clean-service \(commands=0, files=11, git=clean-service:main->dev@[0-9a-f]+\)$/,
       );
 
       const projectDir = path.join(tempDir, "clean-service");
@@ -257,6 +257,14 @@ void describe("ScaffoldProjectTool (xim_scaffold_project)", () => {
       );
       assert.equal(
         await filesystemPathService.pathExists(path.join(projectDir, ".prettierrc.json")),
+        true,
+      );
+      assert.equal(
+        await filesystemPathService.pathExists(path.join(projectDir, ".markdownlint.json")),
+        true,
+      );
+      assert.equal(
+        await filesystemPathService.pathExists(path.join(projectDir, "README.md")),
         true,
       );
       assert.equal(
