@@ -1,10 +1,14 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import {
+  buildFullStackScaffoldPlan,
   formatScaffoldReceipt,
   PACKAGE_MANAGERS,
+  resolveBackendChoice,
+  resolveFrontendChoice,
   SCAFFOLD_PRESETS,
   SCAFFOLD_TOPOLOGIES,
+  type FullStackLayout,
   type PackageManager,
   type ProjectScaffolder,
   type ScaffoldMemberSpec,
@@ -19,6 +23,8 @@ export interface ScaffoldProjectInput {
   readonly topology?: ScaffoldTopology;
   readonly preset?: ScaffoldPreset;
   readonly template?: string;
+  readonly frontend?: string;
+  readonly backend?: string;
   readonly packageManager?: PackageManager;
   readonly moduleName?: string;
   readonly members?: readonly ScaffoldMemberSpec[];
@@ -80,6 +86,20 @@ export class ScaffoldProjectTool implements McpTool {
             .describe(
               "Optional template for vite (e.g. 'vue-ts', 'react-ts'), hono ('nodejs'), or spring-boot dependencies.",
             ),
+          frontend: z
+            .string()
+            .min(1)
+            .optional()
+            .describe(
+              "Optional friendly frontend framework (react, vue, nextjs, angular, svelte). Pair with 'backend' for full-stack.",
+            ),
+          backend: z
+            .string()
+            .min(1)
+            .optional()
+            .describe(
+              "Optional friendly backend framework (nestjs, hono, spring-boot, python, go, rust, ts). Pair with 'frontend' for full-stack.",
+            ),
           packageManager: z
             .enum(PACKAGE_MANAGERS)
             .optional()
@@ -115,15 +135,42 @@ export class ScaffoldProjectTool implements McpTool {
 
   public async execute(input: ScaffoldProjectInput): Promise<McpTextResponse> {
     try {
+      let topology: ScaffoldTopology = input.topology ?? "single-repo";
+      let preset: ScaffoldPreset | undefined = input.preset;
+      let template: string | undefined = input.template;
+      let members: readonly ScaffoldMemberSpec[] | undefined = input.members;
+
+      if (input.frontend !== undefined && input.backend !== undefined) {
+        const layout: FullStackLayout = topology === "multi-repo" ? "multi-repo" : "monorepo";
+        const plan = buildFullStackScaffoldPlan(input.frontend, input.backend, layout);
+        topology = plan.topology;
+        preset = plan.preset;
+        members = plan.members;
+      } else if (input.frontend !== undefined) {
+        const feChoice = resolveFrontendChoice(input.frontend);
+        if (feChoice === null) {
+          throw new Error(`Unknown frontend framework '${input.frontend}'.`);
+        }
+        preset = feChoice.preset;
+        template = template ?? feChoice.template;
+      } else if (input.backend !== undefined) {
+        const beChoice = resolveBackendChoice(input.backend);
+        if (beChoice === null) {
+          throw new Error(`Unknown backend framework '${input.backend}'.`);
+        }
+        preset = beChoice.preset;
+        template = template ?? beChoice.template;
+      }
+
       const outcome = await this.scaffolder.scaffold({
         projectName: input.projectName,
         parentDir: input.parentDir ?? process.cwd(),
-        topology: input.topology ?? "single-repo",
-        preset: input.preset,
-        template: input.template,
+        topology,
+        preset,
+        template,
         packageManager: input.packageManager ?? "npm",
         moduleName: input.moduleName,
-        members: input.members,
+        members,
         shouldSkipInstall: input.shouldSkipInstall ?? true,
         shouldInitGit: input.shouldInitGit ?? true,
         isDryRun: input.isDryRun ?? false,

@@ -19,6 +19,8 @@ export {
 } from "./adapters/json-config.loader.js";
 export { ManifestProjectStackDetector } from "./adapters/manifest-project-stack.detector.js";
 export { MarkdownKnowledgeRepository } from "./adapters/markdown-knowledge.repository.js";
+export { ReadlineCliPrompter } from "./adapters/readline-cli.prompter.js";
+export { SystemEnvironmentChecker } from "./adapters/system-environment.checker.js";
 export {
   GoModPresetStrategy,
   PythonUvPresetStrategy,
@@ -61,7 +63,20 @@ export { RecommendCommand } from "./cli/commands/recommend.command.js";
 export { ScaffoldCommand } from "./cli/commands/scaffold.command.js";
 export { VerifyCommand } from "./cli/commands/verify.command.js";
 export { WorktreeCommand } from "./cli/commands/worktree.command.js";
+export type {
+  CliPrompter,
+  MultiSelectPromptRequest,
+  PromptChoice,
+  SelectPromptRequest,
+  TextPromptRequest,
+} from "./domain/cli-prompt.js";
 export { computeEditDistance, suggestClosestCommand } from "./domain/cli-suggestion.js";
+export { formatEnvironmentAuditReport } from "./domain/environment-check.js";
+export type {
+  EnvironmentAuditResult,
+  EnvironmentChecker,
+  RequirementCheckItem,
+} from "./domain/environment-check.js";
 export {
   analyzeAddedCodeLine,
   analyzeChangedFilePath,
@@ -143,20 +158,30 @@ export type {
 export { extractMarkdownSections } from "./domain/markdown-section.js";
 export type { ExtractedMarkdownSections } from "./domain/markdown-section.js";
 export {
+  BACKEND_STACK_CHOICES,
+  buildFullStackScaffoldPlan,
+  formatAvailableStacksCatalog,
   formatScaffoldReceipt,
   FRIENDLY_STACK_NAMES,
+  FRONTEND_STACK_CHOICES,
   HONO_TEMPLATES,
   isPackageManager,
   isScaffoldPreset,
   isScaffoldTopology,
   PACKAGE_MANAGERS,
+  resolveBackendChoice,
   resolveFriendlyStackShorthand,
+  resolveFrontendChoice,
   SCAFFOLD_PRESETS,
   SCAFFOLD_TOPOLOGIES,
   VITE_TEMPLATES,
 } from "./domain/project-scaffold.js";
 export type {
+  BackendStackId,
   FriendlyStackResolution,
+  FrontendStackId,
+  FullStackLayout,
+  FullStackScaffoldPlan,
   HonoTemplate,
   InitializedGitRepoSummary,
   PackageManager,
@@ -168,6 +193,7 @@ export type {
   ScaffoldPreset,
   ScaffoldRequest,
   ScaffoldTopology,
+  StackChoiceDefinition,
   ViteTemplate,
 } from "./domain/project-scaffold.js";
 export {
