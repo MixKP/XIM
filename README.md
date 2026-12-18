@@ -83,12 +83,12 @@ Supported presets: `vite`, `nextjs`, `angular`, `nestjs`, `hono`, `turborepo`, `
 | `xim_merge_branch`        | Rebase onto `dev` and fast-forward merge (worktree-safe)                                                            |
 
 - **MCP Resources:** `xim://playbooks/core` and `xim://playbooks/{slug}` (with slug autocompletion)
-- **MCP Prompts:** `xim-tdd-feature`, `xim-fix-bug`, `xim-architecture-review`
+- **MCP Prompts:** `xim-plan-requirements`, `xim-tdd-feature`, `xim-fix-bug`, `xim-architecture-review`
 - **Client Targets (`xim init`):** `antigravity`, `claude-code`, `cursor`, `windsurf`
 
 ## Playbooks
 
-- **Core**: `anti-slop-guardrails`, `engineering-principles`, `design-pattern-selector`, `clean-code-architecture`, `naming-conventions`, `tdd-and-testing`, `git-workflow`
+- **Core**: `requirements-and-sdlc`, `anti-slop-guardrails`, `engineering-principles`, `design-pattern-selector`, `clean-code-architecture`, `naming-conventions`, `tdd-and-testing`, `git-workflow`
 - **Architecture & Principles**: `architectural-styles`, `oop-and-functional-principles`, `component-and-system-principles`
 - **GoF Design Patterns**: `creational-patterns`, `structural-patterns`, `behavioral-patterns`
 - **Languages**: `typescript`, `java`, `python`, `go`, `rust` (`<lang>-best-practices`)

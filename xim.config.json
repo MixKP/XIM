@@ -9,6 +9,7 @@
   },
   "antiSlop": {
     "corePlaybooks": [
+      "requirements-and-sdlc",
       "anti-slop-guardrails",
       "engineering-principles",
       "design-pattern-selector",

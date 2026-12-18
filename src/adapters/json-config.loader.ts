@@ -76,6 +76,7 @@ export function createDefaultXimConfig(packageRoot: string): XimConfig {
     },
     antiSlop: {
       corePlaybooks: [
+        "requirements-and-sdlc",
         "anti-slop-guardrails",
         "engineering-principles",
         "design-pattern-selector",

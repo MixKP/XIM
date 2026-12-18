@@ -60,6 +60,12 @@ const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   principles: "engineering-principles",
   bootstrap: "project-bootstrap",
   debt: "technical-debt-management",
+  requirements: "requirements-and-sdlc",
+  req: "requirements-and-sdlc",
+  srs: "requirements-and-sdlc",
+  sdlc: "requirements-and-sdlc",
+  nfr: "requirements-and-sdlc",
+  adr: "requirements-and-sdlc",
 };
 
 export function resolvePlaybookSlugAlias(rawSlug: string): string {

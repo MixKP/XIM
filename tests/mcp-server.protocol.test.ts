@@ -131,7 +131,7 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
 
       const { resources } = await client.listResources();
       assert.ok(resources.some((resource) => resource.uri === "xim://playbooks/core"));
-      assert.ok(resources.length >= 29);
+      assert.ok(resources.length >= 30);
 
       const { resourceTemplates } = await client.listResourceTemplates();
       assert.ok(
@@ -142,6 +142,7 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
       const coreFirst = coreResource.contents[0];
       assert.ok(coreFirst !== undefined && "text" in coreFirst);
       assert.match(coreFirst.text, /anti-slop-guardrails/);
+      assert.match(coreFirst.text, /requirements-and-sdlc/);
       assert.equal(coreFirst.text.includes("problemSignals:"), false);
 
       const namingResource = await client.readResource({
@@ -154,9 +155,21 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
 
       const { prompts } = await client.listPrompts();
       const promptNames = prompts.map((prompt) => prompt.name);
+      assert.ok(promptNames.includes("xim-plan-requirements"));
       assert.ok(promptNames.includes("xim-tdd-feature"));
       assert.ok(promptNames.includes("xim-fix-bug"));
       assert.ok(promptNames.includes("xim-architecture-review"));
+
+      const planReqPrompt = await client.getPrompt({
+        name: "xim-plan-requirements",
+        arguments: { request: "multi-tenant webhook billing", cwd: "/tmp/billing" },
+      });
+      const planReqContent = planReqPrompt.messages[0]?.content;
+      assert.ok(planReqContent !== undefined && planReqContent.type === "text");
+      assert.match(planReqContent.text, /requirements-and-sdlc/);
+      assert.match(planReqContent.text, /Given-When-Then/);
+      assert.match(planReqContent.text, /Non-Functional/);
+      assert.match(planReqContent.text, /\/tmp\/billing/);
 
       const tddPrompt = await client.getPrompt({
         name: "xim-tdd-feature",

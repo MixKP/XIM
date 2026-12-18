@@ -3,6 +3,43 @@ import { z } from "zod";
 
 export function registerXimPrompts(server: McpServer): void {
   server.registerPrompt(
+    "xim-plan-requirements",
+    {
+      title: "Analyze Requirements, NFRs, Acceptance Criteria & SDLC Slices",
+      description:
+        "Validate requirements against IEEE SRS criteria, TELOS feasibility, Non-Functional quality attributes, Given-When-Then Acceptance Criteria, and V-Model test mapping before coding.",
+      argsSchema: {
+        request: z.string().min(1).describe("Raw feature, system, or product request to analyze."),
+        cwd: z.string().min(1).optional().describe("Target project root path."),
+      },
+    },
+    (args) => {
+      const cwdInstruction = args.cwd !== undefined ? ` with cwd="${args.cwd}"` : "";
+      const promptText = [
+        `Perform Software Requirements Engineering and SDLC planning before coding for: ${args.request}`,
+        "",
+        `1. Read \`requirements-and-sdlc\` via \`xim_get_knowledge\` (or \`xim://playbooks/requirements-and-sdlc\`) and call \`xim_recommend_pattern\`${cwdInstruction}.`,
+        "2. Run a concise TELOS Feasibility check (Technical, Economic, Legal/Compliance, Operational, Schedule) and flag any ambiguous or contradictory requirements instead of silently guessing business rules.",
+        "3. Separate Functional Requirements (FRs) from Non-Functional Requirements (NFRs: Security, Reliability/Idempotency, Performance/Resource Bounds, Observability, Maintainability).",
+        "4. Write objective Given-When-Then Acceptance Criteria paired via V-Model to automated Unit, Integration, and Acceptance tests, plus an explicit Won't-Do scope boundary (YAGNI).",
+        "5. For multi-component or risky designs, visualize the proposed multi-layer system via `xim_design_architecture` (`xim arch`), capture non-obvious trade-offs in a concise ADR, and break implementation into vertical Iterative TDD slices onto `dev`.",
+      ].join("\n");
+
+      return {
+        messages: [
+          {
+            role: "user",
+            content: {
+              type: "text",
+              text: promptText,
+            },
+          },
+        ],
+      };
+    },
+  );
+
+  server.registerPrompt(
     "xim-tdd-feature",
     {
       title: "Implement Feature via xim TDD Workflow",
@@ -18,7 +55,7 @@ export function registerXimPrompts(server: McpServer): void {
       const promptText = [
         `Implement the following feature using the xim software engineering workflow: ${args.task}`,
         "",
-        `1. Call \`xim_recommend_pattern\` with \`taskOrSmell\`${cwdInstruction} to resolve stack idioms, architecture, and YAGNI stop-rules.`,
+        `1. Confirm unambiguous Functional + Non-Functional Requirements and Given-When-Then Acceptance Criteria (\`requirements-and-sdlc\`), then call \`xim_recommend_pattern\` with \`taskOrSmell\`${cwdInstruction} to resolve stack idioms, architecture, and YAGNI stop-rules.`,
         "2. Fetch recommended playbooks in one batch via `xim_get_knowledge` (or read `xim://playbooks/{slug}` resources).",
         "3. For new systems or multi-layer architectural changes, generate a visual System Design diagram with `xim_design_architecture` (tagging nodes with `tech` SVG logos like `docker`, `go`, `rust`, `python`, `java`, `postgresql`, `redis`, `kafka`), wait for human review/edits via `xim arch`, and read back via `xim_read_architecture` before coding.",
         "4. Follow strict Red-Green-Refactor TDD: write a failing behavioral test first, implement minimal clean code, then refactor.",

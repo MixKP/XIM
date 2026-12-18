@@ -292,4 +292,48 @@ void describe("xim MCP tools", () => {
     assert.equal(extracted.matchedMarkdown, "");
     assert.deepEqual(extracted.availableHeadings, ["Real Section", "Second Section"]);
   });
+
+  void it("recommends Phase 1 Software Engineering requirements, NFRs, SDLC model selection, acceptance criteria, and ADR rules", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+
+    const srsResponse = await tool.execute({
+      taskOrSmell: "ambiguous requirement unclear spec missing edge cases srs validation",
+    });
+    const srsText = srsResponse.content[0]?.text ?? "";
+    assert.match(
+      srsText,
+      /Ambiguity Elimination & IEEE SRS Validation \[Requirements & SDLC Practice\]/,
+    );
+    assert.match(srsText, /`requirements-and-sdlc`/);
+
+    const acResponse = await tool.execute({
+      taskOrSmell: "user story acceptance criteria given when then scope creep",
+    });
+    const acText = acResponse.content[0]?.text ?? "";
+    assert.match(acText, /Testable Acceptance Criteria \(3C User Stories & Given-When-Then\)/);
+
+    const nfrResponse = await tool.execute({
+      taskOrSmell:
+        "non-functional requirements nfr quality attributes scalability security reliability",
+    });
+    const nfrText = nfrResponse.content[0]?.text ?? "";
+    assert.match(nfrText, /Non-Functional Requirements \(NFR\) & Product Quality Triad Gate/);
+
+    const sdlcResponse = await tool.execute({
+      taskOrSmell:
+        "big bang implementation high technical uncertainty v-model spiral feasibility study",
+    });
+    const sdlcText = sdlcResponse.content[0]?.text ?? "";
+    assert.match(
+      sdlcText,
+      /SDLC Model Selection \(Iterative Slice, V-Model Pairing & Risk-First Spiral\)/,
+    );
+
+    const adrResponse = await tool.execute({
+      taskOrSmell: "record architecture decision adr technology choice trade-off",
+    });
+    const adrText = adrResponse.content[0]?.text ?? "";
+    assert.match(adrText, /Lightweight Architecture Decision Record \(ADR\)/);
+  });
 });
