@@ -1,9 +1,17 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import type { ConfigLoader } from "../../domain/config.js";
-import type { KnowledgeRepositoryFactory } from "../../domain/knowledge.js";
-import type { ProjectStackDetector } from "../../domain/project-stack.js";
+import type { KnowledgeRepositoryFactory } from "../../domain/knowledge/knowledge.js";
+import type { ProjectStackDetector } from "../../domain/knowledge/project-stack.js";
+import type { ConfigLoader } from "../../domain/setup/config.js";
 import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
+
+const DOCTOR_INPUT_SCHEMA = {
+  cwd: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Optional workspace path to inspect; defaults to current working directory."),
+};
 
 export interface DoctorToolInput {
   readonly cwd?: string;
@@ -34,13 +42,7 @@ export class DoctorTool implements McpTool {
       {
         description: this.description,
         annotations: READ_ONLY_TOOL_ANNOTATIONS,
-        inputSchema: {
-          cwd: z
-            .string()
-            .min(1)
-            .optional()
-            .describe("Optional workspace path to inspect; defaults to current working directory."),
-        },
+        inputSchema: DOCTOR_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),
     );

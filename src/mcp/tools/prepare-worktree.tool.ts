@@ -1,7 +1,24 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { formatWorktreeReceipt, type GitWorktreeGateway } from "../../domain/git-commit.js";
+import { formatWorktreeReceipt, type GitWorktreeGateway } from "../../domain/git/git-commit.js";
 import { GIT_MUTATION_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
+
+const PREPARE_WORKTREE_INPUT_SCHEMA = {
+  branch: z
+    .string()
+    .min(1)
+    .describe("Feature/fix branch name (e.g. 'feat/auth-slice') branched from dev."),
+  worktreePath: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Optional destination directory for the worktree; defaults to a sibling directory."),
+  cwd: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Repository path; defaults to current working directory."),
+};
 
 export interface PrepareWorktreeInput {
   readonly branch: string;
@@ -26,24 +43,7 @@ export class PrepareWorktreeTool implements McpTool {
       {
         description: this.description,
         annotations: GIT_MUTATION_TOOL_ANNOTATIONS,
-        inputSchema: {
-          branch: z
-            .string()
-            .min(1)
-            .describe("Feature/fix branch name (e.g. 'feat/auth-slice') branched from dev."),
-          worktreePath: z
-            .string()
-            .min(1)
-            .optional()
-            .describe(
-              "Optional destination directory for the worktree; defaults to a sibling directory.",
-            ),
-          cwd: z
-            .string()
-            .min(1)
-            .optional()
-            .describe("Repository path; defaults to current working directory."),
-        },
+        inputSchema: PREPARE_WORKTREE_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),
     );

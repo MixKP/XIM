@@ -4,8 +4,20 @@ import {
   formatVerificationReceipt,
   hasErrorSeverityViolations,
   type ChangeVerifier,
-} from "../../domain/change-verification.js";
+} from "../../domain/verification/change-verification.js";
 import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
+
+const VERIFY_CHANGES_INPUT_SCHEMA = {
+  cwd: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Repository path to verify; defaults to current working directory."),
+  shouldCheckStagedOnly: z
+    .boolean()
+    .optional()
+    .describe("If true, inspect only staged changes; defaults to false (all changes)."),
+};
 
 export interface VerifyChangesInput {
   readonly cwd?: string;
@@ -29,17 +41,7 @@ export class VerifyChangesTool implements McpTool {
       {
         description: this.description,
         annotations: READ_ONLY_TOOL_ANNOTATIONS,
-        inputSchema: {
-          cwd: z
-            .string()
-            .min(1)
-            .optional()
-            .describe("Repository path to verify; defaults to current working directory."),
-          shouldCheckStagedOnly: z
-            .boolean()
-            .optional()
-            .describe("If true, inspect only staged changes; defaults to false (all changes)."),
-        },
+        inputSchema: VERIFY_CHANGES_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),
     );

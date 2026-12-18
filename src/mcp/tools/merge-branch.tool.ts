@@ -1,7 +1,26 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { formatMergeReceipt, type GitMergeGateway } from "../../domain/git-commit.js";
+import { formatMergeReceipt, type GitMergeGateway } from "../../domain/git/git-commit.js";
 import { GIT_MUTATION_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
+
+const MERGE_BRANCH_INPUT_SCHEMA = {
+  branch: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Feature/fix branch to rebase and merge into dev; defaults to current branch."),
+  shouldDeleteBranch: z
+    .boolean()
+    .optional()
+    .describe(
+      "Delete local feature branch after merging into dev if not checked out in another worktree.",
+    ),
+  cwd: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Repository or subagent worktree path; defaults to current working directory."),
+};
 
 export interface MergeBranchInput {
   readonly branch?: string;
@@ -26,28 +45,7 @@ export class MergeBranchTool implements McpTool {
       {
         description: this.description,
         annotations: GIT_MUTATION_TOOL_ANNOTATIONS,
-        inputSchema: {
-          branch: z
-            .string()
-            .min(1)
-            .optional()
-            .describe(
-              "Feature/fix branch to rebase and merge into dev; defaults to current branch.",
-            ),
-          shouldDeleteBranch: z
-            .boolean()
-            .optional()
-            .describe(
-              "Delete local feature branch after merging into dev if not checked out in another worktree.",
-            ),
-          cwd: z
-            .string()
-            .min(1)
-            .optional()
-            .describe(
-              "Repository or subagent worktree path; defaults to current working directory.",
-            ),
-        },
+        inputSchema: MERGE_BRANCH_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),
     );

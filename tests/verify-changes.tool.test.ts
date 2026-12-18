@@ -5,9 +5,9 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { promisify } from "node:util";
-import { GitCliGateway } from "../src/adapters/git-cli.gateway.js";
-import { GitDiffVerifier } from "../src/adapters/git-diff.verifier.js";
-import type { GitWorkflowConfig } from "../src/domain/config.js";
+import { GitCliGateway } from "../src/adapters/git/git-cli.gateway.js";
+import { GitDiffVerifier } from "../src/adapters/git/git-diff.verifier.js";
+import type { GitWorkflowConfig } from "../src/domain/setup/config.js";
 import { CreateCommitTool } from "../src/mcp/tools/create-commit.tool.js";
 import { VerifyChangesTool } from "../src/mcp/tools/verify-changes.tool.js";
 

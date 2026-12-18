@@ -5,17 +5,17 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { promisify } from "node:util";
-import { GitDiffVerifier } from "../src/adapters/git-diff.verifier.js";
-import { JsonConfigLoader } from "../src/adapters/json-config.loader.js";
-import { ManifestProjectStackDetector } from "../src/adapters/manifest-project-stack.detector.js";
-import { MarkdownKnowledgeRepository } from "../src/adapters/markdown-knowledge.repository.js";
+import { GitDiffVerifier } from "../src/adapters/git/git-diff.verifier.js";
+import { ManifestProjectStackDetector } from "../src/adapters/knowledge/manifest-project-stack.detector.js";
+import { MarkdownKnowledgeRepository } from "../src/adapters/knowledge/markdown-knowledge.repository.js";
+import { JsonConfigLoader } from "../src/adapters/system/json-config.loader.js";
 import { CliRouter } from "../src/cli/cli-router.js";
 import { DoctorCommand } from "../src/cli/commands/doctor.command.js";
 import { GetCommand } from "../src/cli/commands/get.command.js";
 import { ListCommand } from "../src/cli/commands/list.command.js";
 import { RecommendCommand } from "../src/cli/commands/recommend.command.js";
 import { VerifyCommand } from "../src/cli/commands/verify.command.js";
-import type { XimConfig } from "../src/domain/config.js";
+import type { XimConfig } from "../src/domain/setup/config.js";
 import { DoctorTool } from "../src/mcp/tools/doctor.tool.js";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
@@ -57,7 +57,7 @@ void describe("CLI and MCP parity (DoctorTool, RecommendCommand, VerifyCommand, 
       const router = new CliRouter([
         new RecommendCommand(configLoader, createRepo, stackDetector),
         new VerifyCommand(verifier),
-        new DoctorCommand(PACKAGE_ROOT, configLoader, createRepo, stackDetector),
+        new DoctorCommand(configLoader, createRepo, stackDetector),
         new ListCommand(configLoader, createRepo),
         new GetCommand(configLoader, createRepo),
       ]);

@@ -1,13 +1,13 @@
 import type {
   ArchitectureRepository,
   ArchitectureStudioLauncher,
-} from "../../domain/architecture-diagram.js";
-import type { ChangeVerifier } from "../../domain/change-verification.js";
-import type { ConfigLoader } from "../../domain/config.js";
-import type { GitWorkflowGatewayFactory } from "../../domain/git-commit.js";
-import type { KnowledgeRepositoryFactory } from "../../domain/knowledge.js";
-import type { ProjectScaffolderFactory } from "../../domain/project-scaffold.js";
-import type { ProjectStackDetector } from "../../domain/project-stack.js";
+} from "../../domain/architecture/architecture-types.js";
+import type { GitWorkflowGatewayFactory } from "../../domain/git/git-commit.js";
+import type { KnowledgeRepositoryFactory } from "../../domain/knowledge/knowledge.js";
+import type { ProjectStackDetector } from "../../domain/knowledge/project-stack.js";
+import type { ProjectScaffolderFactory } from "../../domain/scaffold/project-scaffold.js";
+import type { ConfigLoader } from "../../domain/setup/config.js";
+import type { ChangeVerifier } from "../../domain/verification/change-verification.js";
 import { CreateCommitTool } from "../../mcp/tools/create-commit.tool.js";
 import { DesignArchitectureTool } from "../../mcp/tools/design-architecture.tool.js";
 import { DoctorTool } from "../../mcp/tools/doctor.tool.js";

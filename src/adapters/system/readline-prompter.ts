@@ -4,7 +4,7 @@ import type {
   MultiSelectPromptRequest,
   SelectPromptRequest,
   TextPromptRequest,
-} from "../domain/cli-prompt.js";
+} from "../../domain/setup/interactive-prompt.js";
 
 export class ReadlineCliPrompter implements CliPrompter {
   public get isInteractive(): boolean {

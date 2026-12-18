@@ -1,13 +1,15 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import type {
   ConfigLoader,
   LoadedConfigResult,
+  PackageAssetHealth,
+  PackageTemplateBundle,
   ResolvedMcpServerEntry,
   XimConfig,
-} from "../domain/config.js";
+} from "../../domain/setup/config.js";
 import { pathExists, resolveUserPath } from "./filesystem-path.js";
 
 const scopedTargetConfigSchema = z.discriminatedUnion("mode", [
@@ -183,6 +185,51 @@ export class JsonConfigLoader implements ConfigLoader {
 
   public resolveMcpServerEntry(config: XimConfig): ResolvedMcpServerEntry {
     return resolveMcpServerEntry(config, this.packageRoot);
+  }
+
+  public async readPackageTemplates(): Promise<PackageTemplateBundle> {
+    const skillTemplatePath = path.join(this.packageRoot, "skills", "xim", "SKILL.md");
+    const ruleTemplatePath = path.join(this.packageRoot, "skills", "xim", "AGENTS.md");
+    const skillMarkdownContent = await readFile(skillTemplatePath, "utf8");
+    const hasRuleTemplate = await pathExists(ruleTemplatePath);
+    const routerRuleMarkdownContent = hasRuleTemplate
+      ? await readFile(ruleTemplatePath, "utf8")
+      : undefined;
+
+    return {
+      skillMarkdownContent,
+      routerRuleMarkdownContent,
+    };
+  }
+
+  public async writeStarterConfig(workspaceRoot: string, isDryRun: boolean): Promise<string> {
+    const templateConfigPath = path.join(this.packageRoot, "xim.config.json");
+    const destinationConfigPath = path.join(workspaceRoot, "xim.config.json");
+    const templateContent = await readFile(templateConfigPath, "utf8");
+    if (!isDryRun) {
+      await writeFile(destinationConfigPath, templateContent, "utf8");
+    }
+    return destinationConfigPath;
+  }
+
+  public async inspectPackageAssets(): Promise<PackageAssetHealth> {
+    const skillTemplatePath = path.join(this.packageRoot, "skills", "xim", "SKILL.md");
+    const rulesTemplatePath = path.join(this.packageRoot, "skills", "xim", "AGENTS.md");
+    const distBinPath = path.join(this.packageRoot, "dist", "bin.js");
+    const [hasSkillTemplate, hasRulesTemplate, hasDistBin] = await Promise.all([
+      pathExists(skillTemplatePath),
+      pathExists(rulesTemplatePath),
+      pathExists(distBinPath),
+    ]);
+
+    return {
+      skillTemplatePath,
+      hasSkillTemplate,
+      rulesTemplatePath,
+      hasRulesTemplate,
+      distBinPath,
+      hasDistBin,
+    };
   }
 
   public async load(

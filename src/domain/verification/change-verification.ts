@@ -1,4 +1,4 @@
-import { findBlockedSecretFiles } from "./git-commit.js";
+import { findBlockedSecretFiles } from "../git/git-commit.js";
 
 export type VerificationSeverity = "error" | "warning";
 

@@ -1,12 +1,12 @@
 import path from "node:path";
+import { formatArchitectureSummary } from "../../domain/architecture/architecture-auditor.js";
 import {
   DEFAULT_ARCHITECTURE_FILE,
-  formatArchitectureSummary,
-  parseDrawioXml,
-  renderDrawioXml,
   type ArchitectureRepository,
   type ArchitectureStudioLauncher,
-} from "../../domain/architecture-diagram.js";
+} from "../../domain/architecture/architecture-types.js";
+import { parseDrawioXml } from "../../domain/architecture/drawio-xml-parser.js";
+import { renderDrawioXml } from "../../domain/architecture/drawio-xml-renderer.js";
 import type { CliCommand } from "../cli-command.js";
 import { readRequiredFlagValue } from "../cli-flag-reader.js";
 

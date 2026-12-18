@@ -2,7 +2,7 @@ import {
   formatVerificationReceipt,
   hasErrorSeverityViolations,
   type ChangeVerifier,
-} from "../../domain/change-verification.js";
+} from "../../domain/verification/change-verification.js";
 import type { CliCommand } from "../cli-command.js";
 import { readRequiredFlagValue } from "../cli-flag-reader.js";
 

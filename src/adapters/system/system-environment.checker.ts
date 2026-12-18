@@ -5,12 +5,24 @@ import type {
   EnvironmentAuditResult,
   EnvironmentChecker,
   RequirementCheckItem,
-} from "../domain/environment-check.js";
+} from "../../domain/setup/environment-check.js";
 import { pathExists } from "./filesystem-path.js";
 
 const execFileAsync = promisify(execFile);
 const MINIMUM_NODE_MAJOR = 22;
 const VERSION_PROBE_TIMEOUT_MS = 3000;
+
+interface ClientHomeProbeDef {
+  readonly target: string;
+  readonly relativeSegments: readonly string[];
+}
+
+const CLIENT_HOME_PROBES: readonly ClientHomeProbeDef[] = [
+  { target: "antigravity", relativeSegments: [".gemini"] },
+  { target: "claude-code", relativeSegments: [".claude"] },
+  { target: "cursor", relativeSegments: [".cursor"] },
+  { target: "windsurf", relativeSegments: [".codeium", "windsurf"] },
+];
 
 async function probeBinaryVersion(
   binary: string,
@@ -174,16 +186,9 @@ export class SystemEnvironmentChecker implements EnvironmentChecker {
   }
 
   private async detectInstalledClients(homeDir: string): Promise<readonly string[]> {
-    const clientProbes: ReadonlyArray<{ readonly target: string; readonly dirPath: string }> = [
-      { target: "antigravity", dirPath: path.join(homeDir, ".gemini") },
-      { target: "claude-code", dirPath: path.join(homeDir, ".claude") },
-      { target: "cursor", dirPath: path.join(homeDir, ".cursor") },
-      { target: "windsurf", dirPath: path.join(homeDir, ".codeium", "windsurf") },
-    ];
-
     const detected: string[] = [];
-    for (const probe of clientProbes) {
-      if (await pathExists(probe.dirPath)) {
+    for (const probe of CLIENT_HOME_PROBES) {
+      if (await pathExists(path.join(homeDir, ...probe.relativeSegments))) {
         detected.push(probe.target);
       }
     }

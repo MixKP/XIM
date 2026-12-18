@@ -1,5 +1,5 @@
-import type { ConfigLoader } from "../../domain/config.js";
-import { formatMergeReceipt, type GitWorkflowGatewayFactory } from "../../domain/git-commit.js";
+import { formatMergeReceipt, type GitWorkflowGatewayFactory } from "../../domain/git/git-commit.js";
+import type { ConfigLoader } from "../../domain/setup/config.js";
 import type { CliCommand } from "../cli-command.js";
 import { readRequiredFlagValue } from "../cli-flag-reader.js";
 

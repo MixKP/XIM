@@ -58,6 +58,7 @@ Design operates at three distinct scales—never use a Micro pattern to solve a 
 2. **Explicit Module Public API:** In multi-module codebases, sibling modules may import **only** from another module's public entry (`index.ts`), never from its internal `adapters/` or private files.
 3. **Shallow Directory Depth:** Keep folder nesting shallow (typically <= 3–4 levels from `src/`). Ban generic junk folders (`utils/`, `helpers/`, `common/`, `misc/`).
 4. **Proportional Ceremony:** Do not force identical 5-layer boilerplate or 4 redundant DTO mappers onto simple read queries. Validate at the edge, carry the domain model through, and format once at output.
+5. **5-Zone Intra-File Organization:** Inside every source file, separate **Imports -> Types/Interfaces -> Module-Level `UPPER_SNAKE_CASE` Constants/Schemas/Regexes -> Pure Helpers -> Exported Class/Functions**. Hoist static arrays, lookup tables, schemas, and regexes out of function bodies so runtime logic stays uncluttered and zero allocations are wasted inside loops.
 
 ## 3. Separate GoF vs Architectural Patterns
 

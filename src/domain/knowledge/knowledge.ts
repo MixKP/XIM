@@ -1,4 +1,4 @@
-import type { XimConfig } from "./config.js";
+import type { XimConfig } from "../setup/config.js";
 
 export const KNOWLEDGE_CATEGORIES = [
   "anti-slop",

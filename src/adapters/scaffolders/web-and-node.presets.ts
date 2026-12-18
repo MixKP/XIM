@@ -4,7 +4,7 @@ import {
   VITE_TEMPLATES,
   type PackageManager,
   type PlannedCommand,
-} from "../../domain/project-scaffold.js";
+} from "../../domain/scaffold/project-scaffold.js";
 import type {
   GeneratedFileSpec,
   PresetBuildContext,

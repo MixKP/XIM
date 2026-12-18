@@ -1,19 +1,8 @@
-import { access } from "node:fs/promises";
-import path from "node:path";
-import type { ConfigLoader } from "../../domain/config.js";
-import type { KnowledgeRepositoryFactory } from "../../domain/knowledge.js";
-import type { ProjectStackDetector } from "../../domain/project-stack.js";
+import type { KnowledgeRepositoryFactory } from "../../domain/knowledge/knowledge.js";
+import type { ProjectStackDetector } from "../../domain/knowledge/project-stack.js";
+import type { ConfigLoader } from "../../domain/setup/config.js";
 import type { CliCommand } from "../cli-command.js";
 import { readRequiredFlagValue } from "../cli-flag-reader.js";
-
-async function checkReadable(targetPath: string): Promise<boolean> {
-  try {
-    await access(targetPath);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export class DoctorCommand implements CliCommand {
   public readonly name = "doctor";
@@ -28,18 +17,15 @@ export class DoctorCommand implements CliCommand {
   ] as const;
   public readonly examples = ["xim doctor", "xim status --cwd ./my-app"] as const;
 
-  private readonly packageRoot: string;
   private readonly configLoader: ConfigLoader;
   private readonly createKnowledgeRepository: KnowledgeRepositoryFactory;
   private readonly stackDetector?: ProjectStackDetector;
 
   public constructor(
-    packageRoot: string,
     configLoader: ConfigLoader,
     createKnowledgeRepository: KnowledgeRepositoryFactory,
     stackDetector?: ProjectStackDetector,
   ) {
-    this.packageRoot = packageRoot;
     this.configLoader = configLoader;
     this.createKnowledgeRepository = createKnowledgeRepository;
     this.stackDetector = stackDetector;
@@ -73,21 +59,16 @@ export class DoctorCommand implements CliCommand {
     const auditIssues = await repository.auditHealth();
     const errorIssues = auditIssues.filter((issue) => issue.severity === "error");
 
-    const skillTemplatePath = path.join(this.packageRoot, "skills", "xim", "SKILL.md");
-    const rulesTemplatePath = path.join(this.packageRoot, "skills", "xim", "AGENTS.md");
-    const distBinPath = path.join(this.packageRoot, "dist", "bin.js");
-    const hasSkillTemplate = await checkReadable(skillTemplatePath);
-    const hasRulesTemplate = await checkReadable(rulesTemplatePath);
-    const hasDistBin = await checkReadable(distBinPath);
+    const assets = await this.configLoader.inspectPackageAssets();
     const mcpEntry = this.configLoader.resolveMcpServerEntry(config);
 
     const lines = [
       `xim doctor (${config.serverName})`,
       `  Config source : ${configSourcePath ?? "built-in defaults"}`,
       `  MCP command   : ${mcpEntry.command} ${mcpEntry.args.join(" ")}`,
-      `  Skill template: ${hasSkillTemplate ? "OK" : "MISSING"} (${skillTemplatePath})`,
-      `  Router rules  : ${hasRulesTemplate ? "OK" : "MISSING"} (${rulesTemplatePath})`,
-      `  Built binary  : ${hasDistBin ? "OK" : "NOT BUILT"} (${distBinPath})`,
+      `  Skill template: ${assets.hasSkillTemplate ? "OK" : "MISSING"} (${assets.skillTemplatePath})`,
+      `  Router rules  : ${assets.hasRulesTemplate ? "OK" : "MISSING"} (${assets.rulesTemplatePath})`,
+      `  Built binary  : ${assets.hasDistBin ? "OK" : "NOT BUILT"} (${assets.distBinPath})`,
       `  Knowledge dirs: ${config.knowledgeDirs.join(", ")}`,
       `  Playbooks     : ${summaries.length} loaded (${summaries.map((item) => item.slug).join(", ")})`,
       `  Health audit  : ${errorIssues.length === 0 ? "OK (0 issues)" : `FAILED (${errorIssues.length} error(s))`}`,
@@ -108,7 +89,10 @@ export class DoctorCommand implements CliCommand {
     }
 
     process.stdout.write(`${lines.join("\n")}\n`);
-    return hasSkillTemplate && hasRulesTemplate && summaries.length > 0 && errorIssues.length === 0
+    return assets.hasSkillTemplate &&
+      assets.hasRulesTemplate &&
+      summaries.length > 0 &&
+      errorIssues.length === 0
       ? 0
       : 1;
   }

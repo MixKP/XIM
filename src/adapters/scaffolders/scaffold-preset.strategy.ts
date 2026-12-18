@@ -2,7 +2,7 @@ import type {
   PackageManager,
   PlannedCommand,
   ScaffoldPreset,
-} from "../../domain/project-scaffold.js";
+} from "../../domain/scaffold/project-scaffold.js";
 
 export interface GeneratedFileSpec {
   readonly filePath: string;

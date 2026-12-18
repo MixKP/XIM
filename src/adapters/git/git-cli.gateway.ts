@@ -3,7 +3,7 @@ import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { GitWorkflowConfig } from "../domain/config.js";
+import type { GitWorkflowConfig } from "../../domain/setup/config.js";
 import {
   findBlockedSecretFiles,
   formatConventionalCommit,
@@ -14,8 +14,8 @@ import {
   type MergeBranchRequest,
   type PrepareWorktreeOutcome,
   type PrepareWorktreeRequest,
-} from "../domain/git-commit.js";
-import { isPlainRecord } from "./filesystem-path.js";
+} from "../../domain/git/git-commit.js";
+import { isPlainRecord } from "../system/filesystem-path.js";
 
 const execFileAsync = promisify(execFile);
 const KEBAB_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -40,6 +40,38 @@ function formatCompactProcessError(error: unknown): string {
     return combined.slice(-20).join("\n");
   }
   return error instanceof Error ? error.message : String(error);
+}
+
+function parsePorcelainWorktrees(rawOutput: string): readonly WorktreeInfo[] {
+  const entries: WorktreeInfo[] = [];
+  let currentWorktreePath: string | null = null;
+  let currentBranch: string | null = null;
+
+  for (const rawLine of rawOutput.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (line.length === 0) {
+      if (currentWorktreePath !== null) {
+        entries.push({ worktreePath: currentWorktreePath, branch: currentBranch });
+        currentWorktreePath = null;
+        currentBranch = null;
+      }
+      continue;
+    }
+    if (line.startsWith("worktree ")) {
+      currentWorktreePath = line.slice("worktree ".length).trim();
+    } else if (line.startsWith("branch ")) {
+      const refName = line.slice("branch ".length).trim();
+      currentBranch = refName.startsWith(BRANCH_REF_PREFIX)
+        ? refName.slice(BRANCH_REF_PREFIX.length)
+        : refName;
+    }
+  }
+
+  if (currentWorktreePath !== null) {
+    entries.push({ worktreePath: currentWorktreePath, branch: currentBranch });
+  }
+
+  return entries;
 }
 
 export class GitCliGateway implements GitWorkflowGateway {
@@ -430,41 +462,13 @@ export class GitCliGateway implements GitWorkflowGateway {
 
   private async listWorktrees(repoPath: string): Promise<readonly WorktreeInfo[]> {
     const rawOutput = await this.runGit(repoPath, ["worktree", "list", "--porcelain"]);
-    const entries: WorktreeInfo[] = [];
-    let currentWorktreePath: string | null = null;
-    let currentBranch: string | null = null;
-
-    const flushEntry = async (): Promise<void> => {
-      if (currentWorktreePath === null) {
-        return;
-      }
-      const normalizedPath = await this.resolveCanonicalPath(currentWorktreePath);
-      entries.push({
-        worktreePath: normalizedPath,
-        branch: currentBranch,
-      });
-      currentWorktreePath = null;
-      currentBranch = null;
-    };
-
-    for (const rawLine of rawOutput.split(/\r?\n/)) {
-      const line = rawLine.trim();
-      if (line.length === 0) {
-        await flushEntry();
-        continue;
-      }
-      if (line.startsWith("worktree ")) {
-        currentWorktreePath = line.slice("worktree ".length).trim();
-      } else if (line.startsWith("branch ")) {
-        const refName = line.slice("branch ".length).trim();
-        currentBranch = refName.startsWith(BRANCH_REF_PREFIX)
-          ? refName.slice(BRANCH_REF_PREFIX.length)
-          : refName;
-      }
-    }
-    await flushEntry();
-
-    return entries;
+    const rawEntries = parsePorcelainWorktrees(rawOutput);
+    return Promise.all(
+      rawEntries.map(async (entry) => ({
+        worktreePath: await this.resolveCanonicalPath(entry.worktreePath),
+        branch: entry.branch,
+      })),
+    );
   }
 
   private async resolveCanonicalPath(dirPath: string): Promise<string> {
