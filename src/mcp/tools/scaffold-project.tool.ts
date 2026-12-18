@@ -3,19 +3,25 @@ import { z } from "zod";
 import {
   buildFullStackScaffoldPlan,
   formatScaffoldReceipt,
-  PACKAGE_MANAGERS,
   resolveBackendChoice,
   resolveFrontendChoice,
+  type ProjectScaffolder,
+} from "../../domain/scaffold/project-scaffold.service.js";
+import {
+  PACKAGE_MANAGERS,
   SCAFFOLD_PRESETS,
   SCAFFOLD_TOPOLOGIES,
   type FullStackLayout,
   type PackageManager,
-  type ProjectScaffolder,
   type ScaffoldMemberSpec,
   type ScaffoldPreset,
   type ScaffoldTopology,
-} from "../../domain/scaffold/project-scaffold.js";
-import { SCAFFOLD_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
+} from "../../domain/scaffold/project-scaffold.model.js";
+import {
+  SCAFFOLD_TOOL_ANNOTATIONS,
+  type McpTextResponse,
+  type McpTool,
+} from "../mcp-tool.model.js";
 
 export interface ScaffoldProjectInput {
   readonly projectName: string;

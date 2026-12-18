@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { ArchOptions } from "../src/cli/options/arch.options.js";
 import { CommitOptions } from "../src/cli/options/commit.options.js";
 import { ScaffoldOptions } from "../src/cli/options/scaffold.options.js";
-import { CliArgScanner } from "../src/cli/shared/cli-arg-scanner.js";
+import { CliArgScanner } from "../src/cli/shared/cli-arg-scanner.service.js";
 
 void describe("CLI Options classic TypeScript OOP classes and CliArgScanner", () => {
   void it("scans sequential tokens, required values, and integers via CliArgScanner", () => {

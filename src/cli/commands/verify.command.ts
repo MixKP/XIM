@@ -2,8 +2,8 @@ import {
   formatVerificationReceipt,
   hasErrorSeverityViolations,
   type ChangeVerifier,
-} from "../../domain/verification/change-verification.js";
-import type { CliCommand } from "../cli-command.js";
+} from "../../domain/verification/change-verification.service.js";
+import type { CliCommand } from "../cli-command.model.js";
 import { VerifyOptions } from "../options/verify.options.js";
 
 export class VerifyCommand implements CliCommand {

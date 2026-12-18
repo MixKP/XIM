@@ -1,18 +1,20 @@
 import {
   FRIENDLY_STACK_NAMES,
-  isPackageManager,
-  isScaffoldPreset,
-  isScaffoldTopology,
   PACKAGE_MANAGERS,
-  resolveFriendlyStackShorthand,
   SCAFFOLD_PRESETS,
   SCAFFOLD_TOPOLOGIES,
   type PackageManager,
   type ScaffoldMemberSpec,
   type ScaffoldPreset,
   type ScaffoldTopology,
-} from "../../domain/scaffold/project-scaffold.js";
-import type { CliArgScanner } from "../shared/cli-arg-scanner.js";
+} from "../../domain/scaffold/project-scaffold.model.js";
+import {
+  isPackageManager,
+  isScaffoldPreset,
+  isScaffoldTopology,
+  resolveFriendlyStackShorthand,
+} from "../../domain/scaffold/project-scaffold.service.js";
+import type { CliArgScanner } from "../shared/cli-arg-scanner.service.js";
 import { BaseCliOptions } from "./base-cli.options.js";
 
 const parseMemberFlag = (rawSpec: string): ScaffoldMemberSpec => {

@@ -1,7 +1,7 @@
-import type { KnowledgeRepositoryFactory } from "../../domain/knowledge/knowledge.js";
-import type { ProjectStackDetector } from "../../domain/knowledge/project-stack.js";
-import type { ConfigLoader } from "../../domain/setup/config.js";
-import type { CliCommand } from "../cli-command.js";
+import type { KnowledgeRepositoryFactory } from "../../domain/knowledge/knowledge.repository.js";
+import type { ProjectStackDetector } from "../../domain/knowledge/project-stack.service.js";
+import type { ConfigLoader } from "../../domain/setup/setup-config.repository.js";
+import type { CliCommand } from "../cli-command.model.js";
 import { DoctorOptions } from "../options/doctor.options.js";
 
 export class DoctorCommand implements CliCommand {

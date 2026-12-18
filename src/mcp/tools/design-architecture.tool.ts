@@ -1,18 +1,22 @@
 import path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { formatArchitectureSummary } from "../../domain/architecture/architecture-auditor.js";
+import { formatArchitectureSummary } from "../../domain/architecture/architecture-audit.service.js";
 import {
   ARCHITECTURE_NODE_KINDS,
   DEFAULT_ARCHITECTURE_FILE,
   type ArchitectureEdgeSpec,
   type ArchitectureLayerSpec,
   type ArchitectureNodeSpec,
-  type ArchitectureRepository,
-  type ArchitectureStudioLauncher,
-} from "../../domain/architecture/architecture-types.js";
-import { renderDrawioXml } from "../../domain/architecture/drawio-xml-renderer.js";
-import { GIT_MUTATION_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
+} from "../../domain/architecture/architecture-diagram.model.js";
+import type { ArchitectureRepository } from "../../domain/architecture/architecture.repository.js";
+import type { ArchitectureStudioLauncher } from "../../domain/architecture/architecture-studio.service.js";
+import { renderDrawioXml } from "../../domain/architecture/drawio-xml-renderer.service.js";
+import {
+  GIT_MUTATION_TOOL_ANNOTATIONS,
+  type McpTextResponse,
+  type McpTool,
+} from "../mcp-tool.model.js";
 
 export interface DesignArchitectureInput {
   readonly title: string;

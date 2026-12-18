@@ -1,10 +1,8 @@
-import {
-  COMMIT_TYPES,
-  formatCommitReceipt,
-  type GitCommitGatewayFactory,
-} from "../../domain/git/git-commit.js";
-import type { ConfigLoader } from "../../domain/setup/config.js";
-import type { CliCommand } from "../cli-command.js";
+import { COMMIT_TYPES } from "../../domain/git/git-commit.model.js";
+import { formatCommitReceipt } from "../../domain/git/git-commit.service.js";
+import type { GitCommitGatewayFactory } from "../../domain/git/git-workflow.repository.js";
+import type { ConfigLoader } from "../../domain/setup/setup-config.repository.js";
+import type { CliCommand } from "../cli-command.model.js";
 import { CommitOptions } from "../options/commit.options.js";
 
 export class CommitCommand implements CliCommand {

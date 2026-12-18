@@ -1,7 +1,12 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { formatWorktreeReceipt, type GitWorktreeGateway } from "../../domain/git/git-commit.js";
-import { GIT_MUTATION_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
+import { formatWorktreeReceipt } from "../../domain/git/git-commit.service.js";
+import type { GitWorktreeGateway } from "../../domain/git/git-workflow.repository.js";
+import {
+  GIT_MUTATION_TOOL_ANNOTATIONS,
+  type McpTextResponse,
+  type McpTool,
+} from "../mcp-tool.model.js";
 
 const PREPARE_WORKTREE_INPUT_SCHEMA = {
   branch: z

@@ -5,18 +5,21 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { promisify } from "node:util";
-import { GitCliGateway } from "../src/adapters/git/git-cli.gateway.js";
-import { GitDiffVerifier } from "../src/adapters/git/git-diff.verifier.js";
-import { AntigravityPluginInstallerStrategy } from "../src/adapters/installers/antigravity-plugin.strategy.js";
-import { ClientInstallerRegistry } from "../src/adapters/installers/client-installer.registry.js";
-import { McpAndSkillInstallerStrategy } from "../src/adapters/installers/mcp-and-skill.strategy.js";
-import { ManifestProjectStackDetector } from "../src/adapters/knowledge/manifest-project-stack.detector.js";
+import { GitCliGateway } from "../src/adapters/git/git-cli.adapter.js";
+import { GitDiffVerifier } from "../src/adapters/git/git-diff-verification.adapter.js";
+import { AntigravityPluginInstallerStrategy } from "../src/adapters/installers/antigravity-plugin-installer.adapter.js";
+import { ClientInstallerRegistry } from "../src/adapters/installers/client-installer-registry.service.js";
+import { McpAndSkillInstallerStrategy } from "../src/adapters/installers/mcp-and-skill-installer.adapter.js";
+import { ManifestProjectStackDetector } from "../src/adapters/knowledge/manifest-project-stack.adapter.js";
 import { MarkdownKnowledgeRepository } from "../src/adapters/knowledge/markdown-knowledge.repository.js";
-import { CliProjectScaffolder } from "../src/adapters/scaffolders/cli-project.scaffolder.js";
-import { createDefaultScaffoldPresetRegistry } from "../src/adapters/scaffolders/scaffold-preset.registry.js";
-import { isPlainRecord, readValidatedJsonObject } from "../src/adapters/system/filesystem-path.js";
-import { JsonConfigLoader } from "../src/adapters/system/json-config.loader.js";
-import { CliRouter } from "../src/cli/cli-router.js";
+import { CliProjectScaffolder } from "../src/adapters/scaffolders/cli-project-scaffold.adapter.js";
+import { createDefaultScaffoldPresetRegistry } from "../src/adapters/scaffolders/scaffold-preset-registry.service.js";
+import {
+  isPlainRecord,
+  readValidatedJsonObject,
+} from "../src/adapters/system/filesystem-path.service.js";
+import { JsonConfigLoader } from "../src/adapters/system/json-config.repository.js";
+import { CliRouter } from "../src/cli/cli.router.js";
 import { CommitCommand } from "../src/cli/commands/commit.command.js";
 import { DoctorCommand } from "../src/cli/commands/doctor.command.js";
 import { GetCommand } from "../src/cli/commands/get.command.js";
@@ -27,8 +30,8 @@ import { RecommendCommand } from "../src/cli/commands/recommend.command.js";
 import { ScaffoldCommand } from "../src/cli/commands/scaffold.command.js";
 import { VerifyCommand } from "../src/cli/commands/verify.command.js";
 import { WorktreeCommand } from "../src/cli/commands/worktree.command.js";
-import type { GitWorkflowConfig, XimConfig } from "../src/domain/setup/config.js";
-import { XIM_VERSION } from "../src/domain/version.js";
+import type { GitWorkflowConfig, XimConfig } from "../src/domain/setup/setup-config.model.js";
+import { XIM_VERSION } from "../src/domain/version.model.js";
 import { GetKnowledgeTool } from "../src/mcp/tools/get-knowledge.tool.js";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");

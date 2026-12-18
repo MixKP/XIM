@@ -1,7 +1,7 @@
-import type { KnowledgeRepositoryFactory } from "../../domain/knowledge/knowledge.js";
-import { extractMarkdownSections } from "../../domain/knowledge/markdown-section.js";
-import type { ConfigLoader } from "../../domain/setup/config.js";
-import type { CliCommand } from "../cli-command.js";
+import type { KnowledgeRepositoryFactory } from "../../domain/knowledge/knowledge.repository.js";
+import { extractMarkdownSections } from "../../domain/knowledge/markdown-section.service.js";
+import type { ConfigLoader } from "../../domain/setup/setup-config.repository.js";
+import type { CliCommand } from "../cli-command.model.js";
 import { GetOptions } from "../options/get.options.js";
 
 export class GetCommand implements CliCommand {

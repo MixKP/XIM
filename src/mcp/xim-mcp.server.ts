@@ -1,11 +1,11 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import type { KnowledgeRepository } from "../domain/knowledge/knowledge.js";
-import type { XimConfig } from "../domain/setup/config.js";
-import { XIM_VERSION } from "../domain/version.js";
-import type { McpTool } from "./mcp-tool.js";
-import { registerXimPrompts } from "./xim-mcp.prompts.js";
-import { registerXimResources } from "./xim-mcp.resources.js";
+import type { KnowledgeRepository } from "../domain/knowledge/knowledge.repository.js";
+import type { XimConfig } from "../domain/setup/setup-config.model.js";
+import { XIM_VERSION } from "../domain/version.model.js";
+import type { McpTool } from "./mcp-tool.model.js";
+import { registerXimPrompts } from "./xim-mcp-prompts.service.js";
+import { registerXimResources } from "./xim-mcp-resources.service.js";
 
 export interface XimMcpServerOptions {
   readonly repository?: KnowledgeRepository;
@@ -37,3 +37,19 @@ export const startStdioMcpServer = async (server: McpServer): Promise<void> => {
   const transport = new StdioServerTransport();
   await server.connect(transport);
 };
+
+export class XimMcpServerService {
+  public createXimMcpServer(
+    config: XimConfig,
+    tools: readonly McpTool[],
+    options: XimMcpServerOptions = {},
+  ): McpServer {
+    return createXimMcpServer(config, tools, options);
+  }
+
+  public startStdioMcpServer(server: McpServer): Promise<void> {
+    return startStdioMcpServer(server);
+  }
+}
+
+export const ximMcpServerService = new XimMcpServerService();

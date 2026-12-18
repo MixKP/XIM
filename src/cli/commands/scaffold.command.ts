@@ -1,21 +1,23 @@
 import {
   BACKEND_STACK_CHOICES,
-  buildFullStackScaffoldPlan,
-  formatAvailableStacksCatalog,
-  formatScaffoldReceipt,
   FRIENDLY_STACK_NAMES,
   FRONTEND_STACK_CHOICES,
-  resolveBackendChoice,
-  resolveFrontendChoice,
   type FullStackLayout,
-  type ProjectScaffolderFactory,
   type ScaffoldMemberSpec,
   type ScaffoldPreset,
   type ScaffoldTopology,
-} from "../../domain/scaffold/project-scaffold.js";
-import type { ConfigLoader } from "../../domain/setup/config.js";
-import type { CliPrompter, PromptChoice } from "../../domain/setup/interactive-prompt.js";
-import type { CliCommand } from "../cli-command.js";
+} from "../../domain/scaffold/project-scaffold.model.js";
+import {
+  buildFullStackScaffoldPlan,
+  formatAvailableStacksCatalog,
+  formatScaffoldReceipt,
+  resolveBackendChoice,
+  resolveFrontendChoice,
+  type ProjectScaffolderFactory,
+} from "../../domain/scaffold/project-scaffold.service.js";
+import type { ConfigLoader } from "../../domain/setup/setup-config.repository.js";
+import type { CliPrompter, PromptChoice } from "../../domain/setup/interactive-prompt.service.js";
+import type { CliCommand } from "../cli-command.model.js";
 import { ScaffoldOptions } from "../options/scaffold.options.js";
 
 const PROJECT_MODE_CHOICES: readonly PromptChoice<

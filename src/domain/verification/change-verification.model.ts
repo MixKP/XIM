@@ -1,0 +1,35 @@
+export type VerificationSeverity = "error" | "warning";
+
+export type VerificationRuleId =
+  | "banned-filename"
+  | "secret-file"
+  | "conflict-marker"
+  | "lint-or-type-suppression"
+  | "unsafe-any-or-assertion"
+  | "i-prefixed-interface"
+  | "cli-adapter-import"
+  | "hexagonal-boundary-violation";
+
+export interface ChangeViolation {
+  readonly ruleId: VerificationRuleId;
+  readonly severity: VerificationSeverity;
+  readonly filePath: string;
+  readonly lineNumber?: number;
+  readonly detail: string;
+}
+
+export interface VerifyChangesRequest {
+  readonly repoPath: string;
+  readonly shouldCheckStagedOnly?: boolean;
+}
+
+export type VerifyChangesOutcome =
+  | {
+      readonly status: "clean";
+      readonly inspectedFileCount: number;
+    }
+  | {
+      readonly status: "violations";
+      readonly inspectedFileCount: number;
+      readonly violations: readonly ChangeViolation[];
+    };

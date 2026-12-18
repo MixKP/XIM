@@ -1,11 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { resolvePlaybookSlugAlias } from "../../domain/knowledge/knowledge.service.js";
+import type { KnowledgeRepository } from "../../domain/knowledge/knowledge.repository.js";
+import { extractMarkdownSections } from "../../domain/knowledge/markdown-section.service.js";
 import {
-  resolvePlaybookSlugAlias,
-  type KnowledgeRepository,
-} from "../../domain/knowledge/knowledge.js";
-import { extractMarkdownSections } from "../../domain/knowledge/markdown-section.js";
-import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
+  READ_ONLY_TOOL_ANNOTATIONS,
+  type McpTextResponse,
+  type McpTool,
+} from "../mcp-tool.model.js";
 
 const GET_KNOWLEDGE_INPUT_SCHEMA = {
   slug: z

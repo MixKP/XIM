@@ -1,5 +1,5 @@
-import type { TargetScope } from "../../domain/setup/config.js";
-import type { CliArgScanner } from "../shared/cli-arg-scanner.js";
+import type { TargetScope } from "../../domain/setup/setup-config.model.js";
+import type { CliArgScanner } from "../shared/cli-arg-scanner.service.js";
 import { BaseCliOptions } from "./base-cli.options.js";
 
 export type InitMcpMode = "local-node" | "global-bin" | "npx";
