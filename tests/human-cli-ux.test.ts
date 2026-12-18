@@ -1,0 +1,281 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { promisify } from "node:util";
+import { CliProjectScaffolder } from "../src/adapters/cli-project.scaffolder.js";
+import { isPlainRecord, readValidatedJsonObject } from "../src/adapters/filesystem-path.js";
+import { GitCliGateway } from "../src/adapters/git-cli.gateway.js";
+import { GitDiffVerifier } from "../src/adapters/git-diff.verifier.js";
+import { AntigravityPluginInstallerStrategy } from "../src/adapters/installers/antigravity-plugin.strategy.js";
+import { ClientInstallerRegistry } from "../src/adapters/installers/client-installer.registry.js";
+import { McpAndSkillInstallerStrategy } from "../src/adapters/installers/mcp-and-skill.strategy.js";
+import { JsonConfigLoader } from "../src/adapters/json-config.loader.js";
+import { ManifestProjectStackDetector } from "../src/adapters/manifest-project-stack.detector.js";
+import { MarkdownKnowledgeRepository } from "../src/adapters/markdown-knowledge.repository.js";
+import { createDefaultScaffoldPresetRegistry } from "../src/adapters/scaffolders/scaffold-preset.registry.js";
+import { CliRouter } from "../src/cli/cli-router.js";
+import { CommitCommand } from "../src/cli/commands/commit.command.js";
+import { DoctorCommand } from "../src/cli/commands/doctor.command.js";
+import { GetCommand } from "../src/cli/commands/get.command.js";
+import { InitCommand } from "../src/cli/commands/init.command.js";
+import { ListCommand } from "../src/cli/commands/list.command.js";
+import { MergeCommand } from "../src/cli/commands/merge.command.js";
+import { RecommendCommand } from "../src/cli/commands/recommend.command.js";
+import { ScaffoldCommand } from "../src/cli/commands/scaffold.command.js";
+import { VerifyCommand } from "../src/cli/commands/verify.command.js";
+import { WorktreeCommand } from "../src/cli/commands/worktree.command.js";
+import type { GitWorkflowConfig, XimConfig } from "../src/domain/config.js";
+import { XIM_VERSION } from "../src/domain/version.js";
+import { GetKnowledgeTool } from "../src/mcp/tools/get-knowledge.tool.js";
+
+const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
+const execFileAsync = promisify(execFile);
+
+async function pathIsReadable(targetPath: string): Promise<boolean> {
+  try {
+    await access(targetPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function runGit(cwd: string, args: readonly string[]): Promise<string> {
+  const { stdout } = await execFileAsync("git", [...args], { cwd });
+  return stdout.trim();
+}
+
+async function createTempRepoWithMainAndDev(): Promise<string> {
+  const repoDir = await mkdtemp(path.join(os.tmpdir(), "xim-human-cli-repo-"));
+  await runGit(repoDir, ["init", "-b", "main"]);
+  await runGit(repoDir, ["config", "user.name", "Xim Test"]);
+  await runGit(repoDir, ["config", "user.email", "xim@example.com"]);
+  await writeFile(path.join(repoDir, "README.md"), "# demo\n", "utf8");
+  await runGit(repoDir, ["add", "-A"]);
+  await runGit(repoDir, ["commit", "-m", "chore: initial commit"]);
+  await runGit(repoDir, ["switch", "-c", "dev"]);
+  return repoDir;
+}
+
+function createTestCommands(
+  workspaceRoot: string,
+  homeDir: string,
+): readonly [
+  InitCommand,
+  ScaffoldCommand,
+  RecommendCommand,
+  ListCommand,
+  GetCommand,
+  VerifyCommand,
+  CommitCommand,
+  MergeCommand,
+  WorktreeCommand,
+  DoctorCommand,
+] {
+  const configLoader = new JsonConfigLoader(PACKAGE_ROOT, homeDir);
+  const stackDetector = new ManifestProjectStackDetector();
+  const installerRegistry = new ClientInstallerRegistry([
+    new McpAndSkillInstallerStrategy(),
+    new AntigravityPluginInstallerStrategy(),
+  ]);
+  const presetRegistry = createDefaultScaffoldPresetRegistry();
+  const createRepo = (config: XimConfig): MarkdownKnowledgeRepository =>
+    new MarkdownKnowledgeRepository(config.knowledgeDirs, config.antiSlop.corePlaybooks);
+  const createGitGateway = (workflowConfig: GitWorkflowConfig): GitCliGateway =>
+    new GitCliGateway(workflowConfig);
+  const createScaffolder = (workflowConfig: GitWorkflowConfig): CliProjectScaffolder =>
+    new CliProjectScaffolder(workflowConfig, presetRegistry);
+  const verifier = new GitDiffVerifier();
+
+  return [
+    new InitCommand({
+      packageRoot: PACKAGE_ROOT,
+      configLoader,
+      installerRegistry,
+      workspaceRoot,
+      homeDir,
+    }),
+    new ScaffoldCommand(configLoader, createScaffolder),
+    new RecommendCommand(configLoader, createRepo, stackDetector),
+    new ListCommand(configLoader, createRepo),
+    new GetCommand(configLoader, createRepo),
+    new VerifyCommand(verifier),
+    new CommitCommand(configLoader, createGitGateway),
+    new MergeCommand(configLoader, createGitGateway),
+    new WorktreeCommand(configLoader, createGitGateway),
+    new DoctorCommand(PACKAGE_ROOT, configLoader, createRepo, stackDetector),
+  ];
+}
+
+void describe("Human-friendly CLI commands, shorthands, and xim help", () => {
+  void it("supports xim create <name> [stack], default ts-clean, and legacy scaffold flags", async () => {
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "xim-human-create-"));
+    try {
+      const router = new CliRouter(createTestCommands(tempDir, tempDir));
+
+      const reactDryRun = await router.dispatch([
+        "create",
+        "demo-web",
+        "react",
+        "--dry-run",
+        "--cwd",
+        tempDir,
+      ]);
+      assert.equal(reactDryRun, 0);
+
+      const nestDryRun = await router.dispatch([
+        "new",
+        "demo-api",
+        "nestjs",
+        "--dry-run",
+        "--cwd",
+        tempDir,
+      ]);
+      assert.equal(nestDryRun, 0);
+
+      const defaultClean = await router.dispatch(["create", "demo-clean", "--cwd", tempDir]);
+      assert.equal(defaultClean, 0);
+      assert.equal(await pathIsReadable(path.join(tempDir, "demo-clean", "package.json")), true);
+
+      const legacyScaffold = await router.dispatch([
+        "scaffold",
+        "--name",
+        "legacy-app",
+        "--preset",
+        "ts-clean",
+        "--dry-run",
+        "--cwd",
+        tempDir,
+      ]);
+      assert.equal(legacyScaffold, 0);
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  void it("supports xim setup claude --portable and xim read short guide aliases", async () => {
+    const tempWorkspace = await mkdtemp(path.join(os.tmpdir(), "xim-human-setup-"));
+    const tempHome = await mkdtemp(path.join(os.tmpdir(), "xim-human-home-"));
+    try {
+      const router = new CliRouter(createTestCommands(tempWorkspace, tempHome));
+
+      const setupCode = await router.dispatch(["setup", "claude", "--portable"]);
+      assert.equal(setupCode, 0);
+
+      const claudeMcp = await readValidatedJsonObject(path.join(tempWorkspace, ".mcp.json"));
+      const servers = claudeMcp["mcpServers"];
+      assert.ok(isPlainRecord(servers));
+      const ximEntry = servers["xim"];
+      assert.ok(isPlainRecord(ximEntry));
+      assert.equal(ximEntry["command"], "npx");
+
+      const readTsCode = await router.dispatch(["read", "typescript"]);
+      assert.equal(readTsCode, 0);
+
+      const repository = new MarkdownKnowledgeRepository([path.join(PACKAGE_ROOT, "knowledge")]);
+      const getTool = new GetKnowledgeTool(repository);
+      const aliasResponse = await getTool.execute({ slugs: ["typescript", "naming"] });
+      assert.equal(aliasResponse.isError, undefined);
+      assert.match(aliasResponse.content[0]?.text ?? "", /typescript-best-practices/);
+      assert.match(aliasResponse.content[0]?.text ?? "", /naming-conventions/);
+    } finally {
+      await rm(tempWorkspace, { recursive: true, force: true });
+      await rm(tempHome, { recursive: true, force: true });
+    }
+  });
+
+  void it("supports natural human commit/save, check, and ship/merge positional syntax", async () => {
+    const repoDir = await createTempRepoWithMainAndDev();
+    try {
+      const router = new CliRouter(createTestCommands(repoDir, repoDir));
+
+      await writeFile(path.join(repoDir, "profile.ts"), "export const profile = true;\n", "utf8");
+      assert.equal(await router.dispatch(["check", "--cwd", repoDir]), 0);
+
+      assert.equal(
+        await router.dispatch(["save", "add user profile", "-b", "feat/profile", "--cwd", repoDir]),
+        0,
+      );
+      const firstSubject = await runGit(repoDir, ["log", "-1", "--pretty=%s"]);
+      assert.equal(firstSubject, "feat: add user profile");
+
+      await writeFile(path.join(repoDir, "auth.ts"), "export const auth = true;\n", "utf8");
+      assert.equal(
+        await router.dispatch(["commit", "fix(auth): handle expired session", "--cwd", repoDir]),
+        0,
+      );
+      const secondSubject = await runGit(repoDir, ["log", "-1", "--pretty=%s"]);
+      assert.equal(secondSubject, "fix(auth): handle expired session");
+
+      await writeFile(path.join(repoDir, "GUIDE.md"), "# Guide\n", "utf8");
+      assert.equal(
+        await router.dispatch(["commit", "docs", "update quickstart guide", "--cwd", repoDir]),
+        0,
+      );
+      const thirdSubject = await runGit(repoDir, ["log", "-1", "--pretty=%s"]);
+      assert.equal(thirdSubject, "docs: update quickstart guide");
+
+      assert.equal(await router.dispatch(["ship", "feat/profile", "-d", "--cwd", repoDir]), 0);
+      const currentBranch = await runGit(repoDir, ["symbolic-ref", "--short", "HEAD"]);
+      assert.equal(currentBranch, "dev");
+
+      const devFile = await readFile(path.join(repoDir, "profile.ts"), "utf8");
+      assert.match(devFile, /profile = true/);
+
+      const wtParent = await mkdtemp(path.join(os.tmpdir(), "xim-human-wt-"));
+      try {
+        const wtDir = path.join(wtParent, "quick-slice");
+        assert.equal(
+          await router.dispatch(["worktree", "feat/quick-slice", wtDir, "--cwd", repoDir]),
+          0,
+        );
+        await writeFile(path.join(wtDir, "quick.ts"), "export const quick = 1;\n", "utf8");
+        assert.equal(await router.dispatch(["save", "add quick slice", "--cwd", wtDir]), 0);
+        assert.equal(await router.dispatch(["ship", "feat/quick-slice", "-d", "--cwd", wtDir]), 0);
+      } finally {
+        await rm(wtParent, { recursive: true, force: true });
+      }
+    } finally {
+      await rm(repoDir, { recursive: true, force: true });
+    }
+  });
+
+  void it("prints version, categorized overview, per-command --help, and typo suggestions cleanly", async () => {
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "xim-human-help-"));
+    try {
+      const stdoutChunks: string[] = [];
+      const stderrChunks: string[] = [];
+      const router = new CliRouter(createTestCommands(tempDir, tempDir), {
+        stdout: (text: string): void => {
+          stdoutChunks.push(text);
+        },
+        stderr: (text: string): void => {
+          stderrChunks.push(text);
+        },
+      });
+
+      assert.equal(await router.dispatch(["--version"]), 0);
+      assert.equal(await router.dispatch(["-v"]), 0);
+      assert.equal(await router.dispatch(["help"]), 0);
+      assert.equal(await router.dispatch(["help", "create"]), 0);
+      assert.equal(await router.dispatch(["help", "scaffold"]), 0);
+      assert.equal(await router.dispatch(["create", "--help"]), 0);
+      assert.equal(await router.dispatch(["creat"]), 1);
+
+      const combinedStdout = stdoutChunks.join("\n");
+      const combinedStderr = stderrChunks.join("\n");
+
+      assert.match(combinedStdout, new RegExp(`xim v${XIM_VERSION}`));
+      assert.match(combinedStdout, /Quick Start & Projects:/);
+      assert.match(combinedStdout, /Guides & Architecture:/);
+      assert.match(combinedStdout, /Code Check & Git Flow:/);
+      assert.match(combinedStdout, /xim create my-app react/);
+      assert.match(combinedStderr, /Did you mean 'xim create'\?/);
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
+  });
+});

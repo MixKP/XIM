@@ -46,8 +46,10 @@ export {
   TurborepoPresetStrategy,
   VitePresetStrategy,
 } from "./adapters/scaffolders/web-and-node.presets.js";
+export type { CliCommand, CliCommandGroup, CliOptionHelp } from "./cli/cli-command.js";
 export { readRequiredFlagValue } from "./cli/cli-flag-reader.js";
 export { CliRouter } from "./cli/cli-router.js";
+export type { CliOutputWriter } from "./cli/cli-router.js";
 export { CommitCommand } from "./cli/commands/commit.command.js";
 export { DoctorCommand } from "./cli/commands/doctor.command.js";
 export { GetCommand } from "./cli/commands/get.command.js";
@@ -58,6 +60,8 @@ export { MergeCommand } from "./cli/commands/merge.command.js";
 export { RecommendCommand } from "./cli/commands/recommend.command.js";
 export { ScaffoldCommand } from "./cli/commands/scaffold.command.js";
 export { VerifyCommand } from "./cli/commands/verify.command.js";
+export { WorktreeCommand } from "./cli/commands/worktree.command.js";
+export { computeEditDistance, suggestClosestCommand } from "./domain/cli-suggestion.js";
 export {
   analyzeAddedCodeLine,
   analyzeChangedFilePath,
@@ -94,6 +98,7 @@ export {
   formatConventionalCommit,
   formatMergeReceipt,
   formatWorktreeReceipt,
+  parseHumanCommitInput,
 } from "./domain/git-commit.js";
 export type {
   CommitOutcome,
@@ -108,6 +113,7 @@ export type {
   GitWorktreeGateway,
   MergeBranchOutcome,
   MergeBranchRequest,
+  ParsedHumanCommitHeader,
   PrepareWorktreeOutcome,
   PrepareWorktreeRequest,
 } from "./domain/git-commit.js";
@@ -117,7 +123,11 @@ export type {
   InstallerStrategyResolver,
   InstallResult,
 } from "./domain/installer.js";
-export { isKnowledgeCategory, KNOWLEDGE_CATEGORIES } from "./domain/knowledge.js";
+export {
+  isKnowledgeCategory,
+  KNOWLEDGE_CATEGORIES,
+  resolvePlaybookSlugAlias,
+} from "./domain/knowledge.js";
 export type {
   KnowledgeAuditIssue,
   KnowledgeCategory,
@@ -134,16 +144,19 @@ export { extractMarkdownSections } from "./domain/markdown-section.js";
 export type { ExtractedMarkdownSections } from "./domain/markdown-section.js";
 export {
   formatScaffoldReceipt,
+  FRIENDLY_STACK_NAMES,
   HONO_TEMPLATES,
   isPackageManager,
   isScaffoldPreset,
   isScaffoldTopology,
   PACKAGE_MANAGERS,
+  resolveFriendlyStackShorthand,
   SCAFFOLD_PRESETS,
   SCAFFOLD_TOPOLOGIES,
   VITE_TEMPLATES,
 } from "./domain/project-scaffold.js";
 export type {
+  FriendlyStackResolution,
   HonoTemplate,
   InitializedGitRepoSummary,
   PackageManager,

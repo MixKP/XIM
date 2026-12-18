@@ -9,9 +9,21 @@ import type { CliCommand } from "../cli-command.js";
 import { readRequiredFlagValue } from "../cli-flag-reader.js";
 
 export class ListCommand implements CliCommand {
-  public readonly name = "list";
-  public readonly description = "List or search available xim knowledge playbooks";
-  public readonly usage = "list [query] [--core] [--category <cat>] [--tag <tag>]";
+  public readonly name = "guides";
+  public readonly aliases = ["list"] as const;
+  public readonly group = "guides" as const;
+  public readonly summary = "guides [search] [--core]";
+  public readonly description = "Browse or search software engineering playbooks";
+  public readonly usage = "guides [search] [--core] [--category <cat>] [--tag <tag>]";
+  public readonly options = [
+    { flags: "--core", description: "Show only foundational core playbooks" },
+    {
+      flags: "--category <cat>",
+      description: "Filter by category (architecture, language, framework, ...)",
+    },
+    { flags: "--tag <tag>", description: "Filter by exact tag" },
+  ] as const;
+  public readonly examples = ["xim guides", "xim guides --core", "xim guides vue"] as const;
 
   private readonly configLoader: ConfigLoader;
   private readonly createKnowledgeRepository: KnowledgeRepositoryFactory;

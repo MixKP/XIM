@@ -193,6 +193,106 @@ function stripDuplicateCommitPrefix(subject: string, commitType: CommitType): st
   return subject.replace(prefixPattern, "").trim();
 }
 
+export interface ParsedHumanCommitHeader {
+  readonly type: CommitType;
+  readonly scope?: string;
+  readonly subject: string;
+  readonly isBreaking: boolean;
+}
+
+const COMMIT_TYPE_SET: ReadonlySet<string> = new Set(COMMIT_TYPES);
+const CONVENTIONAL_HEADER_PATTERN =
+  /^(feat|fix|refactor|docs|style|perf|test|build|ci|chore)(?:\(([^)]+)\))?(!)?\s*:\s*(.+)$/i;
+
+function isValidCommitType(value: string): value is CommitType {
+  return COMMIT_TYPE_SET.has(value);
+}
+
+function inferCommitTypeFromSubject(subject: string): CommitType {
+  const lower = subject.trim().toLowerCase();
+  if (/^(?:fix|bug|hotfix|resolve)\b/.test(lower)) {
+    return "fix";
+  }
+  if (/^(?:docs?|readme)\b/.test(lower)) {
+    return "docs";
+  }
+  if (/^(?:tests?|spec)\b/.test(lower)) {
+    return "test";
+  }
+  if (/^(?:refactor|rename|extract|simplify)\b/.test(lower)) {
+    return "refactor";
+  }
+  return "feat";
+}
+
+export function parseHumanCommitInput(
+  positionalTokens: readonly string[],
+  explicitType?: CommitType,
+  explicitScope?: string,
+  explicitSubject?: string,
+  isExplicitBreaking: boolean = false,
+): ParsedHumanCommitHeader {
+  if (explicitType !== undefined && explicitSubject !== undefined) {
+    return {
+      type: explicitType,
+      scope: explicitScope,
+      subject: explicitSubject,
+      isBreaking: isExplicitBreaking,
+    };
+  }
+
+  let resolvedType: CommitType | undefined = explicitType;
+  let resolvedScope: string | undefined = explicitScope;
+  let isBreaking = isExplicitBreaking;
+  let rawMessage = explicitSubject?.trim() ?? "";
+
+  if (rawMessage.length === 0 && positionalTokens.length > 0) {
+    const firstToken = (positionalTokens[0] ?? "").trim().toLowerCase();
+    if (
+      resolvedType === undefined &&
+      positionalTokens.length >= 2 &&
+      isValidCommitType(firstToken)
+    ) {
+      resolvedType = firstToken;
+      rawMessage = positionalTokens.slice(1).join(" ").trim();
+    } else {
+      rawMessage = positionalTokens.join(" ").trim();
+    }
+  }
+
+  const headerMatch = CONVENTIONAL_HEADER_PATTERN.exec(rawMessage);
+  if (headerMatch !== null) {
+    const matchedType = (headerMatch[1] ?? "").toLowerCase();
+    const matchedScope = headerMatch[2]?.trim();
+    const hasBang = headerMatch[3] === "!";
+    const matchedSubject = (headerMatch[4] ?? "").trim();
+
+    if (resolvedType === undefined && isValidCommitType(matchedType)) {
+      resolvedType = matchedType;
+    }
+    if (resolvedScope === undefined && matchedScope !== undefined && matchedScope.length > 0) {
+      resolvedScope = matchedScope;
+    }
+    if (hasBang) {
+      isBreaking = true;
+    }
+    rawMessage = matchedSubject;
+  }
+
+  if (rawMessage.length === 0) {
+    throw new Error(
+      'Commit message is required. Example: xim commit "add login page" --branch feat/login',
+    );
+  }
+
+  return {
+    type: resolvedType ?? inferCommitTypeFromSubject(rawMessage),
+    scope: resolvedScope,
+    subject: rawMessage,
+    isBreaking,
+  };
+}
+
 export function formatConventionalCommit(request: CommitRequest): FormattedCommitMessage {
   const strippedSubject = stripDuplicateCommitPrefix(request.subject.trim(), request.type);
   const normalizedSubject = strippedSubject.replace(/\.+$/, "").trim();

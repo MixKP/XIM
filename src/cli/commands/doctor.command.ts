@@ -17,9 +17,16 @@ async function checkReadable(targetPath: string): Promise<boolean> {
 
 export class DoctorCommand implements CliCommand {
   public readonly name = "doctor";
-  public readonly description =
-    "Verify xim config, knowledge frontmatter health, skill template, stack detection, and build";
+  public readonly aliases = ["status"] as const;
+  public readonly group = "setup" as const;
+  public readonly summary = "doctor [--cwd <dir>]";
+  public readonly description = "Check xim config, playbook health, stack detection, and build";
   public readonly usage = "doctor [--cwd <dir>] [--config <path>]";
+  public readonly options = [
+    { flags: "--cwd <dir>", description: "Project folder to inspect for stack detection" },
+    { flags: "--config <path>", description: "Use a custom xim.config.json file" },
+  ] as const;
+  public readonly examples = ["xim doctor", "xim status --cwd ./my-app"] as const;
 
   private readonly packageRoot: string;
   private readonly configLoader: ConfigLoader;
