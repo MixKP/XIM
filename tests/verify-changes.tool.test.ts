@@ -333,4 +333,43 @@ void describe("VerifyChangesTool (xim_verify_changes)", () => {
       await rm(repoDir, { recursive: true, force: true });
     }
   });
+
+  void it("enforces real markdownlint rules and rejects markdownlint-disable suppressions on changed Markdown files", async () => {
+    const repoDir = await createTempRepoWithMainAndDev();
+    try {
+      await mkdir(path.join(repoDir, "docs"), { recursive: true });
+      const disableDirective = `<!-- markdownlint-${"disable"} MD040 -->`;
+      const proseMention = `Never add \`<!-- markdownlint-${"disable"} -->\` in documentation.`;
+      await writeFile(
+        path.join(repoDir, "docs", "bad-guide.md"),
+        [
+          "# Service Guide",
+          "",
+          proseMention,
+          "",
+          "### Skipped Level",
+          "",
+          disableDirective,
+          "",
+          "```",
+          "const port = 3000;",
+          "```",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const tool = new VerifyChangesTool(new GitDiffVerifier());
+      const response = await tool.execute({ cwd: repoDir });
+      const text = response.content[0]?.text ?? "";
+
+      assert.equal(response.isError, true);
+      assert.match(text, /\(markdown-lint\) docs\/bad-guide\.md:5:.*MD001/);
+      assert.match(text, /\(markdown-lint\) docs\/bad-guide\.md:9:.*MD040/);
+      assert.match(text, /\(lint-or-type-suppression\) docs\/bad-guide\.md:7:/);
+      assert.equal(text.includes("docs/bad-guide.md:3:"), false);
+    } finally {
+      await rm(repoDir, { recursive: true, force: true });
+    }
+  });
 });

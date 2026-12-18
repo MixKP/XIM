@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { frontmatterParserService } from "../src/adapters/class/frontmatter-parser-service.js";
+import { markdownLintService } from "../src/adapters/class/markdown-lint-service.js";
 import { MarkdownKnowledgeRepository } from "../src/adapters/repository/markdown-knowledge-repository.js";
 import { knowledgeService } from "../src/domain/class/knowledge-service.js";
 
@@ -386,6 +387,33 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.ok(issues.some((issue) => issue.message.includes("Missing explicit 'title'")));
       assert.ok(issues.some((issue) => issue.message.includes("Missing or invalid 'category'")));
       assert.ok(issues.some((issue) => issue.message.includes("missing 'stopRule'")));
+
+      await writeFile(
+        path.join(tempDir, "bad-markdown-playbook.md"),
+        [
+          "---",
+          "title: Bad Markdown Playbook",
+          "category: workflow",
+          "tags: [docs]",
+          "summary: Valid frontmatter with broken Markdown heading increment",
+          "isCore: false",
+          "---",
+          "",
+          "# Bad Markdown Playbook",
+          "",
+          "### Skipped Level Two",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const markdownLintRepo = new MarkdownKnowledgeRepository([tempDir]);
+      const markdownIssues = await markdownLintRepo.auditHealth();
+      assert.ok(
+        markdownIssues.some(
+          (issue) => issue.slug === "bad-markdown-playbook" && issue.message.includes("MD001"),
+        ),
+      );
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }
@@ -524,5 +552,21 @@ void describe("MarkdownKnowledgeRepository", () => {
       "block-tags",
     );
     assert.deepEqual(parsedBlockTags.tags, ["alpha", "beta"]);
+  });
+
+  void it("auto-fixes fixable markdownlint violations via markdownLintService.lintWorkspaceFiles", async () => {
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "xim-mdlint-fix-"));
+    try {
+      const docPath = path.join(tempDir, "notes.md");
+      await writeFile(docPath, "# Notes   \n\n- item:\n  ```ts\n  const x = 1;\n  ```", "utf8");
+
+      const beforeViolations = await markdownLintService.lintWorkspaceFiles(tempDir, [], false);
+      assert.ok(beforeViolations.length >= 2);
+
+      const afterViolations = await markdownLintService.lintWorkspaceFiles(tempDir, [], true);
+      assert.deepEqual(afterViolations, []);
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
   });
 });

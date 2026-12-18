@@ -13,7 +13,8 @@ export type VerificationRuleId =
   | "dangerous-code-execution"
   | "excessive-file-length"
   | "excessive-parameter-count"
-  | "deep-nesting-complexity";
+  | "deep-nesting-complexity"
+  | "markdown-lint";
 
 export interface ChangeViolation {
   readonly ruleId: VerificationRuleId;

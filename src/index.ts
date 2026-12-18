@@ -145,6 +145,7 @@ export { HttpArchitectureStudioLauncher } from "./adapters/class/http-architectu
 export { WorkspaceArchitectureRepository } from "./adapters/repository/workspace-architecture-repository.js";
 export { GitCliGateway } from "./adapters/class/git-cli-gateway.js";
 export { GitDiffVerifier } from "./adapters/class/git-diff-verifier.js";
+export { markdownLintService } from "./adapters/class/markdown-lint-service.js";
 export { AntigravityPluginInstallerStrategy } from "./adapters/class/antigravity-plugin-installer-strategy.js";
 export { ClientInstallerRegistry } from "./adapters/class/client-installer-registry.js";
 export { McpAndSkillInstallerStrategy } from "./adapters/class/mcp-and-skill-installer-strategy.js";

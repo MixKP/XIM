@@ -30,7 +30,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run typecheck, ESLint (zero warnings), and Prettier check
+      - name: Run typecheck, ESLint, markdownlint, and Prettier check
         run: npm run check
 
       - name: Verify all Hexagonal architecture boundaries
