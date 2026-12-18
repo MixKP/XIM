@@ -11,11 +11,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 22 catalog/language/framework/workflow guides, and all 102 classified rules", async () => {
+  void it("loads all 8 core playbooks, 23 catalog/language/framework/workflow guides, and all 110 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 30);
+    assert.equal(allSummaries.length, 31);
     assert.ok(
       allSummaries.every((summary) => summary.tags.length > 0),
       "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
@@ -197,6 +197,16 @@ void describe("MarkdownKnowledgeRepository", () => {
         expectedCount: 5,
         expectedClassification: "Software Design & Modeling",
       },
+      {
+        slug: "anti-slop-guardrails",
+        expectedCount: 3,
+        expectedClassification: "Coding & Complexity Standard",
+      },
+      {
+        slug: "secure-coding-and-metrics",
+        expectedCount: 5,
+        expectedClassification: "Security & Metrics Practice",
+      },
     ];
 
     let totalPatternCount = 0;
@@ -213,7 +223,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 102);
+    assert.equal(totalPatternCount, 110);
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("design"),
       "software-design-and-modeling",
@@ -230,6 +240,21 @@ void describe("MarkdownKnowledgeRepository", () => {
     );
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("coupling"), "engineering-principles");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("cohesion"), "engineering-principles");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("security"),
+      "secure-coding-and-metrics",
+    );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("owasp"), "secure-coding-and-metrics");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("metrics"), "secure-coding-and-metrics");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("complexity"),
+      "secure-coding-and-metrics",
+    );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("review"), "secure-coding-and-metrics");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("code-review"),
+      "secure-coding-and-metrics",
+    );
   });
 
   void it("allows later knowledge directories to override built-in slugs and add custom guides", async () => {
@@ -272,7 +297,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 31);
+      assert.equal(summaries.length, 32);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });

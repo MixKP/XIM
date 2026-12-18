@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
+import ts from "typescript";
+import { codeMetricsService } from "../src/domain/class/code-metrics-service.js";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const SRC_ROOT = path.join(PACKAGE_ROOT, "src");
@@ -14,6 +16,9 @@ const MCP_ROOT = path.join(SRC_ROOT, "mcp");
 const KNOWLEDGE_ROOT = path.join(PACKAGE_ROOT, "knowledge");
 
 const MAX_SOURCE_FILE_LINES = 650;
+const MAX_FUNCTION_PARAMETERS = 5;
+const MAX_CONTROL_FLOW_NESTING = 4;
+const MAX_MCCABE_COMPLEXITY = 20;
 
 const ALLOWED_SRC_ROOT_FILES: ReadonlySet<string> = new Set(["bin.ts", "index.ts"]);
 const ALLOWED_SRC_ROOT_DIRS: ReadonlySet<string> = new Set(["adapters", "cli", "domain", "mcp"]);
@@ -406,5 +411,134 @@ void describe("Architectural & role-folder conformance (Hexagonal + model/reposi
         `${relPath} must have strictly 1 export statement (its singleton service object), found ${exportMatches.length}`,
       );
     }
+  });
+
+  void it("enforces Phase 3 software metrics (params <= 5, control-flow nesting <= 4, McCabe CC <= 20) across src/", async () => {
+    const allSourceFiles = await collectFilesRecursively(SRC_ROOT, ".ts");
+    const violations: string[] = [];
+
+    for (const filePath of allSourceFiles) {
+      const content = await readFile(filePath, "utf8");
+      const relPath = path.relative(PACKAGE_ROOT, filePath);
+      const metricViolations = codeMetricsService.analyzeCodeFileMetrics(relPath, content);
+      for (const metricViolation of metricViolations) {
+        violations.push(
+          `${relPath}:${metricViolation.lineNumber ?? 0} [${metricViolation.ruleId}] ${metricViolation.detail}`,
+        );
+      }
+      const sourceFile = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true);
+
+      const inspectFunction = (
+        fnNode:
+          | ts.MethodDeclaration
+          | ts.ConstructorDeclaration
+          | ts.FunctionDeclaration
+          | ts.ArrowFunction,
+        fnName: string,
+      ): void => {
+        const lineNumber =
+          sourceFile.getLineAndCharacterOfPosition(fnNode.getStart(sourceFile)).line + 1;
+        if (fnNode.parameters.length > MAX_FUNCTION_PARAMETERS) {
+          violations.push(
+            `${relPath}:${lineNumber} (${fnName}) has ${fnNode.parameters.length} parameters (max ${MAX_FUNCTION_PARAMETERS})`,
+          );
+        }
+
+        let cyclomaticComplexity = 1;
+        let maxNesting = 0;
+
+        const walk = (node: ts.Node, depth: number): void => {
+          if (
+            node !== fnNode &&
+            (ts.isFunctionDeclaration(node) ||
+              ts.isArrowFunction(node) ||
+              ts.isMethodDeclaration(node) ||
+              ts.isFunctionExpression(node))
+          ) {
+            return;
+          }
+
+          let nextDepth = depth;
+          if (
+            ts.isIfStatement(node) ||
+            ts.isForStatement(node) ||
+            ts.isForInStatement(node) ||
+            ts.isForOfStatement(node) ||
+            ts.isWhileStatement(node) ||
+            ts.isDoStatement(node) ||
+            ts.isCaseClause(node) ||
+            ts.isCatchClause(node) ||
+            ts.isConditionalExpression(node)
+          ) {
+            cyclomaticComplexity += 1;
+          }
+
+          if (
+            ts.isIfStatement(node) ||
+            ts.isForStatement(node) ||
+            ts.isForInStatement(node) ||
+            ts.isForOfStatement(node) ||
+            ts.isWhileStatement(node) ||
+            ts.isDoStatement(node) ||
+            ts.isSwitchStatement(node) ||
+            ts.isTryStatement(node)
+          ) {
+            const isElseIf =
+              ts.isIfStatement(node) &&
+              ts.isIfStatement(node.parent) &&
+              node.parent.elseStatement === node;
+            if (!isElseIf) {
+              nextDepth = depth + 1;
+              if (nextDepth > maxNesting) {
+                maxNesting = nextDepth;
+              }
+            }
+          }
+
+          if (
+            ts.isBinaryExpression(node) &&
+            (node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
+              node.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+          ) {
+            cyclomaticComplexity += 1;
+          }
+
+          ts.forEachChild(node, (child) => walk(child, nextDepth));
+        };
+
+        if (fnNode.body !== undefined) {
+          walk(fnNode.body, 0);
+        }
+
+        if (maxNesting > MAX_CONTROL_FLOW_NESTING) {
+          violations.push(
+            `${relPath}:${lineNumber} (${fnName}) has control-flow nesting ${maxNesting} (max ${MAX_CONTROL_FLOW_NESTING})`,
+          );
+        }
+        if (cyclomaticComplexity > MAX_MCCABE_COMPLEXITY) {
+          violations.push(
+            `${relPath}:${lineNumber} (${fnName}) has McCabe CC ${cyclomaticComplexity} (max ${MAX_MCCABE_COMPLEXITY})`,
+          );
+        }
+      };
+
+      const scan = (node: ts.Node): void => {
+        if (
+          ts.isMethodDeclaration(node) ||
+          ts.isConstructorDeclaration(node) ||
+          ts.isFunctionDeclaration(node)
+        ) {
+          const name = node.name !== undefined ? node.name.getText(sourceFile) : "constructor";
+          inspectFunction(node, name);
+        } else if (ts.isArrowFunction(node) && ts.isVariableDeclaration(node.parent)) {
+          inspectFunction(node, node.parent.name.getText(sourceFile));
+        }
+        ts.forEachChild(node, scan);
+      };
+
+      scan(sourceFile);
+    }
+
+    assert.deepEqual(violations, []);
   });
 });

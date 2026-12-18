@@ -85,14 +85,37 @@ const addUniqueEdge = (
   }
 };
 
+interface PolyglotEdgeScanContext {
+  readonly fileToNodeId: ReadonlyMap<string, string>;
+  readonly layerNameToFirstNodeId: ReadonlyMap<string, string>;
+  readonly edges: ArchitectureEdgeSpec[];
+  readonly seenEdges: Set<string>;
+}
+
+const extractDottedImportEdges = (
+  rawContent: string,
+  pattern: RegExp,
+  fromNodeId: string,
+  context: PolyglotEdgeScanContext,
+): void => {
+  pattern.lastIndex = 0;
+  let match: RegExpExecArray | null = pattern.exec(rawContent);
+  while (match !== null) {
+    for (const segment of (match[1] ?? "").toLowerCase().split(".")) {
+      const targetNodeId = context.layerNameToFirstNodeId.get(segment);
+      if (targetNodeId !== undefined) {
+        addUniqueEdge(context.edges, context.seenEdges, fromNodeId, targetNodeId);
+      }
+    }
+    match = pattern.exec(rawContent);
+  }
+};
+
 const extractPolyglotFileEdges = (
   filePath: string,
   rawContent: string,
   fromNodeId: string,
-  fileToNodeId: ReadonlyMap<string, string>,
-  layerNameToFirstNodeId: ReadonlyMap<string, string>,
-  edges: ArchitectureEdgeSpec[],
-  seenEdges: Set<string>,
+  context: PolyglotEdgeScanContext,
 ): void => {
   if (JS_FILE_EXTENSION_PATTERN.test(filePath)) {
     JS_IMPORT_PATTERN.lastIndex = 0;
@@ -100,9 +123,9 @@ const extractPolyglotFileEdges = (
     while (match !== null) {
       const specifier = match[1] ?? match[2] ?? "";
       if (specifier.startsWith(".")) {
-        const targetNodeId = resolveTargetNodeId(filePath, specifier, fileToNodeId);
+        const targetNodeId = resolveTargetNodeId(filePath, specifier, context.fileToNodeId);
         if (targetNodeId !== null) {
-          addUniqueEdge(edges, seenEdges, fromNodeId, targetNodeId);
+          addUniqueEdge(context.edges, context.seenEdges, fromNodeId, targetNodeId);
         }
       }
       match = JS_IMPORT_PATTERN.exec(rawContent);
@@ -114,9 +137,9 @@ const extractPolyglotFileEdges = (
     RUST_USE_PATTERN.lastIndex = 0;
     let match: RegExpExecArray | null = RUST_USE_PATTERN.exec(rawContent);
     while (match !== null) {
-      const targetNodeId = layerNameToFirstNodeId.get((match[1] ?? "").toLowerCase());
+      const targetNodeId = context.layerNameToFirstNodeId.get((match[1] ?? "").toLowerCase());
       if (targetNodeId !== undefined) {
-        addUniqueEdge(edges, seenEdges, fromNodeId, targetNodeId);
+        addUniqueEdge(context.edges, context.seenEdges, fromNodeId, targetNodeId);
       }
       match = RUST_USE_PATTERN.exec(rawContent);
     }
@@ -124,32 +147,12 @@ const extractPolyglotFileEdges = (
   }
 
   if (filePath.endsWith(".py")) {
-    PYTHON_IMPORT_PATTERN.lastIndex = 0;
-    let match: RegExpExecArray | null = PYTHON_IMPORT_PATTERN.exec(rawContent);
-    while (match !== null) {
-      for (const segment of (match[1] ?? "").toLowerCase().split(".")) {
-        const targetNodeId = layerNameToFirstNodeId.get(segment);
-        if (targetNodeId !== undefined) {
-          addUniqueEdge(edges, seenEdges, fromNodeId, targetNodeId);
-        }
-      }
-      match = PYTHON_IMPORT_PATTERN.exec(rawContent);
-    }
+    extractDottedImportEdges(rawContent, PYTHON_IMPORT_PATTERN, fromNodeId, context);
     return;
   }
 
   if (filePath.endsWith(".java")) {
-    JAVA_IMPORT_PATTERN.lastIndex = 0;
-    let match: RegExpExecArray | null = JAVA_IMPORT_PATTERN.exec(rawContent);
-    while (match !== null) {
-      for (const segment of (match[1] ?? "").toLowerCase().split(".")) {
-        const targetNodeId = layerNameToFirstNodeId.get(segment);
-        if (targetNodeId !== undefined) {
-          addUniqueEdge(edges, seenEdges, fromNodeId, targetNodeId);
-        }
-      }
-      match = JAVA_IMPORT_PATTERN.exec(rawContent);
-    }
+    extractDottedImportEdges(rawContent, JAVA_IMPORT_PATTERN, fromNodeId, context);
   }
 };
 
@@ -227,20 +230,18 @@ const scanLayeredSrcWorkspace = async (
 
   const edges: ArchitectureEdgeSpec[] = [];
   const seenEdges = new Set<string>();
+  const scanContext: PolyglotEdgeScanContext = {
+    fileToNodeId,
+    layerNameToFirstNodeId,
+    edges,
+    seenEdges,
+  };
 
   for (const [fromNodeId, files] of nodeFilesMap.entries()) {
     for (const filePath of files) {
       const rawContent = await directoryTechService.readTextIfExists(filePath);
       if (rawContent !== null) {
-        extractPolyglotFileEdges(
-          filePath,
-          rawContent,
-          fromNodeId,
-          fileToNodeId,
-          layerNameToFirstNodeId,
-          edges,
-          seenEdges,
-        );
+        extractPolyglotFileEdges(filePath, rawContent, fromNodeId, scanContext);
       }
     }
   }

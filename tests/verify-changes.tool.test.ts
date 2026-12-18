@@ -185,4 +185,152 @@ void describe("VerifyChangesTool (xim_verify_changes)", () => {
       await rm(repoDir, { recursive: true, force: true });
     }
   });
+
+  void it("detects Phase 3 OWASP secrets, dangerous execution, and BVA complexity metrics (file length, parameter count, nesting depth)", async () => {
+    const repoDir = await createTempRepoWithMainAndDev();
+    try {
+      const fakeAwsKey = `AKIA${"1234567890ABCDEF"}`;
+      const fakePemHeader = `-----BEGIN ${"RSA PRIVATE KEY-----"}`;
+      const fakeGhPat = `ghp_${"A".repeat(36)}`;
+      const evalSnippet = `${"ev"}al("1 + 1");`;
+      const newFnSnippet = `${"new"} Function("return 1")();`;
+      const shellOptionSnippet = `const opts = { ${"shell"}: true };`;
+      const interpExecSnippet = `${"ex"}ec(\`ls \${targetDir}\`);`;
+
+      await writeFile(
+        path.join(repoDir, "src", "insecure-secrets.ts"),
+        [
+          `export const awsKey = "${fakeAwsKey}";`,
+          `export const pem = "${fakePemHeader}";`,
+          `export const token = "${fakeGhPat}";`,
+        ].join("\n"),
+        "utf8",
+      );
+
+      await writeFile(
+        path.join(repoDir, "src", "dangerous-exec.ts"),
+        [
+          'const targetDir = ".";',
+          evalSnippet,
+          newFnSnippet,
+          shellOptionSnippet,
+          interpExecSnippet,
+          "void opts;",
+        ].join("\n"),
+        "utf8",
+      );
+
+      await writeFile(
+        path.join(repoDir, "src", "safe-regex-exec.ts"),
+        [
+          "const ID_PATTERN = /^id-(\\d+)$/;",
+          "export const parseId = (raw: string): string | null => {",
+          "  const match = ID_PATTERN.exec(raw);",
+          "  return match?.[1] ?? null;",
+          "};",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const exact650Lines = Array.from(
+        { length: 650 },
+        (_, index) => `export const a${index} = ${index};`,
+      ).join("\n");
+      const over651Lines = Array.from(
+        { length: 651 },
+        (_, index) => `export const b${index} = ${index};`,
+      ).join("\n");
+      await writeFile(path.join(repoDir, "src", "at-limit.ts"), exact650Lines, "utf8");
+      await writeFile(path.join(repoDir, "src", "over-limit.ts"), over651Lines, "utf8");
+
+      await writeFile(
+        path.join(repoDir, "src", "params-bva.ts"),
+        [
+          "export const okFiveParams = (a: number, b: number, c: number, d: number, e: number): number => {",
+          "  const sum = computeSixArgs(a, b, c, d, e, 1);",
+          "  return sum;",
+          "};",
+          "export const badSixParams = (a: number, b: number, c: number, d: number, e: number, f: number): number => {",
+          "  return a + b + c + d + e + f;",
+          "};",
+          "const computeSixArgs = (a: number, b: number, c: number, d: number, e: number): number => a + b + c + d + e;",
+        ].join("\n"),
+        "utf8",
+      );
+
+      await writeFile(
+        path.join(repoDir, "src", "nesting-bva.ts"),
+        [
+          "export const okFourLevels = (items: readonly number[]): number => {",
+          "  let total = 0;",
+          "  if (items.length > 0) {",
+          "    for (const item of items) {",
+          "      if (item > 0) {",
+          "        while (total < item) {",
+          "          const record = { nested: { value: item } };",
+          "          total += record.nested.value;",
+          "        }",
+          "      } else if (item < 0) {",
+          "        total -= item;",
+          "      }",
+          "    }",
+          "  }",
+          "  return total;",
+          "};",
+          "export const badFiveLevels = (items: readonly number[]): number => {",
+          "  let total = 0;",
+          "  if (items.length > 0) {",
+          "    for (const item of items) {",
+          "      if (item > 0) {",
+          "        while (total < item) {",
+          "          if (item > 10) {",
+          "            total += item;",
+          "          }",
+          "        }",
+          "      }",
+          "    }",
+          "  }",
+          "  return total;",
+          "};",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const verifier = new GitDiffVerifier();
+      const tool = new VerifyChangesTool(verifier);
+      const response = await tool.execute({ cwd: repoDir });
+      const text = response.content[0]?.text ?? "";
+
+      assert.equal(response.isError, true);
+      assert.match(text, /\(hardcoded-secret\) src\/insecure-secrets\.ts:1/);
+      assert.match(text, /\(hardcoded-secret\) src\/insecure-secrets\.ts:2/);
+      assert.match(text, /\(hardcoded-secret\) src\/insecure-secrets\.ts:3/);
+      assert.match(text, /\(dangerous-code-execution\) src\/dangerous-exec\.ts:2/);
+      assert.match(text, /\(dangerous-code-execution\) src\/dangerous-exec\.ts:3/);
+      assert.match(text, /\(dangerous-code-execution\) src\/dangerous-exec\.ts:4/);
+      assert.match(text, /\(dangerous-code-execution\) src\/dangerous-exec\.ts:5/);
+      assert.equal(text.includes("src/safe-regex-exec.ts"), false);
+
+      assert.equal(text.includes("src/at-limit.ts"), false);
+      assert.match(text, /\(excessive-file-length\) src\/over-limit\.ts/);
+      assert.match(text, /\(excessive-parameter-count\) src\/params-bva\.ts:5/);
+      assert.equal(text.includes("src/params-bva.ts:1"), false);
+      assert.equal(text.includes("src/params-bva.ts:2"), false);
+      assert.match(text, /\(deep-nesting-complexity\) src\/nesting-bva\.ts:23/);
+      assert.equal(text.includes("src/nesting-bva.ts:6"), false);
+
+      const commitTool = new CreateCommitTool(new GitCliGateway(TEST_WORKFLOW_CONFIG), verifier);
+      const blockedCommit = await commitTool.execute({
+        cwd: repoDir,
+        branch: "feat/blocked-secret",
+        type: "feat",
+        subject: "attempt commit with secret",
+        shouldVerifyChanges: true,
+      });
+      assert.equal(blockedCommit.isError, true);
+      assert.match(blockedCommit.content[0]?.text ?? "", /hardcoded-secret/);
+    } finally {
+      await rm(repoDir, { recursive: true, force: true });
+    }
+  });
 });

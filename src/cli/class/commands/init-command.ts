@@ -89,18 +89,9 @@ export class InitCommand implements CliCommand {
       const flags = InitOptions.fromArgs(args);
       const effectiveWorkspaceRoot = flags.getCwd() ?? this.workspaceRoot;
 
-      let detectedTargets: readonly string[] = [];
-      if (this.environmentChecker !== undefined) {
-        const audit = await this.environmentChecker.audit(this.packageRoot, this.homeDir);
-        process.stdout.write(`${environmentCheckService.formatEnvironmentAuditReport(audit)}\n`);
-        if (!audit.isReadyForSetup) {
-          const missingNames = audit.missingRequiredItems.map((item) => item.label).join(", ");
-          process.stderr.write(
-            `Setup aborted: missing required package(s): ${missingNames}. Install them first, then run 'xim setup' again.\n`,
-          );
-          return 1;
-        }
-        detectedTargets = audit.detectedClientTargets;
+      const detectedTargets = await this.runEnvironmentPrecheck();
+      if (detectedTargets === null) {
+        return 1;
       }
 
       const { config } = await this.configLoader.load(
@@ -115,38 +106,10 @@ export class InitCommand implements CliCommand {
         args.length === 0 && !flags.getIsDryRun() && this.prompter?.isInteractive === true;
 
       if (isGuidedMode && this.prompter !== undefined) {
-        const enabledTargets = Object.entries(config.targets)
-          .filter(([, targetConfig]) => targetConfig.enabled)
-          .map(([targetName]) => targetName);
-        const detectedSet = new Set(detectedTargets);
-        const editorChoices: PromptChoice<string>[] = enabledTargets.map((targetName) => ({
-          value: targetName,
-          label: targetName,
-          hint: detectedSet.has(targetName) ? "detected on this machine" : undefined,
-        }));
-        const defaultEditors =
-          detectedTargets.length > 0
-            ? detectedTargets.filter((name) => enabledTargets.includes(name))
-            : config.defaultTargets;
-
-        targetNames = await this.prompter.multiSelect({
-          message: "Which AI editor(s) do you want to connect to xim?",
-          choices: editorChoices,
-          defaultValues: defaultEditors.length > 0 ? defaultEditors : config.defaultTargets,
-        });
-
-        const scopeSelection = await this.prompter.select({
-          message: "Where should xim be installed?",
-          choices: INSTALL_SCOPE_CHOICES,
-          defaultIndex: 0,
-        });
-
-        if (scopeSelection === "project-portable") {
-          scope = "project";
-          resolvedMcpMode = "npx";
-        } else {
-          scope = "global";
-        }
+        const selection = await this.promptGuidedSelection(this.prompter, config, detectedTargets);
+        targetNames = selection.targetNames;
+        scope = selection.scope;
+        resolvedMcpMode = selection.resolvedMcpMode ?? resolvedMcpMode;
       }
 
       const { planned, skippedDisabled } = targetInstallPlannerService.planValidatedTargets(
@@ -214,5 +177,62 @@ export class InitCommand implements CliCommand {
       process.stderr.write(`Error: ${message}\n`);
       return 1;
     }
+  }
+
+  private async runEnvironmentPrecheck(): Promise<readonly string[] | null> {
+    if (this.environmentChecker === undefined) {
+      return [];
+    }
+    const audit = await this.environmentChecker.audit(this.packageRoot, this.homeDir);
+    process.stdout.write(`${environmentCheckService.formatEnvironmentAuditReport(audit)}\n`);
+    if (!audit.isReadyForSetup) {
+      const missingNames = audit.missingRequiredItems.map((item) => item.label).join(", ");
+      process.stderr.write(
+        `Setup aborted: missing required package(s): ${missingNames}. Install them first, then run 'xim setup' again.\n`,
+      );
+      return null;
+    }
+    return audit.detectedClientTargets;
+  }
+
+  private async promptGuidedSelection(
+    prompter: CliPrompter,
+    config: XimConfig,
+    detectedTargets: readonly string[],
+  ): Promise<{
+    readonly targetNames: readonly string[];
+    readonly scope: TargetScope;
+    readonly resolvedMcpMode?: InitMcpMode;
+  }> {
+    const enabledTargets = Object.entries(config.targets)
+      .filter(([, targetConfig]) => targetConfig.enabled)
+      .map(([targetName]) => targetName);
+    const detectedSet = new Set(detectedTargets);
+    const editorChoices: PromptChoice<string>[] = enabledTargets.map((targetName) => ({
+      value: targetName,
+      label: targetName,
+      hint: detectedSet.has(targetName) ? "detected on this machine" : undefined,
+    }));
+    const defaultEditors =
+      detectedTargets.length > 0
+        ? detectedTargets.filter((name) => enabledTargets.includes(name))
+        : config.defaultTargets;
+
+    const targetNames = await prompter.multiSelect({
+      message: "Which AI editor(s) do you want to connect to xim?",
+      choices: editorChoices,
+      defaultValues: defaultEditors.length > 0 ? defaultEditors : config.defaultTargets,
+    });
+
+    const scopeSelection = await prompter.select({
+      message: "Where should xim be installed?",
+      choices: INSTALL_SCOPE_CHOICES,
+      defaultIndex: 0,
+    });
+
+    if (scopeSelection === "project-portable") {
+      return { targetNames, scope: "project", resolvedMcpMode: "npx" };
+    }
+    return { targetNames, scope: "global" };
   }
 }

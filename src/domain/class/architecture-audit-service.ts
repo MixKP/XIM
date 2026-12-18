@@ -51,6 +51,29 @@ const canonicalizeCycleIds = (cycleIds: readonly string[]): readonly string[] =>
   return [...cycleIds.slice(minIndex), ...cycleIds.slice(0, minIndex)];
 };
 
+const buildCycleWarningIfNew = (
+  cycleIds: readonly string[],
+  fallbackLastId: string,
+  nodeMap: ReadonlyMap<string, ArchitectureNodeSpec>,
+  seenCycleKeys: Set<string>,
+): ArchitectureBoundaryWarning | null => {
+  const rotated = canonicalizeCycleIds(cycleIds);
+  const cycleKey = rotated.join("->");
+  if (seenCycleKeys.has(cycleKey)) {
+    return null;
+  }
+  seenCycleKeys.add(cycleKey);
+  const labels = rotated.map((id) => nodeMap.get(id)?.label ?? id);
+  const firstLabel = labels[0] ?? fallbackLastId;
+  const lastLabel = labels[labels.length - 1] ?? fallbackLastId;
+  const cycleChain = [...labels, firstLabel].join(" -> ");
+  return {
+    fromLabel: firstLabel,
+    toLabel: lastLabel,
+    message: `Circular dependency (ADP violation): Cycle detected across ${cycleChain}. Break the cycle via Dependency Inversion or event decoupling.`,
+  };
+};
+
 class ArchitectureAuditService {
   public auditArchitectureBoundaries(
     spec: ArchitectureDiagramSpec,
@@ -141,21 +164,17 @@ class ArchitectureAuditService {
           const neighborState = state.get(neighborId) ?? "unvisited";
           if (neighborState === "visiting") {
             const cycleStartIndex = path.indexOf(neighborId);
-            if (cycleStartIndex !== -1) {
-              const rotated = canonicalizeCycleIds(path.slice(cycleStartIndex));
-              const cycleKey = rotated.join("->");
-              if (!seenCycleKeys.has(cycleKey)) {
-                seenCycleKeys.add(cycleKey);
-                const labels = rotated.map((id) => nodeMap.get(id)?.label ?? id);
-                const firstLabel = labels[0] ?? neighborId;
-                const lastLabel = labels[labels.length - 1] ?? nodeId;
-                const cycleChain = [...labels, firstLabel].join(" -> ");
-                warnings.push({
-                  fromLabel: firstLabel,
-                  toLabel: lastLabel,
-                  message: `Circular dependency (ADP violation): Cycle detected across ${cycleChain}. Break the cycle via Dependency Inversion or event decoupling.`,
-                });
-              }
+            const warning =
+              cycleStartIndex !== -1
+                ? buildCycleWarningIfNew(
+                    path.slice(cycleStartIndex),
+                    nodeId,
+                    nodeMap,
+                    seenCycleKeys,
+                  )
+                : null;
+            if (warning !== null) {
+              warnings.push(warning);
             }
           } else if (neighborState === "unvisited") {
             visit(neighborId);

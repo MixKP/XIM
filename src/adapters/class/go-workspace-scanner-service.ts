@@ -25,6 +25,43 @@ const GO_WORKSPACE_ROOTS: readonly GoWorkspaceRootDef[] = [
   { dirName: "pkg", label: "Shared Packages (pkg)", kind: "module" },
 ];
 
+const recordMatchedGoImport = (
+  importedPath: string,
+  fromNodeId: string,
+  importPathToNodeId: ReadonlyMap<string, string>,
+  edges: ArchitectureEdgeSpec[],
+  seenEdges: Set<string>,
+): void => {
+  for (const [pkgImport, targetNodeId] of importPathToNodeId.entries()) {
+    const isMatchedTarget =
+      targetNodeId !== fromNodeId &&
+      (importedPath === pkgImport || importedPath.startsWith(`${pkgImport}/`));
+    if (!isMatchedTarget) {
+      continue;
+    }
+    const edgeKey = `${fromNodeId}->${targetNodeId}`;
+    if (!seenEdges.has(edgeKey)) {
+      seenEdges.add(edgeKey);
+      edges.push({ from: fromNodeId, to: targetNodeId });
+    }
+  }
+};
+
+const scanGoFileImports = (
+  content: string,
+  fromNodeId: string,
+  importPathToNodeId: ReadonlyMap<string, string>,
+  edges: ArchitectureEdgeSpec[],
+  seenEdges: Set<string>,
+): void => {
+  GO_IMPORT_STRING_PATTERN.lastIndex = 0;
+  let match: RegExpExecArray | null = GO_IMPORT_STRING_PATTERN.exec(content);
+  while (match !== null) {
+    recordMatchedGoImport(match[1] ?? "", fromNodeId, importPathToNodeId, edges, seenEdges);
+    match = GO_IMPORT_STRING_PATTERN.exec(content);
+  }
+};
+
 const scanGoWorkspace = async (
   workspaceRoot: string,
   projectName: string,
@@ -95,26 +132,8 @@ const scanGoWorkspace = async (
   for (const [fromNodeId, files] of nodeFilesMap.entries()) {
     for (const filePath of files) {
       const content = await directoryTechService.readTextIfExists(filePath);
-      if (content === null) {
-        continue;
-      }
-      GO_IMPORT_STRING_PATTERN.lastIndex = 0;
-      let match: RegExpExecArray | null = GO_IMPORT_STRING_PATTERN.exec(content);
-      while (match !== null) {
-        const importedPath = match[1] ?? "";
-        for (const [pkgImport, targetNodeId] of importPathToNodeId.entries()) {
-          if (
-            targetNodeId !== fromNodeId &&
-            (importedPath === pkgImport || importedPath.startsWith(`${pkgImport}/`))
-          ) {
-            const edgeKey = `${fromNodeId}->${targetNodeId}`;
-            if (!seenEdges.has(edgeKey)) {
-              seenEdges.add(edgeKey);
-              edges.push({ from: fromNodeId, to: targetNodeId });
-            }
-          }
-        }
-        match = GO_IMPORT_STRING_PATTERN.exec(content);
+      if (content !== null) {
+        scanGoFileImports(content, fromNodeId, importPathToNodeId, edges, seenEdges);
       }
     }
   }

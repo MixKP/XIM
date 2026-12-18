@@ -195,64 +195,10 @@ export class ScaffoldOptions extends BaseCliOptions {
   }
 
   protected override applyToken(token: string, scanner: CliArgScanner): void {
-    if (token === "--install") {
-      this.setShouldSkipInstall(false);
+    if (this.applyBooleanFlag(token)) {
       return;
     }
-    if (token === "--no-git") {
-      this.setShouldInitGit(false);
-      return;
-    }
-    if (token === "--dry-run") {
-      this.setIsDryRun(true);
-      return;
-    }
-    if (token === "--multi-repo") {
-      this.setTopology("multi-repo", true);
-      return;
-    }
-    if (token === "--name" || token === "-n") {
-      this.setProjectName(scanner.readRequiredValue(token));
-      return;
-    }
-    if (token === "--topology") {
-      this.setTopology(scanner.readRequiredValue(token), true);
-      return;
-    }
-    if (token === "--preset" || token === "-p") {
-      this.setPreset(scanner.readRequiredValue(token));
-      return;
-    }
-    if (token === "--template" || token === "-t") {
-      this.setTemplate(scanner.readRequiredValue(token));
-      return;
-    }
-    if (token === "--frontend" || token === "--fe") {
-      this.setFrontend(scanner.readRequiredValue(token));
-      return;
-    }
-    if (token === "--backend" || token === "--be") {
-      this.setBackend(scanner.readRequiredValue(token));
-      return;
-    }
-    if (token === "--pm") {
-      this.setPackageManager(scanner.readRequiredValue(token));
-      return;
-    }
-    if (token === "--module") {
-      this.setModuleName(scanner.readRequiredValue(token));
-      return;
-    }
-    if (token === "--member") {
-      this.addMemberFromSpec(scanner.readRequiredValue(token));
-      return;
-    }
-    if (token === "--cwd") {
-      this.setParentDir(scanner.readRequiredValue(token));
-      return;
-    }
-    if (token === "--config") {
-      this.setConfigPath(scanner.readRequiredValue(token));
+    if (this.applyValueFlag(token, scanner)) {
       return;
     }
     if (!token.startsWith("-")) {
@@ -260,6 +206,53 @@ export class ScaffoldOptions extends BaseCliOptions {
       return;
     }
     throw new Error(`Unknown option for 'xim create': ${token}`);
+  }
+
+  private applyBooleanFlag(token: string): boolean {
+    if (token === "--install") {
+      this.setShouldSkipInstall(false);
+      return true;
+    }
+    if (token === "--no-git") {
+      this.setShouldInitGit(false);
+      return true;
+    }
+    if (token === "--dry-run") {
+      this.setIsDryRun(true);
+      return true;
+    }
+    if (token === "--multi-repo") {
+      this.setTopology("multi-repo", true);
+      return true;
+    }
+    return false;
+  }
+
+  private applyValueFlag(token: string, scanner: CliArgScanner): boolean {
+    const handlers = new Map<string, (value: string) => void>([
+      ["--name", (value) => this.setProjectName(value)],
+      ["-n", (value) => this.setProjectName(value)],
+      ["--topology", (value) => this.setTopology(value, true)],
+      ["--preset", (value) => this.setPreset(value)],
+      ["-p", (value) => this.setPreset(value)],
+      ["--template", (value) => this.setTemplate(value)],
+      ["-t", (value) => this.setTemplate(value)],
+      ["--frontend", (value) => this.setFrontend(value)],
+      ["--fe", (value) => this.setFrontend(value)],
+      ["--backend", (value) => this.setBackend(value)],
+      ["--be", (value) => this.setBackend(value)],
+      ["--pm", (value) => this.setPackageManager(value)],
+      ["--module", (value) => this.setModuleName(value)],
+      ["--member", (value) => this.addMemberFromSpec(value)],
+      ["--cwd", (value) => this.setParentDir(value)],
+      ["--config", (value) => this.setConfigPath(value)],
+    ]);
+    const handler = handlers.get(token);
+    if (handler === undefined) {
+      return false;
+    }
+    handler(scanner.readRequiredValue(token));
+    return true;
   }
 
   protected override finalize(): void {
