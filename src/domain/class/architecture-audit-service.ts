@@ -1,6 +1,7 @@
 import type {
   ArchitectureBoundaryWarning,
   ArchitectureDiagramSpec,
+  ArchitectureLayerSpec,
   ArchitectureNodeKind,
   ArchitectureNodeSpec,
 } from "../model/architecture-diagram.js";
@@ -16,12 +17,48 @@ const OUTER_LAYER_KINDS: ReadonlySet<ArchitectureNodeKind> = new Set([
   "infra",
 ]);
 
+const CLIENT_OR_EXTERNAL_KINDS: ReadonlySet<ArchitectureNodeKind> = new Set([
+  "frontend",
+  "external",
+]);
+
+const DATA_STORE_KINDS: ReadonlySet<ArchitectureNodeKind> = new Set(["database", "cache"]);
+
+const HIGH_FAN_OUT_THRESHOLD = 6;
+
+type VisitState = "unvisited" | "visiting" | "done";
+
+const resolveEffectiveNodeKind = (
+  node: ArchitectureNodeSpec,
+  layerMap: ReadonlyMap<string, ArchitectureLayerSpec>,
+): ArchitectureNodeKind => {
+  const layer = node.layerId !== undefined ? layerMap.get(node.layerId) : undefined;
+  return layer?.kind ?? node.kind ?? "module";
+};
+
+const canonicalizeCycleIds = (cycleIds: readonly string[]): readonly string[] => {
+  if (cycleIds.length <= 1) {
+    return cycleIds;
+  }
+  let minIndex = 0;
+  for (let index = 1; index < cycleIds.length; index += 1) {
+    const candidate = cycleIds[index];
+    const currentMin = cycleIds[minIndex];
+    if (candidate !== undefined && currentMin !== undefined && candidate < currentMin) {
+      minIndex = index;
+    }
+  }
+  return [...cycleIds.slice(minIndex), ...cycleIds.slice(0, minIndex)];
+};
+
 class ArchitectureAuditService {
   public auditArchitectureBoundaries(
     spec: ArchitectureDiagramSpec,
   ): readonly ArchitectureBoundaryWarning[] {
     const layerMap = new Map(spec.layers.map((layer) => [layer.id, layer]));
     const nodeMap = new Map(spec.nodes.map((node) => [node.id, node]));
+    const adjacency = new Map<string, Set<string>>();
+    const seenDirectedEdges = new Set<string>();
     const warnings: ArchitectureBoundaryWarning[] = [];
 
     for (const edge of spec.edges) {
@@ -31,23 +68,129 @@ class ArchitectureAuditService {
         continue;
       }
 
-      const fromLayer = fromNode.layerId !== undefined ? layerMap.get(fromNode.layerId) : undefined;
-      const toLayer = toNode.layerId !== undefined ? layerMap.get(toNode.layerId) : undefined;
+      if (fromNode.id !== toNode.id) {
+        let targets = adjacency.get(fromNode.id);
+        if (targets === undefined) {
+          targets = new Set<string>();
+          adjacency.set(fromNode.id, targets);
+        }
+        targets.add(toNode.id);
+      }
 
-      const fromKind = fromLayer?.kind ?? fromNode.kind ?? "module";
-      const toKind = toLayer?.kind ?? toNode.kind ?? "module";
+      const directedKey = `${fromNode.id}->${toNode.id}`;
+      if (seenDirectedEdges.has(directedKey)) {
+        continue;
+      }
+      seenDirectedEdges.add(directedKey);
 
-      const isDomainToOuter = fromKind === "domain" && OUTER_LAYER_KINDS.has(toKind);
+      const fromKind = resolveEffectiveNodeKind(fromNode, layerMap);
+      const toKind = resolveEffectiveNodeKind(toNode, layerMap);
 
-      if (isDomainToOuter) {
+      if (fromKind === "domain" && OUTER_LAYER_KINDS.has(toKind)) {
         warnings.push({
           fromLabel: fromNode.label,
           toLabel: toNode.label,
           message: `Clean Architecture inversion: Domain component '${fromNode.label}' depends outward on '${toNode.label}' (${toKind}). Invert via a Domain port interface.`,
         });
       }
+
+      if (CLIENT_OR_EXTERNAL_KINDS.has(fromKind) && DATA_STORE_KINDS.has(toKind)) {
+        warnings.push({
+          fromLabel: fromNode.label,
+          toLabel: toNode.label,
+          message: `DFD trust-boundary violation: '${fromNode.label}' (${fromKind}) accesses data store '${toNode.label}' (${toKind}) directly without a mediating service/API process.`,
+        });
+      }
+
+      if (
+        DATA_STORE_KINDS.has(fromKind) &&
+        DATA_STORE_KINDS.has(toKind) &&
+        fromNode.id !== toNode.id
+      ) {
+        warnings.push({
+          fromLabel: fromNode.label,
+          toLabel: toNode.label,
+          message: `DFD data-store violation: Data store '${fromNode.label}' (${fromKind}) flows directly into data store '${toNode.label}' (${toKind}) without a mediating process or worker.`,
+        });
+      }
     }
 
+    warnings.push(...this.detectCircularDependencies(spec.nodes, nodeMap, adjacency));
+    warnings.push(...this.detectHighFanOutNodes(spec.nodes, adjacency));
+
+    return warnings;
+  }
+
+  private detectCircularDependencies(
+    nodes: readonly ArchitectureNodeSpec[],
+    nodeMap: ReadonlyMap<string, ArchitectureNodeSpec>,
+    adjacency: ReadonlyMap<string, ReadonlySet<string>>,
+  ): readonly ArchitectureBoundaryWarning[] {
+    const state = new Map<string, VisitState>();
+    const path: string[] = [];
+    const seenCycleKeys = new Set<string>();
+    const warnings: ArchitectureBoundaryWarning[] = [];
+
+    const visit = (nodeId: string): void => {
+      state.set(nodeId, "visiting");
+      path.push(nodeId);
+
+      const neighbors = adjacency.get(nodeId);
+      if (neighbors !== undefined) {
+        for (const neighborId of neighbors) {
+          const neighborState = state.get(neighborId) ?? "unvisited";
+          if (neighborState === "visiting") {
+            const cycleStartIndex = path.indexOf(neighborId);
+            if (cycleStartIndex !== -1) {
+              const rotated = canonicalizeCycleIds(path.slice(cycleStartIndex));
+              const cycleKey = rotated.join("->");
+              if (!seenCycleKeys.has(cycleKey)) {
+                seenCycleKeys.add(cycleKey);
+                const labels = rotated.map((id) => nodeMap.get(id)?.label ?? id);
+                const firstLabel = labels[0] ?? neighborId;
+                const lastLabel = labels[labels.length - 1] ?? nodeId;
+                const cycleChain = [...labels, firstLabel].join(" -> ");
+                warnings.push({
+                  fromLabel: firstLabel,
+                  toLabel: lastLabel,
+                  message: `Circular dependency (ADP violation): Cycle detected across ${cycleChain}. Break the cycle via Dependency Inversion or event decoupling.`,
+                });
+              }
+            }
+          } else if (neighborState === "unvisited") {
+            visit(neighborId);
+          }
+        }
+      }
+
+      path.pop();
+      state.set(nodeId, "done");
+    };
+
+    for (const node of nodes) {
+      if ((state.get(node.id) ?? "unvisited") === "unvisited") {
+        visit(node.id);
+      }
+    }
+
+    return warnings;
+  }
+
+  private detectHighFanOutNodes(
+    nodes: readonly ArchitectureNodeSpec[],
+    adjacency: ReadonlyMap<string, ReadonlySet<string>>,
+  ): readonly ArchitectureBoundaryWarning[] {
+    const warnings: ArchitectureBoundaryWarning[] = [];
+    for (const node of nodes) {
+      const targets = adjacency.get(node.id);
+      if (targets !== undefined && targets.size >= HIGH_FAN_OUT_THRESHOLD) {
+        warnings.push({
+          fromLabel: node.label,
+          toLabel: `${targets.size} components`,
+          message: `High Fan-Out coupling: '${node.label}' depends directly on ${targets.size} components (Fan-Out >= ${HIGH_FAN_OUT_THRESHOLD}). Decompose via a Facade, Mediator, or focused sub-modules.`,
+        });
+      }
+    }
     return warnings;
   }
 

@@ -63,7 +63,7 @@ const buildTddFeaturePrompt = (task: string, cwd?: string): string => {
     "",
     `1. Confirm unambiguous Functional + Non-Functional Requirements and Given-When-Then Acceptance Criteria (\`requirements-and-sdlc\`), then call \`xim_recommend_pattern\` with \`taskOrSmell\`${cwdInstruction} to resolve stack idioms, architecture, and YAGNI stop-rules.`,
     "2. Fetch recommended playbooks in one batch via `xim_get_knowledge` (or read `xim://playbooks/{slug}` resources).",
-    "3. For new systems or multi-layer architectural changes, generate a visual System Design diagram with `xim_design_architecture` (tagging nodes with `tech` SVG logos like `docker`, `go`, `rust`, `python`, `java`, `postgresql`, `redis`, `kafka`), wait for human review/edits via `xim arch`, and read back via `xim_read_architecture` before coding.",
+    "3. For new systems or multi-layer architectural changes, generate a visual System Design diagram with `xim_design_architecture` (tagging nodes with `tech` SVG logos like `docker`, `go`, `rust`, `python`, `java`, `postgresql`, `redis`, `kafka`), pair with a Mermaid `sequenceDiagram` or `stateDiagram-v2` when async/stateful flows are complex (`software-design-and-modeling`), wait for human review/edits via `xim arch`, and read back via `xim_read_architecture` before coding.",
     "4. Follow strict Red-Green-Refactor TDD: write a failing behavioral test first, implement minimal clean code, then refactor.",
     "5. Run `xim_verify_changes` and project quality gates (typecheck, lint, format, build, tests).",
     "6. Commit on a `feat/<kebab-name>` branch off `dev` via `xim_create_commit`, then merge into `dev` via `xim_merge_branch` (never merge into `main`).",
@@ -88,8 +88,8 @@ const buildArchitectureReviewPrompt = (scopeOrSmell: string, cwd?: string): stri
     `Perform a software engineering architecture and anti-slop audit for: ${scopeOrSmell}`,
     "",
     `1. Call \`xim_recommend_pattern\`${cwdInstruction} to identify applicable architecture, GoF patterns, and YAGNI stop-rules.`,
-    "2. Call `xim_read_architecture` (or `xim_design_architecture` if no diagram exists yet) to inspect layers, tech stack boundaries, and Clean Architecture inversion warnings.",
-    "3. Check layer boundaries, naming conventions, type safety, testability, and unnecessary abstractions.",
+    "2. Call `xim_read_architecture` (or `xim_design_architecture` if no diagram exists yet) to inspect layers, tech stack boundaries, Clean Architecture inversions, DFD trust-boundary/data-store violations, ADP cycles, and High Fan-Out (`>= 6`) warnings.",
+    "3. Check layer boundaries, 6-level Coupling / 7-level Cohesion smells (`engineering-principles`, `software-design-and-modeling`), naming conventions, type safety, testability, and unnecessary abstractions.",
     "4. Report concrete, prioritized findings with exact file paths and minimal refactoring steps.",
   ].join("\n");
 };

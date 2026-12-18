@@ -338,4 +338,55 @@ void describe("xim MCP tools", () => {
     const adrText = adrResponse.content[0]?.text ?? "";
     assert.match(adrText, /Lightweight Architecture Decision Record \(ADR\)/);
   });
+
+  void it("recommends Phase 2 Coupling/Cohesion, FOD vs OOD, DFD balancing, UML behavioral diagrams, and UI Golden Rules", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+
+    const couplingResponse = await tool.execute({
+      taskOrSmell: "boolean flag parameter control coupling stamp coupling global mutable state",
+    });
+    const couplingText = couplingResponse.content[0]?.text ?? "";
+    assert.match(
+      couplingText,
+      /Control, Stamp & Common Coupling Elimination \[Software Design Principle\]/,
+    );
+    assert.match(couplingText, /`engineering-principles`/);
+
+    const cohesionResponse = await tool.execute({
+      taskOrSmell:
+        "coincidental cohesion logical cohesion unrelated functions dumped in one module",
+    });
+    const cohesionText = cohesionResponse.content[0]?.text ?? "";
+    assert.match(cohesionText, /Functional Cohesion over Coincidental & Logical Cohesion/);
+
+    const fodOodResponse = await tool.execute({
+      taskOrSmell:
+        "function oriented design vs object oriented design stateless pipeline vs stateful class",
+    });
+    const fodOodText = fodOodResponse.content[0]?.text ?? "";
+    assert.match(
+      fodOodText,
+      /Function-Oriented vs Object-Oriented Design Selection \(FOD vs OOD\) \[Software Design & Modeling\]/,
+    );
+    assert.match(fodOodText, /`software-design-and-modeling`/);
+
+    const dfdResponse = await tool.execute({
+      taskOrSmell: "data flow diagram dfd balancing black hole miracle direct database access",
+    });
+    const dfdText = dfdResponse.content[0]?.text ?? "";
+    assert.match(dfdText, /Data Flow Diagram \(DFD Level 0\/1\) Balancing & Anomaly Audit/);
+
+    const umlResponse = await tool.execute({
+      taskOrSmell: "async multi-service race condition sequence diagram state machine lifecycle",
+    });
+    const umlText = umlResponse.content[0]?.text ?? "";
+    assert.match(umlText, /UML Behavioral Modeling \(Sequence & State Machine Diagrams\)/);
+
+    const uiResponse = await tool.execute({
+      taskOrSmell: "user interface cli ux memory load reversible dry-run consistency",
+    });
+    const uiText = uiResponse.content[0]?.text ?? "";
+    assert.match(uiText, /User Interface & CLI UX Golden Rules \(Mandel & Shneiderman\)/);
+  });
 });

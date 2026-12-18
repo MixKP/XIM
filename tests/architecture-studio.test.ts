@@ -385,4 +385,104 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
       await rm(tempWorkspace, { recursive: true, force: true });
     }
   });
+
+  void it("audits Phase 2 DFD data-store violations, ADP circular dependencies, and BVA Fan-Out coupling", () => {
+    const dfdAndCycleSpec: ArchitectureDiagramSpec = {
+      title: "DFD & Cycle Audit",
+      layers: [
+        { id: "ui", label: "Frontend", kind: "frontend" },
+        { id: "ext", label: "External", kind: "external" },
+        { id: "svc", label: "Services", kind: "api" },
+        { id: "data", label: "Storage", kind: "database" },
+      ],
+      nodes: [
+        { id: "web-ui", label: "Web UI", layerId: "ui", kind: "frontend" },
+        { id: "stripe-webhook", label: "Stripe Webhook", layerId: "ext", kind: "external" },
+        { id: "svc-a", label: "Order Service", layerId: "svc", kind: "api" },
+        { id: "svc-b", label: "Billing Service", layerId: "svc", kind: "api" },
+        { id: "svc-c", label: "Inventory Service", layerId: "svc", kind: "api" },
+        { id: "orders-db", label: "Orders DB", layerId: "data", kind: "database" },
+        { id: "session-redis", label: "Session Redis", kind: "cache" },
+      ],
+      edges: [
+        { from: "web-ui", to: "orders-db", label: "direct query" },
+        { from: "stripe-webhook", to: "session-redis", label: "direct write" },
+        { from: "orders-db", to: "session-redis", label: "direct sync" },
+        { from: "svc-a", to: "svc-b" },
+        { from: "svc-b", to: "svc-c" },
+        { from: "svc-c", to: "svc-a" },
+      ],
+    };
+
+    const warnings = architectureAuditService.auditArchitectureBoundaries(dfdAndCycleSpec);
+    const trustBoundaryWarnings = warnings.filter((warning) =>
+      /DFD trust-boundary violation/.test(warning.message),
+    );
+    const dataStoreWarnings = warnings.filter((warning) =>
+      /DFD data-store violation/.test(warning.message),
+    );
+    const cycleWarnings = warnings.filter((warning) =>
+      /Circular dependency \(ADP violation\)/.test(warning.message),
+    );
+
+    assert.equal(trustBoundaryWarnings.length, 2);
+    assert.equal(dataStoreWarnings.length, 1);
+    assert.equal(cycleWarnings.length, 1);
+
+    const boundedHubSpec: ArchitectureDiagramSpec = {
+      title: "Bounded Fan-Out (Max = 5)",
+      layers: [],
+      nodes: [
+        { id: "hub-5", label: "Coordinator 5", kind: "api" },
+        { id: "t1", label: "Target 1", kind: "domain" },
+        { id: "t2", label: "Target 2", kind: "domain" },
+        { id: "t3", label: "Target 3", kind: "domain" },
+        { id: "t4", label: "Target 4", kind: "domain" },
+        { id: "t5", label: "Target 5", kind: "domain" },
+      ],
+      edges: [
+        { from: "hub-5", to: "t1" },
+        { from: "hub-5", to: "t2" },
+        { from: "hub-5", to: "t3" },
+        { from: "hub-5", to: "t4" },
+        { from: "hub-5", to: "t5" },
+      ],
+    };
+
+    const boundedWarnings = architectureAuditService.auditArchitectureBoundaries(boundedHubSpec);
+    assert.equal(
+      boundedWarnings.filter((warning) => /High Fan-Out coupling/.test(warning.message)).length,
+      0,
+    );
+
+    const overloadedHubSpec: ArchitectureDiagramSpec = {
+      title: "Overloaded Fan-Out (Max + 1 = 6)",
+      layers: [],
+      nodes: [
+        { id: "hub-6", label: "God Orchestrator", kind: "api" },
+        { id: "t1", label: "Target 1", kind: "domain" },
+        { id: "t2", label: "Target 2", kind: "domain" },
+        { id: "t3", label: "Target 3", kind: "domain" },
+        { id: "t4", label: "Target 4", kind: "domain" },
+        { id: "t5", label: "Target 5", kind: "domain" },
+        { id: "t6", label: "Target 6", kind: "domain" },
+      ],
+      edges: [
+        { from: "hub-6", to: "t1" },
+        { from: "hub-6", to: "t1", label: "duplicate edge" },
+        { from: "hub-6", to: "t2" },
+        { from: "hub-6", to: "t3" },
+        { from: "hub-6", to: "t4" },
+        { from: "hub-6", to: "t5" },
+        { from: "hub-6", to: "t6" },
+      ],
+    };
+
+    const overloadedWarnings =
+      architectureAuditService.auditArchitectureBoundaries(overloadedHubSpec);
+    const fanOutWarnings = overloadedWarnings.filter((warning) =>
+      /High Fan-Out coupling.*6 components/.test(warning.message),
+    );
+    assert.equal(fanOutWarnings.length, 1);
+  });
 });
