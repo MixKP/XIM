@@ -5,17 +5,9 @@ import {
   formatScaffoldReceipt,
   FRIENDLY_STACK_NAMES,
   FRONTEND_STACK_CHOICES,
-  isPackageManager,
-  isScaffoldPreset,
-  isScaffoldTopology,
-  PACKAGE_MANAGERS,
   resolveBackendChoice,
-  resolveFriendlyStackShorthand,
   resolveFrontendChoice,
-  SCAFFOLD_PRESETS,
-  SCAFFOLD_TOPOLOGIES,
   type FullStackLayout,
-  type PackageManager,
   type ProjectScaffolderFactory,
   type ScaffoldMemberSpec,
   type ScaffoldPreset,
@@ -24,7 +16,7 @@ import {
 import type { ConfigLoader } from "../../domain/setup/config.js";
 import type { CliPrompter, PromptChoice } from "../../domain/setup/interactive-prompt.js";
 import type { CliCommand } from "../cli-command.js";
-import { readRequiredFlagValue } from "../cli-flag-reader.js";
+import { ScaffoldOptions } from "../options/scaffold.options.js";
 
 const PROJECT_MODE_CHOICES: readonly PromptChoice<
   "fullstack" | "frontend" | "backend" | "ts-clean"
@@ -76,181 +68,6 @@ const BACKEND_PROMPT_CHOICES: readonly PromptChoice<string>[] = BACKEND_STACK_CH
     label: choice.label,
   }),
 );
-
-interface ParsedScaffoldFlags {
-  readonly projectName?: string;
-  readonly topology: ScaffoldTopology;
-  readonly hasExplicitTopology: boolean;
-  readonly preset?: ScaffoldPreset;
-  readonly template?: string;
-  readonly frontend?: string;
-  readonly backend?: string;
-  readonly packageManager: PackageManager;
-  readonly moduleName?: string;
-  readonly members: readonly ScaffoldMemberSpec[];
-  readonly shouldSkipInstall: boolean;
-  readonly shouldInitGit: boolean;
-  readonly isDryRun: boolean;
-  readonly parentDir?: string;
-  readonly configPath?: string;
-}
-
-function parseMemberFlag(rawSpec: string): ScaffoldMemberSpec {
-  const parts = rawSpec.split(":");
-  const relativePath = parts[0]?.trim() ?? "";
-  const rawPreset = parts[1]?.trim() ?? "";
-  const rawTemplate = parts[2]?.trim();
-
-  if (relativePath.length === 0 || !isScaffoldPreset(rawPreset)) {
-    throw new Error(
-      `Invalid --member '${rawSpec}'. Expected '<relativePath>:<preset>[:<template>]' with preset in: ${SCAFFOLD_PRESETS.join(", ")}.`,
-    );
-  }
-
-  return {
-    relativePath,
-    preset: rawPreset,
-    template: rawTemplate !== undefined && rawTemplate.length > 0 ? rawTemplate : undefined,
-  };
-}
-
-function parseScaffoldFlags(args: readonly string[]): ParsedScaffoldFlags {
-  let projectName: string | undefined;
-  let topology: ScaffoldTopology = "single-repo";
-  let hasExplicitTopology = false;
-  let preset: ScaffoldPreset | undefined;
-  let template: string | undefined;
-  let frontend: string | undefined;
-  let backend: string | undefined;
-  let packageManager: PackageManager = "npm";
-  let moduleName: string | undefined;
-  const members: ScaffoldMemberSpec[] = [];
-  let shouldSkipInstall = true;
-  let shouldInitGit = true;
-  let isDryRun = false;
-  let parentDir: string | undefined;
-  let configPath: string | undefined;
-  const positionalArgs: string[] = [];
-
-  for (let index = 0; index < args.length; index += 1) {
-    const token = args[index];
-    if (token === "--install") {
-      shouldSkipInstall = false;
-    } else if (token === "--no-git") {
-      shouldInitGit = false;
-    } else if (token === "--dry-run") {
-      isDryRun = true;
-    } else if (token === "--multi-repo") {
-      topology = "multi-repo";
-      hasExplicitTopology = true;
-    } else if (token === "--name" || token === "-n") {
-      projectName = readRequiredFlagValue(args, index, token);
-      index += 1;
-    } else if (token === "--topology") {
-      const value = readRequiredFlagValue(args, index, token);
-      if (!isScaffoldTopology(value)) {
-        throw new Error(`--topology must be one of: ${SCAFFOLD_TOPOLOGIES.join(", ")}`);
-      }
-      topology = value;
-      hasExplicitTopology = true;
-      index += 1;
-    } else if (token === "--preset" || token === "-p") {
-      const value = readRequiredFlagValue(args, index, token);
-      if (!isScaffoldPreset(value)) {
-        throw new Error(`--preset must be one of: ${SCAFFOLD_PRESETS.join(", ")}`);
-      }
-      preset = value;
-      index += 1;
-    } else if (token === "--template" || token === "-t") {
-      template = readRequiredFlagValue(args, index, token);
-      index += 1;
-    } else if (token === "--frontend" || token === "--fe") {
-      frontend = readRequiredFlagValue(args, index, token);
-      index += 1;
-    } else if (token === "--backend" || token === "--be") {
-      backend = readRequiredFlagValue(args, index, token);
-      index += 1;
-    } else if (token === "--pm") {
-      const value = readRequiredFlagValue(args, index, token);
-      if (!isPackageManager(value)) {
-        throw new Error(`--pm must be one of: ${PACKAGE_MANAGERS.join(", ")}`);
-      }
-      packageManager = value;
-      index += 1;
-    } else if (token === "--module") {
-      moduleName = readRequiredFlagValue(args, index, token);
-      index += 1;
-    } else if (token === "--member") {
-      members.push(parseMemberFlag(readRequiredFlagValue(args, index, token)));
-      index += 1;
-    } else if (token === "--cwd") {
-      parentDir = readRequiredFlagValue(args, index, token);
-      index += 1;
-    } else if (token === "--config") {
-      configPath = readRequiredFlagValue(args, index, token);
-      index += 1;
-    } else if (token !== undefined && !token.startsWith("-")) {
-      positionalArgs.push(token);
-    } else {
-      throw new Error(`Unknown option for 'xim create': ${token}`);
-    }
-  }
-
-  let positionalStack: string | undefined;
-  if (projectName === undefined && positionalArgs.length > 0) {
-    projectName = positionalArgs[0];
-    positionalStack = positionalArgs[1];
-  } else if (positionalArgs.length > 0) {
-    positionalStack = positionalArgs[0];
-  }
-
-  if (positionalStack !== undefined) {
-    if (positionalStack.includes("+")) {
-      const [feRaw, beRaw, ...extra] = positionalStack.split("+");
-      if (!feRaw || !beRaw || extra.length > 0) {
-        throw new Error(
-          `Invalid full-stack expression '${positionalStack}'. Expected '<frontend>+<backend>' (e.g. 'react+nestjs').`,
-        );
-      }
-      frontend = frontend ?? feRaw;
-      backend = backend ?? beRaw;
-    } else {
-      const resolved = resolveFriendlyStackShorthand(positionalStack);
-      if (resolved === null) {
-        throw new Error(
-          `Unknown stack '${positionalStack}'. Try one of: ${FRIENDLY_STACK_NAMES.join(", ")} or '<frontend>+<backend>' (e.g. react+nestjs).`,
-        );
-      }
-      if (preset === undefined) {
-        preset = resolved.preset;
-      }
-      if (template === undefined && resolved.template !== undefined) {
-        template = resolved.template;
-      }
-      if (!hasExplicitTopology && resolved.topology !== undefined) {
-        topology = resolved.topology;
-      }
-    }
-  }
-
-  return {
-    projectName,
-    topology,
-    hasExplicitTopology,
-    preset,
-    template,
-    frontend,
-    backend,
-    packageManager,
-    moduleName,
-    members,
-    shouldSkipInstall,
-    shouldInitGit,
-    isDryRun,
-    parentDir,
-    configPath,
-  };
-}
 
 export class ScaffoldCommand implements CliCommand {
   public readonly name = "create";
@@ -310,7 +127,7 @@ export class ScaffoldCommand implements CliCommand {
 
   public async execute(args: readonly string[]): Promise<number> {
     try {
-      const flags = parseScaffoldFlags(args);
+      const flags = ScaffoldOptions.fromArgs(args);
       const isInteractive = this.prompter?.isInteractive === true;
 
       let projectName = flags.projectName;

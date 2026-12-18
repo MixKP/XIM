@@ -1,43 +1,7 @@
 import { formatMergeReceipt, type GitWorkflowGatewayFactory } from "../../domain/git/git-commit.js";
 import type { ConfigLoader } from "../../domain/setup/config.js";
 import type { CliCommand } from "../cli-command.js";
-import { readRequiredFlagValue } from "../cli-flag-reader.js";
-
-interface ParsedMergeFlags {
-  readonly branch?: string;
-  readonly shouldDeleteBranch: boolean;
-  readonly cwd?: string;
-  readonly configPath?: string;
-}
-
-function parseMergeFlags(args: readonly string[]): ParsedMergeFlags {
-  let branch: string | undefined;
-  let shouldDeleteBranch = false;
-  let cwd: string | undefined;
-  let configPath: string | undefined;
-
-  for (let index = 0; index < args.length; index += 1) {
-    const token = args[index];
-    if (token === "--delete-branch" || token === "-d") {
-      shouldDeleteBranch = true;
-    } else if (token === "--branch" || token === "-b") {
-      branch = readRequiredFlagValue(args, index, token);
-      index += 1;
-    } else if (token === "--cwd") {
-      cwd = readRequiredFlagValue(args, index, token);
-      index += 1;
-    } else if (token === "--config") {
-      configPath = readRequiredFlagValue(args, index, token);
-      index += 1;
-    } else if (token !== undefined && !token.startsWith("-") && branch === undefined) {
-      branch = token;
-    } else {
-      throw new Error(`Unknown option for 'xim merge': ${token}`);
-    }
-  }
-
-  return { branch, shouldDeleteBranch, cwd, configPath };
-}
+import { MergeOptions } from "../options/merge.options.js";
 
 export class MergeCommand implements CliCommand {
   public readonly name = "merge";
@@ -67,7 +31,7 @@ export class MergeCommand implements CliCommand {
 
   public async execute(args: readonly string[]): Promise<number> {
     try {
-      const flags = parseMergeFlags(args);
+      const flags = MergeOptions.fromArgs(args);
       const repoPath = flags.cwd ?? process.cwd();
       const { config } = await this.configLoader.load(flags.configPath, repoPath);
       const gateway = this.createGitGateway(config.gitWorkflow);

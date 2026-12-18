@@ -1,4 +1,5 @@
 import type { GitWorkflowConfig } from "../setup/config.js";
+import { extractPathBaseName } from "../shared/path-text.js";
 
 export const SCAFFOLD_TOPOLOGIES = [
   "single-repo",
@@ -139,12 +140,6 @@ export interface ProjectScaffolder {
 }
 
 export type ProjectScaffolderFactory = (workflowConfig: GitWorkflowConfig) => ProjectScaffolder;
-
-function extractPathBasename(targetPath: string): string {
-  const normalized = targetPath.replace(/[/\\]+$/, "");
-  const slashIndex = Math.max(normalized.lastIndexOf("/"), normalized.lastIndexOf("\\"));
-  return slashIndex === -1 ? normalized : normalized.slice(slashIndex + 1);
-}
 
 export interface StackChoiceDefinition {
   readonly id: string;
@@ -459,7 +454,7 @@ export function formatScaffoldReceipt(outcome: ScaffoldOutcome): string {
       ? outcome.gitRepos
           .map(
             (repo) =>
-              `${extractPathBasename(repo.repoPath)}:${repo.mainBranch}->${repo.activeBranch}@${repo.shortSha}`,
+              `${extractPathBaseName(repo.repoPath)}:${repo.mainBranch}->${repo.activeBranch}@${repo.shortSha}`,
           )
           .join(", ")
       : "none";

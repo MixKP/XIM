@@ -1,4 +1,5 @@
 import type { GitWorkflowConfig } from "../setup/config.js";
+import { extractPathBaseName } from "../shared/path-text.js";
 
 export const COMMIT_TYPES = [
   "feat",
@@ -165,17 +166,11 @@ const BLOCKED_SECRET_BASENAME_PATTERNS: readonly RegExp[] = [
   /^.*service-account.*\.json$/i,
 ];
 
-function extractBaseName(filePath: string): string {
-  const normalized = filePath.replace(/\\/g, "/");
-  const lastSlash = normalized.lastIndexOf("/");
-  return lastSlash === -1 ? normalized : normalized.slice(lastSlash + 1);
-}
-
 export function findBlockedSecretFiles(filePaths: readonly string[]): readonly string[] {
   const blocked: string[] = [];
 
   for (const filePath of filePaths) {
-    const baseName = extractBaseName(filePath);
+    const baseName = extractPathBaseName(filePath);
     if (SAFE_ENV_FILENAMES.has(baseName.toLowerCase())) {
       continue;
     }

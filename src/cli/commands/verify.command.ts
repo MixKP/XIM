@@ -4,7 +4,7 @@ import {
   type ChangeVerifier,
 } from "../../domain/verification/change-verification.js";
 import type { CliCommand } from "../cli-command.js";
-import { readRequiredFlagValue } from "../cli-flag-reader.js";
+import { VerifyOptions } from "../options/verify.options.js";
 
 export class VerifyCommand implements CliCommand {
   public readonly name = "check";
@@ -31,25 +31,12 @@ export class VerifyCommand implements CliCommand {
   }
 
   public async execute(args: readonly string[]): Promise<number> {
-    let shouldCheckStagedOnly = false;
-    let targetCwd: string | undefined;
-
     try {
-      for (let index = 0; index < args.length; index += 1) {
-        const token = args[index];
-        if (token === "--staged") {
-          shouldCheckStagedOnly = true;
-        } else if (token === "--cwd") {
-          targetCwd = readRequiredFlagValue(args, index, "--cwd");
-          index += 1;
-        } else {
-          throw new Error(`Unknown option for 'xim verify': ${token}`);
-        }
-      }
+      const options = VerifyOptions.fromArgs(args);
 
       const outcome = await this.verifier.verify({
-        repoPath: targetCwd ?? process.cwd(),
-        shouldCheckStagedOnly,
+        repoPath: options.targetCwd ?? process.cwd(),
+        shouldCheckStagedOnly: options.shouldCheckStagedOnly,
       });
 
       const receipt = formatVerificationReceipt(outcome);

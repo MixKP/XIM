@@ -1,3 +1,4 @@
+import { escapeHtmlFragment, escapeXml } from "../shared/xml-text.js";
 import {
   getArchitectureTechVisual,
   getKindFallbackVisual,
@@ -41,19 +42,6 @@ const DEFAULT_EDGE_STYLE =
 
 const DRAWIO_FILE_OPEN_TAG =
   '<mxfile host="xim" modified="2026-01-01T00:00:00.000Z" agent="xim" version="24.0.0">';
-
-function escapeXml(rawValue: string): string {
-  return rawValue
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function escapeHtmlFragment(rawValue: string): string {
-  return rawValue.replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
 
 function toSafeCellId(prefix: string, rawId: string): string {
   const cleaned = rawId

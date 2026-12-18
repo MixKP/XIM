@@ -8,61 +8,7 @@ import {
 import { parseDrawioXml } from "../../domain/architecture/drawio-xml-parser.js";
 import { renderDrawioXml } from "../../domain/architecture/drawio-xml-renderer.js";
 import type { CliCommand } from "../cli-command.js";
-import { readRequiredFlagValue } from "../cli-flag-reader.js";
-
-type ArchMode = "open" | "show" | "import";
-
-interface ParsedArchFlags {
-  readonly mode: ArchMode;
-  readonly filePath?: string;
-  readonly cwd?: string;
-  readonly port?: number;
-  readonly shouldOpenBrowser: boolean;
-  readonly shouldForceImport: boolean;
-}
-
-function parseArchFlags(args: readonly string[]): ParsedArchFlags {
-  let mode: ArchMode = "open";
-  let filePath: string | undefined;
-  let cwd: string | undefined;
-  let port: number | undefined;
-  let shouldOpenBrowser = true;
-  let shouldForceImport = false;
-
-  for (let index = 0; index < args.length; index += 1) {
-    const token = args[index];
-    if (token === "show" || token === "--show" || token === "--summary") {
-      mode = "show";
-    } else if (token === "import" || token === "--import" || token === "--scan") {
-      shouldForceImport = true;
-      if (token === "import") {
-        mode = "import";
-      }
-    } else if (token === "open") {
-      mode = "open";
-    } else if (token === "--no-open") {
-      shouldOpenBrowser = false;
-    } else if (token === "--file" || token === "-f") {
-      filePath = readRequiredFlagValue(args, index, token);
-      index += 1;
-    } else if (token === "--cwd") {
-      cwd = readRequiredFlagValue(args, index, "--cwd");
-      index += 1;
-    } else if (token === "--port" || token === "-p") {
-      const rawPort = readRequiredFlagValue(args, index, token);
-      const parsedPort = Number.parseInt(rawPort, 10);
-      if (!Number.isInteger(parsedPort) || parsedPort < 0 || parsedPort > 65535) {
-        throw new Error(`${token} must be an integer between 0 and 65535.`);
-      }
-      port = parsedPort;
-      index += 1;
-    } else {
-      throw new Error(`Unknown option for 'xim arch': ${token}`);
-    }
-  }
-
-  return { mode, filePath, cwd, port, shouldOpenBrowser, shouldForceImport };
-}
+import { ArchOptions } from "../options/arch.options.js";
 
 export class ArchCommand implements CliCommand {
   public readonly name = "arch";
@@ -111,7 +57,7 @@ export class ArchCommand implements CliCommand {
 
   public async execute(args: readonly string[]): Promise<number> {
     try {
-      const flags = parseArchFlags(args);
+      const flags = ArchOptions.fromArgs(args);
       const workspaceRoot = path.resolve(flags.cwd ?? process.cwd());
       const diagramFilePath = path.resolve(
         workspaceRoot,

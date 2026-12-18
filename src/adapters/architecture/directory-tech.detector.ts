@@ -1,9 +1,14 @@
 import type { Dirent } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import path from "node:path";
 import type { ArchitectureNodeKind } from "../../domain/architecture/architecture-types.js";
 import type { ArchitectureTechSlug } from "../../domain/architecture/architecture-tech-icons.js";
-import { isPlainRecord, pathExists } from "../system/filesystem-path.js";
+import {
+  isPlainRecord,
+  parseJsonObjectSafely,
+  pathExists,
+  readTextFileIfPresent,
+} from "../system/filesystem-path.js";
 
 export interface PackageDependencyInfo {
   readonly packageName: string | null;
@@ -130,40 +135,28 @@ export async function collectSourceFiles(
   return files;
 }
 
-export async function readTextIfExists(filePath: string): Promise<string | null> {
-  if (!(await pathExists(filePath))) {
-    return null;
-  }
-  try {
-    return await readFile(filePath, "utf8");
-  } catch {
-    return null;
-  }
-}
+export { readTextFileIfPresent as readTextIfExists } from "../system/filesystem-path.js";
 
 export async function readPackageDeps(dirPath: string): Promise<PackageDependencyInfo | null> {
-  const pkgPath = path.join(dirPath, "package.json");
-  if (!(await pathExists(pkgPath))) {
+  const rawPkg = await readTextFileIfPresent(path.join(dirPath, "package.json"));
+  if (rawPkg === null) {
     return null;
   }
 
-  try {
-    const parsed: unknown = JSON.parse(await readFile(pkgPath, "utf8"));
-    if (!isPlainRecord(parsed)) {
-      return null;
-    }
-    const packageName = typeof parsed["name"] === "string" ? parsed["name"] : null;
-    const deps: string[] = [];
-    for (const sectionName of PACKAGE_DEPENDENCY_SECTIONS) {
-      const section = parsed[sectionName];
-      if (isPlainRecord(section)) {
-        deps.push(...Object.keys(section));
-      }
-    }
-    return { packageName, dependencies: deps };
-  } catch {
+  const parsed = parseJsonObjectSafely(rawPkg);
+  if (parsed === null) {
     return null;
   }
+
+  const packageName = typeof parsed["name"] === "string" ? parsed["name"] : null;
+  const deps: string[] = [];
+  for (const sectionName of PACKAGE_DEPENDENCY_SECTIONS) {
+    const section = parsed[sectionName];
+    if (isPlainRecord(section)) {
+      deps.push(...Object.keys(section));
+    }
+  }
+  return { packageName, dependencies: deps };
 }
 
 export async function detectDirectoryTech(
@@ -176,17 +169,17 @@ export async function detectDirectoryTech(
     return "rust";
   }
 
-  const pomXml = await readTextIfExists(path.join(dirPath, "pom.xml"));
+  const pomXml = await readTextFileIfPresent(path.join(dirPath, "pom.xml"));
   const gradleFile =
-    (await readTextIfExists(path.join(dirPath, "build.gradle"))) ??
-    (await readTextIfExists(path.join(dirPath, "build.gradle.kts")));
+    (await readTextFileIfPresent(path.join(dirPath, "build.gradle"))) ??
+    (await readTextFileIfPresent(path.join(dirPath, "build.gradle.kts")));
   const javaManifest = pomXml ?? gradleFile;
   if (javaManifest !== null) {
     return SPRING_BOOT_PATTERN.test(javaManifest) ? "spring-boot" : "java";
   }
 
-  const pyProject = await readTextIfExists(path.join(dirPath, "pyproject.toml"));
-  const requirements = await readTextIfExists(path.join(dirPath, "requirements.txt"));
+  const pyProject = await readTextFileIfPresent(path.join(dirPath, "pyproject.toml"));
+  const requirements = await readTextFileIfPresent(path.join(dirPath, "requirements.txt"));
   const pythonManifest = pyProject ?? requirements;
   if (pythonManifest !== null) {
     return FASTAPI_PATTERN.test(pythonManifest) ? "fastapi" : "python";

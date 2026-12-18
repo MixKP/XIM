@@ -1,3 +1,4 @@
+import { stripHtmlTagsToText, unescapeXmlAndHtml, unescapeXmlOnce } from "../shared/xml-text.js";
 import {
   inferTechSlugFromText,
   normalizeTechSlug,
@@ -74,30 +75,6 @@ const NODE_KIND_TEXT_MATCHERS: ReadonlyArray<{
   { kind: "api", pattern: /\b(?:api|cli|mcp|controller|http|server|route|service|grpc|graphql)\b/ },
   { kind: "external", pattern: /\b(?:external|third-party|vendor|stripe|auth0)\b/ },
 ];
-
-function unescapeXmlOnce(rawValue: string): string {
-  return rawValue
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&");
-}
-
-function stripHtmlTagsToText(htmlValue: string): string {
-  const withoutLineBreaks = htmlValue
-    .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<\/(?:div|p|li|tr)>/gi, " ");
-
-  return unescapeXmlOnce(withoutLineBreaks.replace(/<[^>]+>/g, ""))
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function unescapeXmlAndHtml(rawValue: string): string {
-  return stripHtmlTagsToText(unescapeXmlOnce(rawValue));
-}
 
 function parseCellLabelAndSubtitle(rawXmlAttrValue: string): {
   readonly label: string;

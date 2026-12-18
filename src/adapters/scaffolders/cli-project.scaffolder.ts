@@ -10,7 +10,8 @@ import type {
   ScaffoldOutcome,
   ScaffoldRequest,
 } from "../../domain/scaffold/project-scaffold.js";
-import { isPlainRecord, pathExists } from "../system/filesystem-path.js";
+import { formatProcessOutputError } from "../shared/process-error.formatter.js";
+import { pathExists } from "../system/filesystem-path.js";
 import type {
   GeneratedFileSpec,
   PresetExecutionPlan,
@@ -57,20 +58,6 @@ interface CompositeScaffoldPlan {
   readonly gitRootsToInit: readonly string[];
 }
 
-function formatProcessFailure(error: unknown): string {
-  const stderr = isPlainRecord(error) && typeof error["stderr"] === "string" ? error["stderr"] : "";
-  const stdout = isPlainRecord(error) && typeof error["stdout"] === "string" ? error["stdout"] : "";
-  const lines = [stderr, stdout]
-    .join("\n")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-  if (lines.length > 0) {
-    return lines.slice(-15).join("\n");
-  }
-  return error instanceof Error ? error.message : String(error);
-}
-
 function runNonInteractiveProcess(
   cwd: string,
   binary: string,
@@ -92,7 +79,14 @@ function runNonInteractiveProcess(
       },
       (error, stdout, stderr) => {
         if (error !== null) {
-          reject(new Error(formatProcessFailure({ message: error.message, stdout, stderr })));
+          reject(
+            new Error(
+              formatProcessOutputError(
+                { message: error.message, stdout, stderr },
+                { maxLines: 15 },
+              ),
+            ),
+          );
           return;
         }
         resolve(stdout);

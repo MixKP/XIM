@@ -1,8 +1,13 @@
 import type { Dirent } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import path from "node:path";
 import type { DetectedStack, ProjectStackDetector } from "../../domain/knowledge/project-stack.js";
-import { isPlainRecord, pathExists } from "../system/filesystem-path.js";
+import {
+  isPlainRecord,
+  parseJsonObjectSafely,
+  pathExists,
+  readTextFileIfPresent,
+} from "../system/filesystem-path.js";
 
 const IGNORED_DIRECTORY_NAMES: ReadonlySet<string> = new Set([
   ".git",
@@ -92,22 +97,6 @@ function collectDependencyNames(pkgJson: Record<string, unknown>): ReadonlySet<s
   return names;
 }
 
-async function readTextIfPresent(filePath: string): Promise<string | null> {
-  if (!(await pathExists(filePath))) {
-    return null;
-  }
-  return readFile(filePath, "utf8");
-}
-
-function parseJsonSafely(rawText: string): Record<string, unknown> | null {
-  try {
-    const parsed: unknown = JSON.parse(rawText);
-    return isPlainRecord(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
 async function listChildDirectories(parentDir: string): Promise<readonly string[]> {
   let entries: Dirent[];
   try {
@@ -142,15 +131,15 @@ async function hasWorkspaceMarker(dirPath: string): Promise<boolean> {
     return true;
   }
 
-  const rawPkg = await readTextIfPresent(path.join(dirPath, "package.json"));
+  const rawPkg = await readTextFileIfPresent(path.join(dirPath, "package.json"));
   if (rawPkg !== null) {
-    const parsed = parseJsonSafely(rawPkg);
+    const parsed = parseJsonObjectSafely(rawPkg);
     if (parsed !== null && parsed["workspaces"] !== undefined) {
       return true;
     }
   }
 
-  const rawCargo = await readTextIfPresent(path.join(dirPath, "Cargo.toml"));
+  const rawCargo = await readTextFileIfPresent(path.join(dirPath, "Cargo.toml"));
   if (rawCargo !== null && rawCargo.includes("[workspace]")) {
     return true;
   }
@@ -255,12 +244,12 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
       signals.push(formatSignalLabel(workspaceRoot, scanDir, "tsconfig.json"));
     }
 
-    const rawPackageJson = await readTextIfPresent(path.join(scanDir, "package.json"));
+    const rawPackageJson = await readTextFileIfPresent(path.join(scanDir, "package.json"));
     if (rawPackageJson === null) {
       return;
     }
 
-    const parsedPackageJson = parseJsonSafely(rawPackageJson);
+    const parsedPackageJson = parseJsonObjectSafely(rawPackageJson);
     if (parsedPackageJson === null) {
       return;
     }
@@ -335,7 +324,7 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
     signals: string[],
   ): Promise<void> {
     for (const fileName of JAVA_MANIFEST_FILES) {
-      const content = await readTextIfPresent(path.join(scanDir, fileName));
+      const content = await readTextFileIfPresent(path.join(scanDir, fileName));
       if (content === null) {
         continue;
       }
@@ -359,7 +348,7 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
     signals: string[],
   ): Promise<void> {
     for (const fileName of PYTHON_MANIFEST_FILES) {
-      const content = await readTextIfPresent(path.join(scanDir, fileName));
+      const content = await readTextFileIfPresent(path.join(scanDir, fileName));
       if (content === null) {
         continue;
       }
@@ -380,7 +369,7 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
     frameworks: Set<string>,
     signals: string[],
   ): Promise<void> {
-    const content = await readTextIfPresent(path.join(scanDir, "go.mod"));
+    const content = await readTextFileIfPresent(path.join(scanDir, "go.mod"));
     if (content === null) {
       return;
     }
