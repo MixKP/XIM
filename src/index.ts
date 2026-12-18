@@ -128,6 +128,7 @@ export type {
   TextPromptRequest,
 } from "./domain/model/interactive-prompt.js";
 export { changeVerificationService } from "./domain/class/change-verification-service.js";
+export { codeMetricsService } from "./domain/class/code-metrics-service.js";
 export type { ChangeVerifier, ChangeVerifierFactory } from "./domain/interface/change-verifier.js";
 export type {
   ChangeViolation,

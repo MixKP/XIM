@@ -82,10 +82,11 @@ export class GitDiffVerifier implements ChangeVerifier {
     const inspectedFiles = new Set<string>();
     const rawViolations: ChangeViolation[] = [];
 
+    const shouldCheckStagedOnly = request.shouldCheckStagedOnly === true;
     const stagedDiff = await this.runGit(repoPath, ["diff", "--cached", "-U0", "--no-color"]);
     rawViolations.push(...parseUnifiedDiffViolations(stagedDiff, inspectedFiles));
 
-    if (request.shouldCheckStagedOnly !== true) {
+    if (!shouldCheckStagedOnly) {
       const unstagedDiff = await this.runGit(repoPath, ["diff", "-U0", "--no-color"]);
       rawViolations.push(...parseUnifiedDiffViolations(unstagedDiff, inspectedFiles));
 
@@ -95,6 +96,19 @@ export class GitDiffVerifier implements ChangeVerifier {
         rawViolations.push(...changeVerificationService.analyzeChangedFilePath(relativeFilePath));
         const fileViolations = await this.scanUntrackedFileContent(repoPath, relativeFilePath);
         rawViolations.push(...fileViolations);
+      }
+    }
+
+    for (const relativeFilePath of inspectedFiles) {
+      const fileContent = await this.readInspectedFileContent(
+        repoPath,
+        relativeFilePath,
+        shouldCheckStagedOnly,
+      );
+      if (fileContent !== null) {
+        rawViolations.push(
+          ...changeVerificationService.analyzeCodeFileMetrics(relativeFilePath, fileContent),
+        );
       }
     }
 
@@ -146,6 +160,24 @@ export class GitDiffVerifier implements ChangeVerifier {
       );
     }
     return violations;
+  }
+
+  private async readInspectedFileContent(
+    repoPath: string,
+    relativeFilePath: string,
+    shouldCheckStagedOnly: boolean,
+  ): Promise<string | null> {
+    try {
+      const content = shouldCheckStagedOnly
+        ? await this.runGit(repoPath, ["show", `:${relativeFilePath}`])
+        : await readFile(path.join(repoPath, relativeFilePath), "utf8");
+      if (Buffer.byteLength(content, "utf8") > MAX_UNTRACKED_FILE_BYTES) {
+        return null;
+      }
+      return content;
+    } catch {
+      return null;
+    }
   }
 
   private async runGit(repoPath: string, args: readonly string[]): Promise<string> {

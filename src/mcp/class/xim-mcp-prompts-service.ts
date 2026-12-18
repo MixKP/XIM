@@ -89,7 +89,7 @@ const buildArchitectureReviewPrompt = (scopeOrSmell: string, cwd?: string): stri
     "",
     `1. Call \`xim_recommend_pattern\`${cwdInstruction} to identify applicable architecture, GoF patterns, and YAGNI stop-rules.`,
     "2. Call `xim_read_architecture` (or `xim_design_architecture` if no diagram exists yet) to inspect layers, tech stack boundaries, Clean Architecture inversions, DFD trust-boundary/data-store violations, ADP cycles, and High Fan-Out (`>= 6`) warnings.",
-    "3. Check layer boundaries, 6-level Coupling / 7-level Cohesion smells (`engineering-principles`, `software-design-and-modeling`), naming conventions, type safety, testability, and unnecessary abstractions.",
+    "3. Check layer boundaries, 6-level Coupling / 7-level Cohesion smells (`engineering-principles`, `software-design-and-modeling`), Phase 3 complexity ceilings (`McCabe CC <= 20`, `nesting <= 4`, `params <= 5`, `file <= 650`), OWASP security boundaries (`secure-coding-and-metrics`), naming conventions, type safety, testability, and unnecessary abstractions.",
     "4. Report concrete, prioritized findings with exact file paths and minimal refactoring steps.",
   ].join("\n");
 };

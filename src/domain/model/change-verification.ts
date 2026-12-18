@@ -8,7 +8,12 @@ export type VerificationRuleId =
   | "unsafe-any-or-assertion"
   | "i-prefixed-interface"
   | "cli-adapter-import"
-  | "hexagonal-boundary-violation";
+  | "hexagonal-boundary-violation"
+  | "hardcoded-secret"
+  | "dangerous-code-execution"
+  | "excessive-file-length"
+  | "excessive-parameter-count"
+  | "deep-nesting-complexity";
 
 export interface ChangeViolation {
   readonly ruleId: VerificationRuleId;

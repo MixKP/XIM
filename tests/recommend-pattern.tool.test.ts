@@ -389,4 +389,56 @@ void describe("xim MCP tools", () => {
     const uiText = uiResponse.content[0]?.text ?? "";
     assert.match(uiText, /User Interface & CLI UX Golden Rules \(Mandel & Shneiderman\)/);
   });
+
+  void it("recommends Phase 3 complexity metrics, guard clauses, parameter objects, two-pass code review, and OWASP security rules", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+
+    const nestingResponse = await tool.execute({
+      taskOrSmell: "deeply nested if else arrow anti-pattern high cyclomatic complexity",
+    });
+    const nestingText = nestingResponse.content[0]?.text ?? "";
+    assert.match(
+      nestingText,
+      /Guard Clauses & Bounded Complexity \(Nesting <= 4, McCabe CC <= 20\) \[Coding & Complexity Standard\]/,
+    );
+    assert.match(nestingText, /`anti-slop-guardrails`/);
+
+    const paramsResponse = await tool.execute({
+      taskOrSmell: "long parameter list function taking 7 positional arguments",
+    });
+    const paramsText = paramsResponse.content[0]?.text ?? "";
+    assert.match(paramsText, /Parameter Objects over Long Parameter Lists \(<= 5 Parameters\)/);
+
+    const reviewResponse = await tool.execute({
+      taskOrSmell: "code review checklist large pull request static analysis",
+    });
+    const reviewText = reviewResponse.content[0]?.text ?? "";
+    assert.match(reviewText, /Two-Pass Code Review \(Automated Gates Before Human Logic Review\)/);
+
+    const injectionResponse = await tool.execute({
+      taskOrSmell: "sql injection command injection eval shell execution untrusted input",
+    });
+    const injectionText = injectionResponse.content[0]?.text ?? "";
+    assert.match(
+      injectionText,
+      /Injection & Dynamic Execution Prevention \(OWASP Parameterized Boundaries\) \[Security & Metrics Practice\]/,
+    );
+    assert.match(injectionText, /`secure-coding-and-metrics`/);
+
+    const ssrfResponse = await tool.execute({
+      taskOrSmell: "path traversal ssrf untrusted file path or webhook url",
+    });
+    const ssrfText = ssrfResponse.content[0]?.text ?? "";
+    assert.match(ssrfText, /Path Traversal & SSRF Containment/);
+
+    const metricsResponse = await tool.execute({
+      taskOrSmell: "halstead volume maintainability index software complexity metrics",
+    });
+    const metricsText = metricsResponse.content[0]?.text ?? "";
+    assert.match(
+      metricsText,
+      /Composite Maintainability Metrics \(McCabe CC, Halstead Volume & MI\)/,
+    );
+  });
 });

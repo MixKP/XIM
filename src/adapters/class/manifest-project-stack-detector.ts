@@ -152,6 +152,71 @@ const formatSignalLabel = (baseRoot: string, scanDir: string, detail: string): s
   return relative.length > 0 && !relative.startsWith("..") ? `${relative}/${detail}` : detail;
 };
 
+interface NodeEcosystemRule {
+  readonly packages: readonly string[];
+  readonly languageSlug?: string;
+  readonly frameworkSlug?: string;
+  readonly labelOrder?: readonly string[];
+}
+
+const NODE_ECOSYSTEM_RULES: readonly NodeEcosystemRule[] = [
+  {
+    packages: ["typescript"],
+    languageSlug: "typescript-best-practices",
+  },
+  {
+    packages: ["vue", "nuxt", "pinia", "vitepress", "@vuejs/core"],
+    frameworkSlug: "vue-best-practices",
+    labelOrder: ["vue"],
+  },
+  {
+    packages: ["@angular/core"],
+    languageSlug: "typescript-best-practices",
+    frameworkSlug: "angular-best-practices",
+  },
+  {
+    packages: ["react", "react-dom", "next", "@remix-run/react", "gatsby"],
+    frameworkSlug: "react-nextjs-best-practices",
+    labelOrder: ["next", "react"],
+  },
+  {
+    packages: ["@nestjs/core"],
+    languageSlug: "typescript-best-practices",
+    frameworkSlug: "nestjs-best-practices",
+  },
+  {
+    packages: ["hono", "@hono/node-server", "express", "fastify", "koa"],
+    frameworkSlug: "express-hono-best-practices",
+    labelOrder: ["hono", "fastify", "koa", "express"],
+  },
+];
+
+const applyNodeEcosystemRules = (
+  deps: ReadonlySet<string>,
+  languages: Set<string>,
+  frameworks: Set<string>,
+): readonly string[] => {
+  const matchedPackages: string[] = [];
+  for (const rule of NODE_ECOSYSTEM_RULES) {
+    const matchedDep = rule.packages.find((pkg) => deps.has(pkg));
+    if (matchedDep === undefined) {
+      continue;
+    }
+    if (rule.languageSlug !== undefined) {
+      languages.add(rule.languageSlug);
+    }
+    if (rule.frameworkSlug !== undefined) {
+      frameworks.add(rule.frameworkSlug);
+    }
+    const label =
+      rule.labelOrder?.find((candidate) => deps.has(candidate)) ??
+      rule.labelOrder?.[rule.labelOrder.length - 1] ??
+      matchedDep;
+    matchedPackages.push(label);
+  }
+  return matchedPackages;
+};
+
 export class ManifestProjectStackDetector implements ProjectStackDetector {
   public async detect(workspacePath: string): Promise<DetectedStack> {
     const languages = new Set<string>();
@@ -257,59 +322,7 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
     }
 
     const deps = collectDependencyNames(parsedPackageJson);
-    const matchedPackages: string[] = [];
-
-    if (deps.has("typescript")) {
-      languages.add("typescript-best-practices");
-      matchedPackages.push("typescript");
-    }
-    if (
-      deps.has("vue") ||
-      deps.has("nuxt") ||
-      deps.has("pinia") ||
-      deps.has("vitepress") ||
-      deps.has("@vuejs/core")
-    ) {
-      frameworks.add("vue-best-practices");
-      matchedPackages.push("vue");
-    }
-    if (deps.has("@angular/core")) {
-      frameworks.add("angular-best-practices");
-      languages.add("typescript-best-practices");
-      matchedPackages.push("@angular/core");
-    }
-    if (
-      deps.has("react") ||
-      deps.has("react-dom") ||
-      deps.has("next") ||
-      deps.has("@remix-run/react") ||
-      deps.has("gatsby")
-    ) {
-      frameworks.add("react-nextjs-best-practices");
-      matchedPackages.push(deps.has("next") ? "next" : "react");
-    }
-    if (deps.has("@nestjs/core")) {
-      frameworks.add("nestjs-best-practices");
-      languages.add("typescript-best-practices");
-      matchedPackages.push("@nestjs/core");
-    }
-    if (
-      deps.has("hono") ||
-      deps.has("@hono/node-server") ||
-      deps.has("express") ||
-      deps.has("fastify") ||
-      deps.has("koa")
-    ) {
-      frameworks.add("express-hono-best-practices");
-      const matchedName = deps.has("hono")
-        ? "hono"
-        : deps.has("fastify")
-          ? "fastify"
-          : deps.has("koa")
-            ? "koa"
-            : "express";
-      matchedPackages.push(matchedName);
-    }
+    const matchedPackages = applyNodeEcosystemRules(deps, languages, frameworks);
 
     if (matchedPackages.length > 0) {
       signals.push(

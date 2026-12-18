@@ -58,6 +58,12 @@ const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   "ui-design": "software-design-and-modeling",
   coupling: "engineering-principles",
   cohesion: "engineering-principles",
+  security: "secure-coding-and-metrics",
+  owasp: "secure-coding-and-metrics",
+  metrics: "secure-coding-and-metrics",
+  complexity: "secure-coding-and-metrics",
+  review: "secure-coding-and-metrics",
+  "code-review": "secure-coding-and-metrics",
 };
 
 class KnowledgeService {

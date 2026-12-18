@@ -1,4 +1,5 @@
 import type { ChangeViolation, VerifyChangesOutcome } from "../model/change-verification.js";
+import { codeMetricsService } from "./code-metrics-service.js";
 import { gitCommitService } from "./git-commit-service.js";
 import { pathTextService } from "./path-text-service.js";
 
@@ -35,6 +36,22 @@ const SUPPRESSION_PATTERNS: readonly RegExp[] = [
 
 const I_PREFIXED_INTERFACE_PATTERN = /^\s*(?:export\s+)?interface\s+I[A-Z][A-Za-z0-9]*/;
 const UNSAFE_ANY_OR_ASSERTION_PATTERN = /(?::\s*any\b|\bas\s+(?!const\b)[A-Z][A-Za-z0-9_]*)/;
+
+const HARDCODED_SECRET_PATTERNS: readonly RegExp[] = [
+  /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----/,
+  /\bAKIA[0-9A-Z]{16}\b/,
+  /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,}\b/,
+  /\bgithub_pat_[A-Za-z0-9_]{40,}\b/,
+  /\b(?:sk-(?:live|proj)-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{20,})\b/,
+];
+
+const DANGEROUS_EXECUTION_PATTERNS: readonly RegExp[] = [
+  /(?:^|[^.\w$])eval\s*\(/,
+  /\bnew\s+Function\s*\(/,
+  /\bshell\s*:\s*true\b/,
+  /\bshell\s*=\s*True\b/,
+  /(?:^|[^.\w$])exec(?:Sync)?\s*\(\s*`[^`]*\$\{/,
+];
 
 class ChangeVerificationService {
   public analyzeChangedFilePath(filePath: string): readonly ChangeViolation[] {
@@ -81,8 +98,30 @@ class ChangeVerificationService {
       });
     }
 
+    if (HARDCODED_SECRET_PATTERNS.some((pattern) => pattern.test(lineContent))) {
+      violations.push({
+        ruleId: "hardcoded-secret",
+        severity: "error",
+        filePath,
+        lineNumber,
+        detail:
+          "Hardcoded credential or private key detected; load secrets from environment or a secret manager.",
+      });
+    }
+
     if (!CODE_FILE_EXTENSION_PATTERN.test(normalizedPath)) {
       return violations;
+    }
+
+    if (DANGEROUS_EXECUTION_PATTERNS.some((pattern) => pattern.test(lineContent))) {
+      violations.push({
+        ruleId: "dangerous-code-execution",
+        severity: "error",
+        filePath,
+        lineNumber,
+        detail:
+          "Dangerous dynamic code execution or shell-injection pattern detected; use parameterized APIs or execFile argument arrays.",
+      });
     }
 
     const hasSuppression = SUPPRESSION_PATTERNS.some((pattern) => pattern.test(lineContent));
@@ -129,6 +168,10 @@ class ChangeVerificationService {
     }
 
     return violations;
+  }
+
+  public analyzeCodeFileMetrics(filePath: string, fileContent: string): readonly ChangeViolation[] {
+    return codeMetricsService.analyzeCodeFileMetrics(filePath, fileContent);
   }
 
   public hasErrorSeverityViolations(outcome: VerifyChangesOutcome): boolean {
