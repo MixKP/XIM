@@ -41,13 +41,13 @@ export class ListCommand implements CliCommand {
       return 1;
     }
 
-    const { config } = await this.configLoader.load(options.configPath);
+    const { config } = await this.configLoader.load(options.getConfigPath());
     const repository = this.createKnowledgeRepository(config);
     const summaries = await repository.findSummaries({
-      query: options.query,
-      category: options.category,
-      tag: options.tag,
-      onlyCore: options.isCoreOnly,
+      query: options.getQuery(),
+      category: options.getCategory(),
+      tag: options.getTag(),
+      onlyCore: options.getIsCoreOnly(),
     });
 
     if (summaries.length === 0) {

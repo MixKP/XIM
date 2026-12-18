@@ -32,14 +32,14 @@ export class MergeCommand implements CliCommand {
   public async execute(args: readonly string[]): Promise<number> {
     try {
       const flags = MergeOptions.fromArgs(args);
-      const repoPath = flags.cwd ?? process.cwd();
-      const { config } = await this.configLoader.load(flags.configPath, repoPath);
+      const repoPath = flags.getCwd() ?? process.cwd();
+      const { config } = await this.configLoader.load(flags.getConfigPath(), repoPath);
       const gateway = this.createGitGateway(config.gitWorkflow);
 
       const outcome = await gateway.mergeIntoDev({
         repoPath,
-        branch: flags.branch,
-        shouldDeleteBranch: flags.shouldDeleteBranch,
+        branch: flags.getBranch(),
+        shouldDeleteBranch: flags.getShouldDeleteBranch(),
       });
 
       const receipt = formatMergeReceipt(outcome);

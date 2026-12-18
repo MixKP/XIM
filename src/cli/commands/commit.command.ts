@@ -44,20 +44,21 @@ export class CommitCommand implements CliCommand {
   public async execute(args: readonly string[]): Promise<number> {
     try {
       const flags = CommitOptions.fromArgs(args);
-      const repoPath = flags.cwd ?? process.cwd();
-      const { config } = await this.configLoader.load(flags.configPath, repoPath);
+      const repoPath = flags.getCwd() ?? process.cwd();
+      const { config } = await this.configLoader.load(flags.getConfigPath(), repoPath);
       const gateway = this.createGitGateway(config.gitWorkflow);
+      const selectedFiles = flags.getFiles();
 
       const outcome = await gateway.commit({
         repoPath,
-        type: flags.type,
-        scope: flags.scope,
-        subject: flags.subject,
-        body: flags.body,
-        footer: flags.footer,
-        isBreaking: flags.isBreaking,
-        branch: flags.branch,
-        files: flags.files.length > 0 ? flags.files : undefined,
+        type: flags.getType(),
+        scope: flags.getScope(),
+        subject: flags.getSubject(),
+        body: flags.getBody(),
+        footer: flags.getFooter(),
+        isBreaking: flags.getIsBreaking(),
+        branch: flags.getBranch(),
+        files: selectedFiles.length > 0 ? selectedFiles : undefined,
       });
 
       process.stdout.write(`${formatCommitReceipt(outcome)}\n`);

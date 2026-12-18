@@ -12,7 +12,8 @@ import {
   type ScaffoldPreset,
   type ScaffoldTopology,
 } from "../../domain/scaffold/project-scaffold.js";
-import { CliArgScanner } from "../shared/cli-arg-scanner.js";
+import type { CliArgScanner } from "../shared/cli-arg-scanner.js";
+import { BaseCliOptions } from "./base-cli.options.js";
 
 function parseMemberFlag(rawSpec: string): ScaffoldMemberSpec {
   const parts = rawSpec.split(":");
@@ -33,187 +34,244 @@ function parseMemberFlag(rawSpec: string): ScaffoldMemberSpec {
   };
 }
 
-export class ScaffoldOptions {
-  #projectName: string | undefined;
-  #topology: ScaffoldTopology = "single-repo";
-  #hasExplicitTopology = false;
-  #preset: ScaffoldPreset | undefined;
-  #template: string | undefined;
-  #frontend: string | undefined;
-  #backend: string | undefined;
-  #packageManager: PackageManager = "npm";
-  #moduleName: string | undefined;
-  readonly #members: ScaffoldMemberSpec[] = [];
-  #shouldSkipInstall = true;
-  #shouldInitGit = true;
-  #isDryRun = false;
-  #parentDir: string | undefined;
-  #configPath: string | undefined;
+export class ScaffoldOptions extends BaseCliOptions {
+  private projectName: string | undefined;
+  private topology: ScaffoldTopology = "single-repo";
+  private hasExplicitTopology = false;
+  private preset: ScaffoldPreset | undefined;
+  private template: string | undefined;
+  private frontend: string | undefined;
+  private backend: string | undefined;
+  private packageManager: PackageManager = "npm";
+  private moduleName: string | undefined;
+  private readonly members: ScaffoldMemberSpec[] = [];
+  private shouldSkipInstall = true;
+  private shouldInitGit = true;
+  private isDryRun = false;
+  private parentDir: string | undefined;
+  private configPath: string | undefined;
+  private readonly positionalArgs: string[] = [];
 
-  public constructor(args: readonly string[]) {
-    const positionalArgs: string[] = [];
-    const scanner = new CliArgScanner(args);
-
-    while (scanner.hasMore) {
-      this.#applyToken(scanner.nextToken(), scanner, positionalArgs);
-    }
-
-    this.#applyPositionalArgs(positionalArgs);
+  public constructor(args: readonly string[] = []) {
+    super();
+    this.parseArgs(args);
   }
 
   public static fromArgs(args: readonly string[]): ScaffoldOptions {
     return new ScaffoldOptions(args);
   }
 
-  public get projectName(): string | undefined {
-    return this.#projectName;
+  public getProjectName(): string | undefined {
+    return this.projectName;
   }
 
-  public get topology(): ScaffoldTopology {
-    return this.#topology;
+  public setProjectName(projectName: string | undefined): void {
+    this.projectName = projectName;
   }
 
-  public get hasExplicitTopology(): boolean {
-    return this.#hasExplicitTopology;
+  public getTopology(): ScaffoldTopology {
+    return this.topology;
   }
 
-  public get preset(): ScaffoldPreset | undefined {
-    return this.#preset;
+  public setTopology(topology: string, isExplicit = true): void {
+    if (!isScaffoldTopology(topology)) {
+      throw new Error(`--topology must be one of: ${SCAFFOLD_TOPOLOGIES.join(", ")}`);
+    }
+    this.topology = topology;
+    if (isExplicit) {
+      this.hasExplicitTopology = true;
+    }
   }
 
-  public get template(): string | undefined {
-    return this.#template;
+  public getHasExplicitTopology(): boolean {
+    return this.hasExplicitTopology;
   }
 
-  public get frontend(): string | undefined {
-    return this.#frontend;
+  public setHasExplicitTopology(hasExplicitTopology: boolean): void {
+    this.hasExplicitTopology = hasExplicitTopology;
   }
 
-  public get backend(): string | undefined {
-    return this.#backend;
+  public getPreset(): ScaffoldPreset | undefined {
+    return this.preset;
   }
 
-  public get packageManager(): PackageManager {
-    return this.#packageManager;
+  public setPreset(preset: string | undefined): void {
+    if (preset !== undefined && !isScaffoldPreset(preset)) {
+      throw new Error(`--preset must be one of: ${SCAFFOLD_PRESETS.join(", ")}`);
+    }
+    this.preset = preset;
   }
 
-  public get moduleName(): string | undefined {
-    return this.#moduleName;
+  public getTemplate(): string | undefined {
+    return this.template;
   }
 
-  public get members(): readonly ScaffoldMemberSpec[] {
-    return this.#members;
+  public setTemplate(template: string | undefined): void {
+    this.template = template;
   }
 
-  public get shouldSkipInstall(): boolean {
-    return this.#shouldSkipInstall;
+  public getFrontend(): string | undefined {
+    return this.frontend;
   }
 
-  public get shouldInitGit(): boolean {
-    return this.#shouldInitGit;
+  public setFrontend(frontend: string | undefined): void {
+    this.frontend = frontend;
   }
 
-  public get isDryRun(): boolean {
-    return this.#isDryRun;
+  public getBackend(): string | undefined {
+    return this.backend;
   }
 
-  public get parentDir(): string | undefined {
-    return this.#parentDir;
+  public setBackend(backend: string | undefined): void {
+    this.backend = backend;
   }
 
-  public get configPath(): string | undefined {
-    return this.#configPath;
+  public getPackageManager(): PackageManager {
+    return this.packageManager;
   }
 
-  #applyToken(token: string, scanner: CliArgScanner, positionalArgs: string[]): void {
+  public setPackageManager(packageManager: string): void {
+    if (!isPackageManager(packageManager)) {
+      throw new Error(`--pm must be one of: ${PACKAGE_MANAGERS.join(", ")}`);
+    }
+    this.packageManager = packageManager;
+  }
+
+  public getModuleName(): string | undefined {
+    return this.moduleName;
+  }
+
+  public setModuleName(moduleName: string | undefined): void {
+    this.moduleName = moduleName;
+  }
+
+  public getMembers(): readonly ScaffoldMemberSpec[] {
+    return this.members;
+  }
+
+  public setMembers(members: readonly ScaffoldMemberSpec[]): void {
+    this.members.splice(0, this.members.length, ...members);
+  }
+
+  public addMemberFromSpec(rawSpec: string): void {
+    this.members.push(parseMemberFlag(rawSpec));
+  }
+
+  public getShouldSkipInstall(): boolean {
+    return this.shouldSkipInstall;
+  }
+
+  public setShouldSkipInstall(shouldSkipInstall: boolean): void {
+    this.shouldSkipInstall = shouldSkipInstall;
+  }
+
+  public getShouldInitGit(): boolean {
+    return this.shouldInitGit;
+  }
+
+  public setShouldInitGit(shouldInitGit: boolean): void {
+    this.shouldInitGit = shouldInitGit;
+  }
+
+  public getIsDryRun(): boolean {
+    return this.isDryRun;
+  }
+
+  public setIsDryRun(isDryRun: boolean): void {
+    this.isDryRun = isDryRun;
+  }
+
+  public getParentDir(): string | undefined {
+    return this.parentDir;
+  }
+
+  public setParentDir(parentDir: string | undefined): void {
+    this.parentDir = parentDir;
+  }
+
+  public getConfigPath(): string | undefined {
+    return this.configPath;
+  }
+
+  public setConfigPath(configPath: string | undefined): void {
+    this.configPath = configPath;
+  }
+
+  protected override applyToken(token: string, scanner: CliArgScanner): void {
     if (token === "--install") {
-      this.#shouldSkipInstall = false;
+      this.setShouldSkipInstall(false);
       return;
     }
     if (token === "--no-git") {
-      this.#shouldInitGit = false;
+      this.setShouldInitGit(false);
       return;
     }
     if (token === "--dry-run") {
-      this.#isDryRun = true;
+      this.setIsDryRun(true);
       return;
     }
     if (token === "--multi-repo") {
-      this.#topology = "multi-repo";
-      this.#hasExplicitTopology = true;
+      this.setTopology("multi-repo", true);
       return;
     }
     if (token === "--name" || token === "-n") {
-      this.#projectName = scanner.readRequiredValue(token);
+      this.setProjectName(scanner.readRequiredValue(token));
       return;
     }
     if (token === "--topology") {
-      const value = scanner.readRequiredValue(token);
-      if (!isScaffoldTopology(value)) {
-        throw new Error(`--topology must be one of: ${SCAFFOLD_TOPOLOGIES.join(", ")}`);
-      }
-      this.#topology = value;
-      this.#hasExplicitTopology = true;
+      this.setTopology(scanner.readRequiredValue(token), true);
       return;
     }
     if (token === "--preset" || token === "-p") {
-      const value = scanner.readRequiredValue(token);
-      if (!isScaffoldPreset(value)) {
-        throw new Error(`--preset must be one of: ${SCAFFOLD_PRESETS.join(", ")}`);
-      }
-      this.#preset = value;
+      this.setPreset(scanner.readRequiredValue(token));
       return;
     }
     if (token === "--template" || token === "-t") {
-      this.#template = scanner.readRequiredValue(token);
+      this.setTemplate(scanner.readRequiredValue(token));
       return;
     }
     if (token === "--frontend" || token === "--fe") {
-      this.#frontend = scanner.readRequiredValue(token);
+      this.setFrontend(scanner.readRequiredValue(token));
       return;
     }
     if (token === "--backend" || token === "--be") {
-      this.#backend = scanner.readRequiredValue(token);
+      this.setBackend(scanner.readRequiredValue(token));
       return;
     }
     if (token === "--pm") {
-      const value = scanner.readRequiredValue(token);
-      if (!isPackageManager(value)) {
-        throw new Error(`--pm must be one of: ${PACKAGE_MANAGERS.join(", ")}`);
-      }
-      this.#packageManager = value;
+      this.setPackageManager(scanner.readRequiredValue(token));
       return;
     }
     if (token === "--module") {
-      this.#moduleName = scanner.readRequiredValue(token);
+      this.setModuleName(scanner.readRequiredValue(token));
       return;
     }
     if (token === "--member") {
-      this.#members.push(parseMemberFlag(scanner.readRequiredValue(token)));
+      this.addMemberFromSpec(scanner.readRequiredValue(token));
       return;
     }
     if (token === "--cwd") {
-      this.#parentDir = scanner.readRequiredValue(token);
+      this.setParentDir(scanner.readRequiredValue(token));
       return;
     }
     if (token === "--config") {
-      this.#configPath = scanner.readRequiredValue(token);
+      this.setConfigPath(scanner.readRequiredValue(token));
       return;
     }
     if (!token.startsWith("-")) {
-      positionalArgs.push(token);
+      this.positionalArgs.push(token);
       return;
     }
     throw new Error(`Unknown option for 'xim create': ${token}`);
   }
 
-  #applyPositionalArgs(positionalArgs: readonly string[]): void {
+  protected override finalize(): void {
     let positionalStack: string | undefined;
-    if (this.#projectName === undefined && positionalArgs.length > 0) {
-      this.#projectName = positionalArgs[0];
-      positionalStack = positionalArgs[1];
-    } else if (positionalArgs.length > 0) {
-      positionalStack = positionalArgs[0];
+    if (this.projectName === undefined && this.positionalArgs.length > 0) {
+      this.setProjectName(this.positionalArgs[0]);
+      positionalStack = this.positionalArgs[1];
+    } else if (this.positionalArgs.length > 0) {
+      positionalStack = this.positionalArgs[0];
     }
 
     if (positionalStack === undefined) {
@@ -227,8 +285,12 @@ export class ScaffoldOptions {
           `Invalid full-stack expression '${positionalStack}'. Expected '<frontend>+<backend>' (e.g. 'react+nestjs').`,
         );
       }
-      this.#frontend = this.#frontend ?? feRaw;
-      this.#backend = this.#backend ?? beRaw;
+      if (this.frontend === undefined) {
+        this.setFrontend(feRaw);
+      }
+      if (this.backend === undefined) {
+        this.setBackend(beRaw);
+      }
       return;
     }
 
@@ -238,14 +300,14 @@ export class ScaffoldOptions {
         `Unknown stack '${positionalStack}'. Try one of: ${FRIENDLY_STACK_NAMES.join(", ")} or '<frontend>+<backend>' (e.g. react+nestjs).`,
       );
     }
-    if (this.#preset === undefined) {
-      this.#preset = resolved.preset;
+    if (this.preset === undefined) {
+      this.setPreset(resolved.preset);
     }
-    if (this.#template === undefined && resolved.template !== undefined) {
-      this.#template = resolved.template;
+    if (this.template === undefined && resolved.template !== undefined) {
+      this.setTemplate(resolved.template);
     }
-    if (!this.#hasExplicitTopology && resolved.topology !== undefined) {
-      this.#topology = resolved.topology;
+    if (!this.hasExplicitTopology && resolved.topology !== undefined) {
+      this.setTopology(resolved.topology, false);
     }
   }
 }

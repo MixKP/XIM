@@ -41,9 +41,9 @@ export class DoctorCommand implements CliCommand {
       return 1;
     }
 
-    const workspaceRoot = options.targetCwd ?? process.cwd();
+    const workspaceRoot = options.getTargetCwd() ?? process.cwd();
     const { config, configSourcePath } = await this.configLoader.load(
-      options.configPath,
+      options.getConfigPath(),
       workspaceRoot,
     );
     const repository = this.createKnowledgeRepository(config);

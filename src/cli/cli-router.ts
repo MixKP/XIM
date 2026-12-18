@@ -88,7 +88,7 @@ export class CliRouter {
       return 1;
     }
 
-    if (this.#hasHelpFlag(restArgs)) {
+    if (this.hasHelpFlag(restArgs)) {
       this.printCommandHelp(matchedCommand);
       return 0;
     }
@@ -96,7 +96,7 @@ export class CliRouter {
     return matchedCommand.execute(restArgs);
   }
 
-  #hasHelpFlag(args: readonly string[]): boolean {
+  private hasHelpFlag(args: readonly string[]): boolean {
     for (const token of args) {
       if (token === "--") {
         return false;

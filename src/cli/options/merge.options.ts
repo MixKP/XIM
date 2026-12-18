@@ -1,48 +1,74 @@
-import { CliArgScanner } from "../shared/cli-arg-scanner.js";
+import type { CliArgScanner } from "../shared/cli-arg-scanner.js";
+import { BaseCliOptions } from "./base-cli.options.js";
 
-export class MergeOptions {
-  #branch: string | undefined;
-  #shouldDeleteBranch = false;
-  #cwd: string | undefined;
-  #configPath: string | undefined;
+export class MergeOptions extends BaseCliOptions {
+  private branch: string | undefined;
+  private shouldDeleteBranch = false;
+  private cwd: string | undefined;
+  private configPath: string | undefined;
 
-  public constructor(args: readonly string[]) {
-    const scanner = new CliArgScanner(args);
-    while (scanner.hasMore) {
-      const token = scanner.nextToken();
-      if (token === "--delete-branch" || token === "-d") {
-        this.#shouldDeleteBranch = true;
-      } else if (token === "--branch" || token === "-b") {
-        this.#branch = scanner.readRequiredValue(token);
-      } else if (token === "--cwd") {
-        this.#cwd = scanner.readRequiredValue(token);
-      } else if (token === "--config") {
-        this.#configPath = scanner.readRequiredValue(token);
-      } else if (!token.startsWith("-") && this.#branch === undefined) {
-        this.#branch = token;
-      } else {
-        throw new Error(`Unknown option for 'xim merge': ${token}`);
-      }
-    }
+  public constructor(args: readonly string[] = []) {
+    super();
+    this.parseArgs(args);
   }
 
   public static fromArgs(args: readonly string[]): MergeOptions {
     return new MergeOptions(args);
   }
 
-  public get branch(): string | undefined {
-    return this.#branch;
+  public getBranch(): string | undefined {
+    return this.branch;
   }
 
-  public get shouldDeleteBranch(): boolean {
-    return this.#shouldDeleteBranch;
+  public setBranch(branch: string | undefined): void {
+    this.branch = branch;
   }
 
-  public get cwd(): string | undefined {
-    return this.#cwd;
+  public getShouldDeleteBranch(): boolean {
+    return this.shouldDeleteBranch;
   }
 
-  public get configPath(): string | undefined {
-    return this.#configPath;
+  public setShouldDeleteBranch(shouldDeleteBranch: boolean): void {
+    this.shouldDeleteBranch = shouldDeleteBranch;
+  }
+
+  public getCwd(): string | undefined {
+    return this.cwd;
+  }
+
+  public setCwd(cwd: string | undefined): void {
+    this.cwd = cwd;
+  }
+
+  public getConfigPath(): string | undefined {
+    return this.configPath;
+  }
+
+  public setConfigPath(configPath: string | undefined): void {
+    this.configPath = configPath;
+  }
+
+  protected override applyToken(token: string, scanner: CliArgScanner): void {
+    if (token === "--delete-branch" || token === "-d") {
+      this.setShouldDeleteBranch(true);
+      return;
+    }
+    if (token === "--branch" || token === "-b") {
+      this.setBranch(scanner.readRequiredValue(token));
+      return;
+    }
+    if (token === "--cwd") {
+      this.setCwd(scanner.readRequiredValue(token));
+      return;
+    }
+    if (token === "--config") {
+      this.setConfigPath(scanner.readRequiredValue(token));
+      return;
+    }
+    if (!token.startsWith("-") && this.branch === undefined) {
+      this.setBranch(token);
+      return;
+    }
+    throw new Error(`Unknown option for 'xim merge': ${token}`);
   }
 }

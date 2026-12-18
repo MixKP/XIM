@@ -88,7 +88,7 @@ export class InitCommand implements CliCommand {
   public async execute(args: readonly string[]): Promise<number> {
     try {
       const flags = InitOptions.fromArgs(args);
-      const effectiveWorkspaceRoot = flags.cwd ?? this.workspaceRoot;
+      const effectiveWorkspaceRoot = flags.getCwd() ?? this.workspaceRoot;
 
       let detectedTargets: readonly string[] = [];
       if (this.environmentChecker !== undefined) {
@@ -104,13 +104,16 @@ export class InitCommand implements CliCommand {
         detectedTargets = audit.detectedClientTargets;
       }
 
-      const { config } = await this.configLoader.load(flags.configPath, effectiveWorkspaceRoot);
-      let scope: TargetScope = flags.scope ?? config.defaultScope;
-      let targetNames: readonly string[] = flags.targets ?? config.defaultTargets;
-      let resolvedMcpMode: InitMcpMode | undefined = flags.mcpMode;
+      const { config } = await this.configLoader.load(
+        flags.getConfigPath(),
+        effectiveWorkspaceRoot,
+      );
+      let scope: TargetScope = flags.getScope() ?? config.defaultScope;
+      let targetNames: readonly string[] = flags.getTargets() ?? config.defaultTargets;
+      let resolvedMcpMode: InitMcpMode | undefined = flags.getMcpMode();
 
       const isGuidedMode =
-        args.length === 0 && !flags.isDryRun && this.prompter?.isInteractive === true;
+        args.length === 0 && !flags.getIsDryRun() && this.prompter?.isInteractive === true;
 
       if (isGuidedMode && this.prompter !== undefined) {
         const enabledTargets = Object.entries(config.targets)
@@ -149,12 +152,12 @@ export class InitCommand implements CliCommand {
 
       const { planned, skippedDisabled } = planValidatedTargets(config, targetNames, scope);
 
-      if (flags.shouldInitConfig) {
+      if (flags.getShouldInitConfig()) {
         const destinationConfigPath = await this.configLoader.writeStarterConfig(
           effectiveWorkspaceRoot,
-          flags.isDryRun,
+          flags.getIsDryRun(),
         );
-        const prefix = flags.isDryRun ? "[dry-run] Would write" : "Created";
+        const prefix = flags.getIsDryRun() ? "[dry-run] Would write" : "Created";
         process.stdout.write(`${prefix} ${destinationConfigPath}\n`);
       }
 
@@ -184,7 +187,7 @@ export class InitCommand implements CliCommand {
           routerRuleMarkdownContent,
           workspaceRoot: effectiveWorkspaceRoot,
           homeDir: this.homeDir,
-          isDryRun: flags.isDryRun,
+          isDryRun: flags.getIsDryRun(),
         });
 
         const header = result.isDryRun
