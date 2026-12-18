@@ -9,7 +9,9 @@ import { McpAndSkillInstallerStrategy } from "./adapters/installers/mcp-and-skil
 import { JsonConfigLoader } from "./adapters/json-config.loader.js";
 import { ManifestProjectStackDetector } from "./adapters/manifest-project-stack.detector.js";
 import { MarkdownKnowledgeRepository } from "./adapters/markdown-knowledge.repository.js";
+import { ReadlineCliPrompter } from "./adapters/readline-cli.prompter.js";
 import { createDefaultScaffoldPresetRegistry } from "./adapters/scaffolders/scaffold-preset.registry.js";
+import { SystemEnvironmentChecker } from "./adapters/system-environment.checker.js";
 import { CliRouter } from "./cli/cli-router.js";
 import { CommitCommand } from "./cli/commands/commit.command.js";
 import { DoctorCommand } from "./cli/commands/doctor.command.js";
@@ -40,9 +42,17 @@ async function runCli(): Promise<void> {
   const createProjectScaffolder = (workflowConfig: GitWorkflowConfig): CliProjectScaffolder =>
     new CliProjectScaffolder(workflowConfig, scaffoldPresetRegistry);
   const changeVerifier = new GitDiffVerifier();
+  const environmentChecker = new SystemEnvironmentChecker();
+  const prompter = new ReadlineCliPrompter();
 
   const router = new CliRouter([
-    new InitCommand({ packageRoot, configLoader, installerRegistry }),
+    new InitCommand({
+      packageRoot,
+      configLoader,
+      installerRegistry,
+      environmentChecker,
+      prompter,
+    }),
     new McpCommand(
       configLoader,
       createKnowledgeRepository,
@@ -51,7 +61,7 @@ async function runCli(): Promise<void> {
       createProjectScaffolder,
       changeVerifier,
     ),
-    new ScaffoldCommand(configLoader, createProjectScaffolder),
+    new ScaffoldCommand(configLoader, createProjectScaffolder, prompter),
     new RecommendCommand(configLoader, createKnowledgeRepository, stackDetector),
     new VerifyCommand(changeVerifier),
     new CommitCommand(configLoader, createGitGateway),

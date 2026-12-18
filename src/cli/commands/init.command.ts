@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import type { CliPrompter, PromptChoice } from "../../domain/cli-prompt.js";
 import type {
   ConfigLoader,
   McpCommandConfig,
@@ -8,6 +9,10 @@ import type {
   TargetScope,
   XimConfig,
 } from "../../domain/config.js";
+import {
+  formatEnvironmentAuditReport,
+  type EnvironmentChecker,
+} from "../../domain/environment-check.js";
 import type { InstallerStrategyResolver } from "../../domain/installer.js";
 import type { CliCommand } from "../cli-command.js";
 import { readRequiredFlagValue } from "../cli-flag-reader.js";
@@ -16,6 +21,8 @@ export interface InitCommandOptions {
   readonly packageRoot: string;
   readonly configLoader: ConfigLoader;
   readonly installerRegistry: InstallerStrategyResolver;
+  readonly environmentChecker?: EnvironmentChecker;
+  readonly prompter?: CliPrompter;
   readonly workspaceRoot?: string;
   readonly homeDir?: string;
 }
@@ -185,6 +192,8 @@ export class InitCommand implements CliCommand {
   private readonly packageRoot: string;
   private readonly configLoader: ConfigLoader;
   private readonly installerRegistry: InstallerStrategyResolver;
+  private readonly environmentChecker?: EnvironmentChecker;
+  private readonly prompter?: CliPrompter;
   private readonly workspaceRoot: string;
   private readonly homeDir: string;
 
@@ -192,6 +201,8 @@ export class InitCommand implements CliCommand {
     this.packageRoot = options.packageRoot;
     this.configLoader = options.configLoader;
     this.installerRegistry = options.installerRegistry;
+    this.environmentChecker = options.environmentChecker;
+    this.prompter = options.prompter;
     this.workspaceRoot = options.workspaceRoot ?? process.cwd();
     this.homeDir = options.homeDir ?? os.homedir();
   }
@@ -200,9 +211,74 @@ export class InitCommand implements CliCommand {
     try {
       const flags = parseInitFlags(args);
       const effectiveWorkspaceRoot = flags.cwd ?? this.workspaceRoot;
+
+      let detectedTargets: readonly string[] = [];
+      if (this.environmentChecker !== undefined) {
+        const audit = await this.environmentChecker.audit(this.packageRoot, this.homeDir);
+        process.stdout.write(`${formatEnvironmentAuditReport(audit)}\n`);
+        if (!audit.isReadyForSetup) {
+          const missingNames = audit.missingRequiredItems.map((item) => item.label).join(", ");
+          process.stderr.write(
+            `Setup aborted: missing required package(s): ${missingNames}. Install them first, then run 'xim setup' again.\n`,
+          );
+          return 1;
+        }
+        detectedTargets = audit.detectedClientTargets;
+      }
+
       const { config } = await this.configLoader.load(flags.configPath, effectiveWorkspaceRoot);
-      const scope = flags.scope ?? config.defaultScope;
-      const targetNames = flags.targets ?? config.defaultTargets;
+      let scope: TargetScope = flags.scope ?? config.defaultScope;
+      let targetNames: readonly string[] = flags.targets ?? config.defaultTargets;
+      let resolvedMcpMode: "local-node" | "global-bin" | "npx" | undefined = flags.mcpMode;
+
+      const isGuidedMode =
+        args.length === 0 && !flags.isDryRun && this.prompter?.isInteractive === true;
+
+      if (isGuidedMode && this.prompter !== undefined) {
+        const enabledTargets = Object.entries(config.targets)
+          .filter(([, targetConfig]) => targetConfig.enabled)
+          .map(([targetName]) => targetName);
+        const detectedSet = new Set(detectedTargets);
+        const editorChoices: PromptChoice<string>[] = enabledTargets.map((targetName) => ({
+          value: targetName,
+          label: targetName,
+          hint: detectedSet.has(targetName) ? "detected on this machine" : undefined,
+        }));
+        const defaultEditors =
+          detectedTargets.length > 0
+            ? detectedTargets.filter((name) => enabledTargets.includes(name))
+            : config.defaultTargets;
+
+        targetNames = await this.prompter.multiSelect({
+          message: "Which AI editor(s) do you want to connect to xim?",
+          choices: editorChoices,
+          defaultValues: defaultEditors.length > 0 ? defaultEditors : config.defaultTargets,
+        });
+
+        const scopeSelection = await this.prompter.select({
+          message: "Where should xim be installed?",
+          choices: [
+            {
+              value: "project-portable" as const,
+              label: "This project (portable npx)",
+              hint: "recommended for team Git repos",
+            },
+            {
+              value: "global" as const,
+              label: "Global (all projects on this machine)",
+              hint: "personal machine setup",
+            },
+          ],
+          defaultIndex: 0,
+        });
+
+        if (scopeSelection === "project-portable") {
+          scope = "project";
+          resolvedMcpMode = "npx";
+        } else {
+          scope = "global";
+        }
+      }
 
       const { planned, skippedDisabled } = planValidatedTargets(config, targetNames, scope);
 
@@ -218,7 +294,7 @@ export class InitCommand implements CliCommand {
       const skillMarkdownContent = await readFile(skillTemplatePath, "utf8");
       const routerRuleMarkdownContent = await this.readOptionalRouterRule();
       const effectiveMcpCommand: McpCommandConfig =
-        flags.mcpMode !== undefined ? { mode: flags.mcpMode } : config.mcpCommand;
+        resolvedMcpMode !== undefined ? { mode: resolvedMcpMode } : config.mcpCommand;
       const effectiveConfig: XimConfig = {
         ...config,
         mcpCommand: effectiveMcpCommand,

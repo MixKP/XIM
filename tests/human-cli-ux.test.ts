@@ -136,7 +136,7 @@ void describe("Human-friendly CLI commands, shorthands, and xim help", () => {
       ]);
       assert.equal(nestDryRun, 0);
 
-      const defaultClean = await router.dispatch(["create", "demo-clean", "--cwd", tempDir]);
+      const defaultClean = await router.dispatch(["create", "demo-clean", "ts", "--cwd", tempDir]);
       assert.equal(defaultClean, 0);
       assert.equal(await pathIsReadable(path.join(tempDir, "demo-clean", "package.json")), true);
 

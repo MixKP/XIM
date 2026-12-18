@@ -146,6 +146,232 @@ function extractPathBasename(targetPath: string): string {
   return slashIndex === -1 ? normalized : normalized.slice(slashIndex + 1);
 }
 
+export interface StackChoiceDefinition {
+  readonly id: string;
+  readonly label: string;
+  readonly preset: ScaffoldPreset;
+  readonly template?: string;
+}
+
+export const FRONTEND_STACK_CHOICES = [
+  {
+    id: "react",
+    label: "React (Vite + TypeScript)",
+    preset: "vite",
+    template: "react-ts",
+  },
+  {
+    id: "vue",
+    label: "Vue 3 (Vite + TypeScript)",
+    preset: "vite",
+    template: "vue-ts",
+  },
+  {
+    id: "nextjs",
+    label: "Next.js (App Router + TypeScript)",
+    preset: "nextjs",
+  },
+  {
+    id: "angular",
+    label: "Angular (Strict Standalone)",
+    preset: "angular",
+  },
+  {
+    id: "svelte",
+    label: "Svelte (Vite + TypeScript)",
+    preset: "vite",
+    template: "svelte-ts",
+  },
+] as const satisfies readonly StackChoiceDefinition[];
+
+export type FrontendStackId = (typeof FRONTEND_STACK_CHOICES)[number]["id"];
+
+export const BACKEND_STACK_CHOICES = [
+  {
+    id: "nestjs",
+    label: "NestJS (TypeScript)",
+    preset: "nestjs",
+  },
+  {
+    id: "hono",
+    label: "Hono (TypeScript Node.js API)",
+    preset: "hono",
+    template: "nodejs",
+  },
+  {
+    id: "spring-boot",
+    label: "Spring Boot (Java 21)",
+    preset: "spring-boot",
+  },
+  {
+    id: "python",
+    label: "Python (uv / FastAPI-ready)",
+    preset: "python-uv",
+  },
+  {
+    id: "go",
+    label: "Go (go mod service)",
+    preset: "go-mod",
+  },
+  {
+    id: "rust",
+    label: "Rust (Cargo service)",
+    preset: "rust-cargo",
+  },
+  {
+    id: "ts",
+    label: "Clean TypeScript service (ts-clean)",
+    preset: "ts-clean",
+  },
+] as const satisfies readonly StackChoiceDefinition[];
+
+export type BackendStackId = (typeof BACKEND_STACK_CHOICES)[number]["id"];
+
+export type FullStackLayout = "monorepo" | "multi-repo";
+
+export interface FullStackScaffoldPlan {
+  readonly topology: FullStackLayout;
+  readonly preset?: ScaffoldPreset;
+  readonly members: readonly ScaffoldMemberSpec[];
+}
+
+const FRONTEND_ALIAS_TO_ID: Readonly<Record<string, FrontendStackId>> = {
+  react: "react",
+  "react-ts": "react",
+  vite: "react",
+  vue: "vue",
+  "vue-ts": "vue",
+  vue3: "vue",
+  next: "nextjs",
+  nextjs: "nextjs",
+  angular: "angular",
+  ng: "angular",
+  svelte: "svelte",
+  "svelte-ts": "svelte",
+};
+
+const BACKEND_ALIAS_TO_ID: Readonly<Record<string, BackendStackId>> = {
+  nest: "nestjs",
+  nestjs: "nestjs",
+  hono: "hono",
+  api: "hono",
+  spring: "spring-boot",
+  "spring-boot": "spring-boot",
+  java: "spring-boot",
+  python: "python",
+  py: "python",
+  uv: "python",
+  "python-uv": "python",
+  fastapi: "python",
+  go: "go",
+  golang: "go",
+  "go-mod": "go",
+  rust: "rust",
+  rs: "rust",
+  cargo: "rust",
+  "rust-cargo": "rust",
+  ts: "ts",
+  typescript: "ts",
+  node: "ts",
+  "ts-clean": "ts",
+};
+
+export function resolveFrontendChoice(rawInput: string): StackChoiceDefinition | null {
+  const mappedId = FRONTEND_ALIAS_TO_ID[rawInput.trim().toLowerCase()];
+  if (mappedId === undefined) {
+    return null;
+  }
+  return FRONTEND_STACK_CHOICES.find((choice) => choice.id === mappedId) ?? null;
+}
+
+export function resolveBackendChoice(rawInput: string): StackChoiceDefinition | null {
+  const mappedId = BACKEND_ALIAS_TO_ID[rawInput.trim().toLowerCase()];
+  if (mappedId === undefined) {
+    return null;
+  }
+  return BACKEND_STACK_CHOICES.find((choice) => choice.id === mappedId) ?? null;
+}
+
+export function buildFullStackScaffoldPlan(
+  frontendRaw: string,
+  backendRaw: string,
+  layout: FullStackLayout = "monorepo",
+): FullStackScaffoldPlan {
+  const frontendChoice = resolveFrontendChoice(frontendRaw);
+  if (frontendChoice === null) {
+    const validFrontend = FRONTEND_STACK_CHOICES.map((choice) => choice.id).join(", ");
+    throw new Error(
+      `Unknown frontend framework '${frontendRaw}'. Expected one of: ${validFrontend}`,
+    );
+  }
+
+  const backendChoice = resolveBackendChoice(backendRaw);
+  if (backendChoice === null) {
+    const validBackend = BACKEND_STACK_CHOICES.map((choice) => choice.id).join(", ");
+    throw new Error(`Unknown backend framework '${backendRaw}'. Expected one of: ${validBackend}`);
+  }
+
+  if (layout === "multi-repo") {
+    return {
+      topology: "multi-repo",
+      members: [
+        {
+          relativePath: "web",
+          preset: frontendChoice.preset,
+          template: frontendChoice.template,
+        },
+        {
+          relativePath: "api",
+          preset: backendChoice.preset,
+          template: backendChoice.template,
+        },
+      ],
+    };
+  }
+
+  return {
+    topology: "monorepo",
+    preset: "pnpm-monorepo",
+    members: [
+      {
+        relativePath: "apps/web",
+        preset: frontendChoice.preset,
+        template: frontendChoice.template,
+      },
+      {
+        relativePath: "apps/api",
+        preset: backendChoice.preset,
+        template: backendChoice.template,
+      },
+    ],
+  };
+}
+
+export function formatAvailableStacksCatalog(projectName: string = "my-app"): string {
+  const frontendList = FRONTEND_STACK_CHOICES.map(
+    (choice) => `  - ${choice.id.padEnd(12)} ${choice.label}`,
+  );
+  const backendList = BACKEND_STACK_CHOICES.map(
+    (choice) => `  - ${choice.id.padEnd(12)} ${choice.label}`,
+  );
+
+  return [
+    `Choose a stack for '${projectName}' (or run 'xim create ${projectName}' in an interactive terminal):`,
+    "",
+    "Frontend frameworks:",
+    ...frontendList,
+    "",
+    "Backend frameworks:",
+    ...backendList,
+    "",
+    "Full-Stack (Frontend + Backend together):",
+    `  xim create ${projectName} react+nestjs`,
+    `  xim create ${projectName} vue+spring-boot`,
+    `  xim create ${projectName} nextjs+python`,
+    `  xim create ${projectName} --frontend react --backend go --multi-repo`,
+  ].join("\n");
+}
+
 export interface FriendlyStackResolution {
   readonly topology?: ScaffoldTopology;
   readonly preset: ScaffoldPreset;

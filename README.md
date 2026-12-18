@@ -49,9 +49,11 @@ Run `xim help` for a categorized overview, or `xim help <command>` / `xim <comma
 ### Quick Examples
 
 ```bash
-xim create my-app react
-xim create my-api nestjs --pm pnpm
-xim create platform monorepo --member apps/web:vite:vue-ts --member apps/api:nestjs
+xim setup                              # Check required tools, then interactively pick editor & scope
+xim create my-app                      # Interactive wizard: Full-Stack (FE + BE), Frontend, or Backend
+xim create my-app react+nestjs         # One-line Full-Stack monorepo (apps/web + apps/api)
+xim create my-app vue+spring-boot --multi-repo
+xim create my-app react --pm pnpm
 xim ask "multiple payment providers" --full
 xim read typescript --section "Discriminated Unions"
 xim check
