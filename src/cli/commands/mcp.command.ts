@@ -19,8 +19,14 @@ import { readRequiredFlagValue } from "../cli-flag-reader.js";
 
 export class McpCommand implements CliCommand {
   public readonly name = "mcp";
-  public readonly description = "Run the xim Stdio MCP server";
+  public readonly group = "server" as const;
+  public readonly summary = "mcp [--config <path>]";
+  public readonly description = "Run the xim Stdio MCP server for AI clients";
   public readonly usage = "mcp [--config <path>]";
+  public readonly options = [
+    { flags: "--config <path>", description: "Use a custom xim.config.json file" },
+  ] as const;
+  public readonly examples = ["xim mcp"] as const;
 
   private readonly configLoader: ConfigLoader;
   private readonly createKnowledgeRepository: KnowledgeRepositoryFactory;

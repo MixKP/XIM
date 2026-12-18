@@ -5,9 +5,24 @@ import type { CliCommand } from "../cli-command.js";
 import { readRequiredFlagValue } from "../cli-flag-reader.js";
 
 export class GetCommand implements CliCommand {
-  public readonly name = "get";
-  public readonly description = "Print full or section-filtered markdown of a knowledge playbook";
-  public readonly usage = "get <slug> [--section <heading>] [--config <path>]";
+  public readonly name = "read";
+  public readonly aliases = ["get"] as const;
+  public readonly group = "guides" as const;
+  public readonly summary = "read <guide> [--section <topic>]";
+  public readonly description =
+    "Read a playbook or specific section (supports short names like 'vue')";
+  public readonly usage = "read <guide> [--section <heading>] [--raw] [--config <path>]";
+  public readonly options = [
+    { flags: "--section, -s <topic>", description: "Show only matching markdown section(s)" },
+    { flags: "--raw", description: "Include raw YAML frontmatter metadata" },
+    { flags: "--config <path>", description: "Use a custom xim.config.json file" },
+  ] as const;
+  public readonly examples = [
+    "xim read typescript",
+    'xim read typescript --section "Discriminated Unions"',
+    "xim read naming",
+    "xim get git-workflow --raw",
+  ] as const;
 
   private readonly configLoader: ConfigLoader;
   private readonly createKnowledgeRepository: KnowledgeRepositoryFactory;
@@ -23,6 +38,7 @@ export class GetCommand implements CliCommand {
   public async execute(args: readonly string[]): Promise<number> {
     let slug: string | undefined;
     let configPath: string | undefined;
+    let shouldIncludeRaw = false;
     const sectionQueries: string[] = [];
 
     try {
@@ -31,6 +47,8 @@ export class GetCommand implements CliCommand {
         if (token === "--config") {
           configPath = readRequiredFlagValue(args, index, "--config");
           index += 1;
+        } else if (token === "--raw") {
+          shouldIncludeRaw = true;
         } else if (token === "--section" || token === "-s") {
           sectionQueries.push(readRequiredFlagValue(args, index, token));
           index += 1;
@@ -76,7 +94,8 @@ export class GetCommand implements CliCommand {
       return 0;
     }
 
-    process.stdout.write(`${entry.rawMarkdown.trimEnd()}\n`);
+    const output = shouldIncludeRaw ? entry.rawMarkdown.trimEnd() : entry.content.trimEnd();
+    process.stdout.write(`${output}\n`);
     return 0;
   }
 }

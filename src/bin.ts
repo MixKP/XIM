@@ -21,6 +21,7 @@ import { MergeCommand } from "./cli/commands/merge.command.js";
 import { RecommendCommand } from "./cli/commands/recommend.command.js";
 import { ScaffoldCommand } from "./cli/commands/scaffold.command.js";
 import { VerifyCommand } from "./cli/commands/verify.command.js";
+import { WorktreeCommand } from "./cli/commands/worktree.command.js";
 import type { GitWorkflowConfig, XimConfig } from "./domain/config.js";
 
 async function runCli(): Promise<void> {
@@ -55,6 +56,7 @@ async function runCli(): Promise<void> {
     new VerifyCommand(changeVerifier),
     new CommitCommand(configLoader, createGitGateway),
     new MergeCommand(configLoader, createGitGateway),
+    new WorktreeCommand(configLoader, createGitGateway),
     new ListCommand(configLoader, createKnowledgeRepository),
     new GetCommand(configLoader, createKnowledgeRepository),
     new DoctorCommand(packageRoot, configLoader, createKnowledgeRepository, stackDetector),

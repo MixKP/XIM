@@ -146,6 +146,76 @@ function extractPathBasename(targetPath: string): string {
   return slashIndex === -1 ? normalized : normalized.slice(slashIndex + 1);
 }
 
+export interface FriendlyStackResolution {
+  readonly topology?: ScaffoldTopology;
+  readonly preset: ScaffoldPreset;
+  readonly template?: string;
+}
+
+const FRIENDLY_STACK_MAP: Readonly<Record<string, FriendlyStackResolution>> = {
+  react: { preset: "vite", template: "react-ts" },
+  "react-ts": { preset: "vite", template: "react-ts" },
+  vue: { preset: "vite", template: "vue-ts" },
+  "vue-ts": { preset: "vite", template: "vue-ts" },
+  svelte: { preset: "vite", template: "svelte-ts" },
+  "svelte-ts": { preset: "vite", template: "svelte-ts" },
+  vanilla: { preset: "vite", template: "vanilla-ts" },
+  "vanilla-ts": { preset: "vite", template: "vanilla-ts" },
+  vite: { preset: "vite", template: "react-ts" },
+  next: { preset: "nextjs" },
+  nextjs: { preset: "nextjs" },
+  angular: { preset: "angular" },
+  ng: { preset: "angular" },
+  nest: { preset: "nestjs" },
+  nestjs: { preset: "nestjs" },
+  hono: { preset: "hono", template: "nodejs" },
+  api: { preset: "hono", template: "nodejs" },
+  ts: { preset: "ts-clean" },
+  typescript: { preset: "ts-clean" },
+  node: { preset: "ts-clean" },
+  "ts-clean": { preset: "ts-clean" },
+  spring: { preset: "spring-boot" },
+  "spring-boot": { preset: "spring-boot" },
+  java: { preset: "spring-boot" },
+  python: { preset: "python-uv" },
+  py: { preset: "python-uv" },
+  uv: { preset: "python-uv" },
+  "python-uv": { preset: "python-uv" },
+  fastapi: { preset: "python-uv" },
+  go: { preset: "go-mod" },
+  golang: { preset: "go-mod" },
+  "go-mod": { preset: "go-mod" },
+  rust: { preset: "rust-cargo" },
+  rs: { preset: "rust-cargo" },
+  cargo: { preset: "rust-cargo" },
+  "rust-cargo": { preset: "rust-cargo" },
+  monorepo: { topology: "monorepo", preset: "pnpm-monorepo" },
+  "pnpm-monorepo": { topology: "monorepo", preset: "pnpm-monorepo" },
+  turbo: { topology: "monorepo", preset: "turborepo" },
+  turborepo: { topology: "monorepo", preset: "turborepo" },
+};
+
+export const FRIENDLY_STACK_NAMES: readonly string[] = [
+  "react",
+  "vue",
+  "nextjs",
+  "angular",
+  "nestjs",
+  "hono",
+  "ts",
+  "spring-boot",
+  "python",
+  "go",
+  "rust",
+  "monorepo",
+];
+
+export function resolveFriendlyStackShorthand(rawStack: string): FriendlyStackResolution | null {
+  const normalized = rawStack.trim().toLowerCase();
+  const mapped = FRIENDLY_STACK_MAP[normalized];
+  return mapped ?? null;
+}
+
 export function formatScaffoldReceipt(outcome: ScaffoldOutcome): string {
   if (outcome.status === "dry-run") {
     const lines: string[] = [`dry-run [${outcome.topology}] ${outcome.rootPath}`];

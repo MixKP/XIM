@@ -18,37 +18,45 @@ npm run build
 npm link
 ```
 
-Configure MCP and `SKILL.md` for your client:
+Configure MCP, `SKILL.md`, and always-on rules for your editor:
 
 ```bash
-xim init --target antigravity
-xim init --target claude-code,cursor --scope global
+xim setup
+xim setup cursor --portable
+xim setup claude windsurf --global
 xim doctor
 ```
 
-## CLI
+## CLI (Human-Friendly & AI-Compatible)
 
-| Command                | Description                                                                                                                        |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `xim init`             | Install MCP config, `SKILL.md`, and always-on rules (`--scope project\|global`, `--target`, `--mode npx\|global-bin`, `--dry-run`) |
-| `xim mcp`              | Start the Stdio MCP server (Tools, Resources & Prompts)                                                                            |
-| `xim scaffold`         | Bootstrap single-repo, monorepo, or multi-repo projects via official CLIs                                                          |
-| `xim recommend <task>` | Recommend stack-filtered architecture, GoF patterns, and idioms (`--cwd`, `--lang`, `--framework`, `--excerpts`)                   |
-| `xim verify`           | Scan Git diffs and untracked files for anti-slop, secret, conflict-marker, and layer violations (`--staged`, `--cwd`)              |
-| `xim list [query]`     | List or filter playbooks (`--core`, `--category`, `--tag`)                                                                         |
-| `xim get <slug>`       | Print a playbook or specific sections (`--section <heading>`)                                                                      |
-| `xim commit`           | Stage and create a Conventional Commit on a feature/fix branch                                                                     |
-| `xim merge`            | Rebase a branch onto `dev` and fast-forward merge                                                                                  |
-| `xim doctor`           | Check config, playbook frontmatter, detected project stack, and build                                                              |
+Run `xim help` for a categorized overview, or `xim help <command>` / `xim <command> --help` for options and examples.
 
-### Scaffolding Examples
+| Command                     | Aliases           | Description                                                                               |
+| --------------------------- | ----------------- | ----------------------------------------------------------------------------------------- |
+| `xim setup [client]`        | `init`            | Connect `xim` to Antigravity, Claude Code, Cursor, or Windsurf (`--portable`, `--global`) |
+| `xim create <name> [stack]` | `new`, `scaffold` | Create a new project (`react`, `vue`, `nextjs`, `nestjs`, `go`, `python`, `rust`, `ts`)   |
+| `xim ask "<question>"`      | `recommend`       | Get stack-aware architecture, GoF pattern, and YAGNI advice (`--full`)                    |
+| `xim guides [search]`       | `list`            | Browse or filter available engineering playbooks (`--core`, `--category`, `--tag`)        |
+| `xim read <guide>`          | `get`             | Read a playbook or section (`xim read typescript`, `--section`, `--raw`)                  |
+| `xim check`                 | `verify`          | Scan Git diffs & untracked files for anti-slop, secrets, and layer violations             |
+| `xim commit "<message>"`    | `save`            | Save a clean Conventional Commit on a feature/fix branch (`-b feat/name`)                 |
+| `xim merge [branch]`        | `ship`            | Rebase onto `dev` and fast-forward merge (`-d` to delete branch)                          |
+| `xim worktree <branch>`     | —                 | Create or reuse an isolated branch folder off `dev`                                       |
+| `xim doctor`                | `status`          | Check config, playbook frontmatter health, detected stack, and build                      |
+| `xim mcp`                   | —                 | Start the Stdio MCP server (Tools, Resources & Prompts)                                   |
+| `xim help [command]`        | `--help`, `-h`    | Show grouped command overview or detailed per-command help                                |
+
+### Quick Examples
 
 ```bash
-xim scaffold --name web-app --preset vite --template react-ts
-xim scaffold --name workspace --topology monorepo --preset pnpm-monorepo \
-  --member apps/web:vite:vue-ts --member apps/api:nestjs
-xim scaffold --name platform --topology multi-repo \
-  --member web:vite:react-ts --member api:spring-boot
+xim create my-app react
+xim create my-api nestjs --pm pnpm
+xim create platform monorepo --member apps/web:vite:vue-ts --member apps/api:nestjs
+xim ask "multiple payment providers" --full
+xim read typescript --section "Discriminated Unions"
+xim check
+xim save "add user login" -b feat/login
+xim ship -d
 ```
 
 Supported presets: `vite`, `nextjs`, `angular`, `nestjs`, `hono`, `turborepo`, `pnpm-monorepo`, `ts-clean`, `spring-boot`, `python-uv`, `go-mod`, `rust-cargo`.

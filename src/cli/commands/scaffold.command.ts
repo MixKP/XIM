@@ -1,10 +1,12 @@
 import type { ConfigLoader } from "../../domain/config.js";
 import {
   formatScaffoldReceipt,
+  FRIENDLY_STACK_NAMES,
   isPackageManager,
   isScaffoldPreset,
   isScaffoldTopology,
   PACKAGE_MANAGERS,
+  resolveFriendlyStackShorthand,
   SCAFFOLD_PRESETS,
   SCAFFOLD_TOPOLOGIES,
   type PackageManager,
@@ -53,6 +55,7 @@ function parseMemberFlag(rawSpec: string): ScaffoldMemberSpec {
 function parseScaffoldFlags(args: readonly string[]): ParsedScaffoldFlags {
   let projectName: string | undefined;
   let topology: ScaffoldTopology = "single-repo";
+  let hasExplicitTopology = false;
   let preset: ScaffoldPreset | undefined;
   let template: string | undefined;
   let packageManager: PackageManager = "npm";
@@ -63,6 +66,7 @@ function parseScaffoldFlags(args: readonly string[]): ParsedScaffoldFlags {
   let isDryRun = false;
   let parentDir: string | undefined;
   let configPath: string | undefined;
+  const positionalArgs: string[] = [];
 
   for (let index = 0; index < args.length; index += 1) {
     const token = args[index];
@@ -81,6 +85,7 @@ function parseScaffoldFlags(args: readonly string[]): ParsedScaffoldFlags {
         throw new Error(`--topology must be one of: ${SCAFFOLD_TOPOLOGIES.join(", ")}`);
       }
       topology = value;
+      hasExplicitTopology = true;
       index += 1;
     } else if (token === "--preset" || token === "-p") {
       const value = readRequiredFlagValue(args, index, token);
@@ -111,15 +116,47 @@ function parseScaffoldFlags(args: readonly string[]): ParsedScaffoldFlags {
     } else if (token === "--config") {
       configPath = readRequiredFlagValue(args, index, token);
       index += 1;
+    } else if (token !== undefined && !token.startsWith("-")) {
+      positionalArgs.push(token);
     } else {
-      throw new Error(`Unknown option for 'xim scaffold': ${token}`);
+      throw new Error(`Unknown option for 'xim create': ${token}`);
+    }
+  }
+
+  let positionalStack: string | undefined;
+  if (projectName === undefined && positionalArgs.length > 0) {
+    projectName = positionalArgs[0];
+    positionalStack = positionalArgs[1];
+  } else if (positionalArgs.length > 0) {
+    positionalStack = positionalArgs[0];
+  }
+
+  if (positionalStack !== undefined) {
+    const resolved = resolveFriendlyStackShorthand(positionalStack);
+    if (resolved === null) {
+      throw new Error(
+        `Unknown stack '${positionalStack}'. Try one of: ${FRIENDLY_STACK_NAMES.join(", ")}`,
+      );
+    }
+    if (preset === undefined) {
+      preset = resolved.preset;
+    }
+    if (template === undefined && resolved.template !== undefined) {
+      template = resolved.template;
+    }
+    if (!hasExplicitTopology && resolved.topology !== undefined) {
+      topology = resolved.topology;
     }
   }
 
   if (!projectName) {
     throw new Error(
-      "--name is required. Example: xim scaffold --name my-app --preset vite --template vue-ts --pm pnpm",
+      `Project name is required. Example: xim create my-app react (stacks: ${FRIENDLY_STACK_NAMES.join(", ")})`,
     );
+  }
+
+  if (topology === "single-repo" && preset === undefined) {
+    preset = "ts-clean";
   }
 
   return {
@@ -139,11 +176,35 @@ function parseScaffoldFlags(args: readonly string[]): ParsedScaffoldFlags {
 }
 
 export class ScaffoldCommand implements CliCommand {
-  public readonly name = "scaffold";
-  public readonly description =
-    "Bootstrap a new single-repo, monorepo, or multi-repo project via official non-interactive CLIs";
-  public readonly usage =
-    "scaffold --name <kebab> [--preset <p>] [--template <t>] [--topology single-repo|monorepo|monorepo-member|multi-repo] [--pm npm|pnpm|yarn|bun] [--member path:preset[:template]] [--install] [--no-git] [--dry-run]";
+  public readonly name = "create";
+  public readonly aliases = ["new", "scaffold"] as const;
+  public readonly group = "setup" as const;
+  public readonly summary = "create <name> [stack]";
+  public readonly description = "Create a new project using official CLIs and main -> dev Git";
+  public readonly usage = "create <name> [stack] [--pm npm|pnpm|yarn|bun] [--install] [--dry-run]";
+  public readonly options = [
+    { flags: "<name>", description: "Lowercase kebab-case project name (or --name <kebab>)" },
+    {
+      flags: "[stack]",
+      description: `Quick stack: ${FRIENDLY_STACK_NAMES.join(", ")} (defaults to ts)`,
+    },
+    { flags: "--pm <manager>", description: "Package manager: npm (default), pnpm, yarn, bun" },
+    { flags: "--install", description: "Run dependency install immediately after creating files" },
+    { flags: "--no-git", description: "Skip automatic main -> dev Git initialization" },
+    { flags: "--dry-run", description: "Preview exact commands and files without writing disk" },
+    {
+      flags: "--topology <type>",
+      description: "single-repo, monorepo, monorepo-member, or multi-repo",
+    },
+    { flags: "--member <spec>", description: "Add workspace member as path:preset[:template]" },
+  ] as const;
+  public readonly examples = [
+    "xim create my-app react",
+    "xim create my-app vue --pm pnpm",
+    "xim create my-api nestjs",
+    "xim create my-service go",
+    "xim create workspace monorepo --member apps/web:vite:react-ts --member apps/api:nestjs",
+  ] as const;
 
   private readonly configLoader: ConfigLoader;
   private readonly createProjectScaffolder: ProjectScaffolderFactory;

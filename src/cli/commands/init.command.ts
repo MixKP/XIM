@@ -25,6 +25,7 @@ interface ParsedInitFlags {
   readonly targets?: readonly string[];
   readonly configPath?: string;
   readonly mcpMode?: "local-node" | "global-bin" | "npx";
+  readonly cwd?: string;
   readonly isDryRun: boolean;
   readonly shouldInitConfig: boolean;
 }
@@ -34,11 +35,22 @@ interface PlannedTargetInstall {
   readonly scopedConfig: ScopedTargetConfig;
 }
 
+const TARGET_NAME_ALIASES: Readonly<Record<string, string>> = {
+  agy: "antigravity",
+  claude: "claude-code",
+};
+
+function normalizeTargetName(rawTarget: string): string {
+  const trimmed = rawTarget.trim().toLowerCase();
+  return TARGET_NAME_ALIASES[trimmed] ?? trimmed;
+}
+
 function parseInitFlags(args: readonly string[]): ParsedInitFlags {
   let scope: TargetScope | undefined;
-  let targets: string[] | undefined;
+  const targets: string[] = [];
   let configPath: string | undefined;
   let mcpMode: "local-node" | "global-bin" | "npx" | undefined;
+  let cwd: string | undefined;
   let isDryRun = false;
   let shouldInitConfig = false;
 
@@ -48,6 +60,8 @@ function parseInitFlags(args: readonly string[]): ParsedInitFlags {
       isDryRun = true;
     } else if (token === "--init-config") {
       shouldInitConfig = true;
+    } else if (token === "--portable") {
+      mcpMode = "npx";
     } else if (token === "--scope") {
       const nextValue = readRequiredFlagValue(args, index, "--scope");
       if (nextValue !== "project" && nextValue !== "global") {
@@ -64,27 +78,45 @@ function parseInitFlags(args: readonly string[]): ParsedInitFlags {
       index += 1;
     } else if (token === "--target" || token === "--targets") {
       const nextValue = readRequiredFlagValue(args, index, token);
-      targets = nextValue
+      const parsedTargets = nextValue
         .split(",")
-        .map((entry) => entry.trim())
+        .map(normalizeTargetName)
         .filter((entry) => entry.length > 0);
-      if (targets.length === 0) {
+      if (parsedTargets.length === 0) {
         throw new Error(`${token} requires at least one target name.`);
       }
+      targets.push(...parsedTargets);
+      index += 1;
+    } else if (token === "--cwd") {
+      cwd = readRequiredFlagValue(args, index, "--cwd");
       index += 1;
     } else if (token === "--config") {
       configPath = readRequiredFlagValue(args, index, "--config");
       index += 1;
-    } else if (token === "--global") {
+    } else if (token === "--global" || token === "global") {
       scope = "global";
-    } else if (token === "--project") {
+    } else if (token === "--project" || token === "project") {
       scope = "project";
+    } else if (token !== undefined && !token.startsWith("-")) {
+      const positionalTargets = token
+        .split(",")
+        .map(normalizeTargetName)
+        .filter((entry) => entry.length > 0);
+      targets.push(...positionalTargets);
     } else {
-      throw new Error(`Unknown option for 'xim init': ${token}`);
+      throw new Error(`Unknown option for 'xim setup': ${token}`);
     }
   }
 
-  return { scope, targets, configPath, mcpMode, isDryRun, shouldInitConfig };
+  return {
+    scope,
+    targets: targets.length > 0 ? Array.from(new Set(targets)) : undefined,
+    configPath,
+    mcpMode,
+    cwd,
+    isDryRun,
+    shouldInitConfig,
+  };
 }
 
 function planValidatedTargets(
@@ -122,10 +154,33 @@ function planValidatedTargets(
 }
 
 export class InitCommand implements CliCommand {
-  public readonly name = "init";
-  public readonly description = "Configure MCP server and front-door SKILL.md for AI clients";
+  public readonly name = "setup";
+  public readonly aliases = ["init"] as const;
+  public readonly group = "setup" as const;
+  public readonly summary = "setup [client] [--portable]";
+  public readonly description = "Connect xim MCP server and rules to your AI editor";
   public readonly usage =
-    "init [--scope project|global] [--target a,b] [--mode local-node|global-bin|npx] [--dry-run]";
+    "setup [antigravity|claude|cursor|windsurf] [--global|--project] [--portable] [--dry-run]";
+  public readonly options = [
+    {
+      flags: "[client]",
+      description: "Target editor(s): antigravity (agy), claude, cursor, windsurf",
+    },
+    {
+      flags: "--global, --project",
+      description: "Install globally for all projects or in current project",
+    },
+    { flags: "--portable", description: "Use portable 'npx -y xim mcp' (same as --mode npx)" },
+    { flags: "--mode <mode>", description: "MCP command mode: local-node, global-bin, or npx" },
+    { flags: "--dry-run", description: "Preview files without writing to disk" },
+    { flags: "--init-config", description: "Create a local xim.config.json in workspace root" },
+  ] as const;
+  public readonly examples = [
+    "xim setup",
+    "xim setup cursor --portable",
+    "xim setup claude windsurf --global",
+    "xim init --target antigravity --dry-run",
+  ] as const;
 
   private readonly packageRoot: string;
   private readonly configLoader: ConfigLoader;
@@ -144,14 +199,15 @@ export class InitCommand implements CliCommand {
   public async execute(args: readonly string[]): Promise<number> {
     try {
       const flags = parseInitFlags(args);
-      const { config } = await this.configLoader.load(flags.configPath, this.workspaceRoot);
+      const effectiveWorkspaceRoot = flags.cwd ?? this.workspaceRoot;
+      const { config } = await this.configLoader.load(flags.configPath, effectiveWorkspaceRoot);
       const scope = flags.scope ?? config.defaultScope;
       const targetNames = flags.targets ?? config.defaultTargets;
 
       const { planned, skippedDisabled } = planValidatedTargets(config, targetNames, scope);
 
       if (flags.shouldInitConfig) {
-        await this.writeStarterConfig(flags.isDryRun);
+        await this.writeStarterConfig(effectiveWorkspaceRoot, flags.isDryRun);
       }
 
       for (const skippedName of skippedDisabled) {
@@ -179,7 +235,7 @@ export class InitCommand implements CliCommand {
           mcpEntry,
           skillMarkdownContent,
           routerRuleMarkdownContent,
-          workspaceRoot: this.workspaceRoot,
+          workspaceRoot: effectiveWorkspaceRoot,
           homeDir: this.homeDir,
           isDryRun: flags.isDryRun,
         });
@@ -216,9 +272,9 @@ export class InitCommand implements CliCommand {
     }
   }
 
-  private async writeStarterConfig(isDryRun: boolean): Promise<void> {
+  private async writeStarterConfig(workspaceRoot: string, isDryRun: boolean): Promise<void> {
     const templateConfigPath = path.join(this.packageRoot, "xim.config.json");
-    const destinationConfigPath = path.join(this.workspaceRoot, "xim.config.json");
+    const destinationConfigPath = path.join(workspaceRoot, "xim.config.json");
     const templateContent = await readFile(templateConfigPath, "utf8");
     if (!isDryRun) {
       await writeFile(destinationConfigPath, templateContent, "utf8");

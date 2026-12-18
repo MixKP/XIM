@@ -1,15 +1,16 @@
 import type { Dirent } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import type {
-  KnowledgeAuditIssue,
-  KnowledgeEntry,
-  KnowledgeRepository,
-  KnowledgeSearchQuery,
-  KnowledgeSummary,
-  PatternRecommendation,
-  PatternRule,
-  PatternSearchOptions,
+import {
+  resolvePlaybookSlugAlias,
+  type KnowledgeAuditIssue,
+  type KnowledgeEntry,
+  type KnowledgeRepository,
+  type KnowledgeSearchQuery,
+  type KnowledgeSummary,
+  type PatternRecommendation,
+  type PatternRule,
+  type PatternSearchOptions,
 } from "../domain/knowledge.js";
 import { isEntryCompatibleWithStack } from "../domain/project-stack.js";
 import { parseKnowledgeMarkdown } from "./frontmatter-parser.js";
@@ -325,8 +326,13 @@ export class MarkdownKnowledgeRepository implements KnowledgeRepository {
   public async findBySlug(slug: string): Promise<KnowledgeEntry | null> {
     const records = await this.loadAllRecords();
     const normalizedSlug = slug.trim().toLowerCase();
+    const exactMatch = records.find((record) => record.entry.slug.toLowerCase() === normalizedSlug);
+    if (exactMatch !== undefined) {
+      return exactMatch.entry;
+    }
+    const resolvedAlias = resolvePlaybookSlugAlias(normalizedSlug);
     return (
-      records.find((record) => record.entry.slug.toLowerCase() === normalizedSlug)?.entry ?? null
+      records.find((record) => record.entry.slug.toLowerCase() === resolvedAlias)?.entry ?? null
     );
   }
 
@@ -336,10 +342,13 @@ export class MarkdownKnowledgeRepository implements KnowledgeRepository {
       records.map((record) => [record.entry.slug.toLowerCase(), record.entry]),
     );
     const matched: KnowledgeEntry[] = [];
+    const seenSlugs = new Set<string>();
 
     for (const slug of slugs) {
-      const found = entryMap.get(slug.trim().toLowerCase());
-      if (found !== undefined) {
+      const normalized = slug.trim().toLowerCase();
+      const found = entryMap.get(normalized) ?? entryMap.get(resolvePlaybookSlugAlias(normalized));
+      if (found !== undefined && !seenSlugs.has(found.slug)) {
+        seenSlugs.add(found.slug);
         matched.push(found);
       }
     }

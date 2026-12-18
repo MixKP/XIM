@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import type { KnowledgeRepository } from "../../domain/knowledge.js";
+import { resolvePlaybookSlugAlias, type KnowledgeRepository } from "../../domain/knowledge.js";
 import { extractMarkdownSections } from "../../domain/markdown-section.js";
 import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
 
@@ -73,7 +73,10 @@ export class GetKnowledgeTool implements McpTool {
 
     const entries = await this.repository.findManyBySlugs(requestedSlugs);
     const foundSlugSet = new Set(entries.map((entry) => entry.slug.toLowerCase()));
-    const missingSlugs = requestedSlugs.filter((slug) => !foundSlugSet.has(slug.toLowerCase()));
+    const missingSlugs = requestedSlugs.filter((slug) => {
+      const lower = slug.trim().toLowerCase();
+      return !foundSlugSet.has(lower) && !foundSlugSet.has(resolvePlaybookSlugAlias(lower));
+    });
 
     if (entries.length === 0) {
       const available = await this.repository.findSummaries();

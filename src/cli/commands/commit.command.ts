@@ -2,6 +2,7 @@ import type { ConfigLoader } from "../../domain/config.js";
 import {
   COMMIT_TYPES,
   formatCommitReceipt,
+  parseHumanCommitInput,
   type CommitType,
   type GitCommitGatewayFactory,
 } from "../../domain/git-commit.js";
@@ -38,6 +39,7 @@ function parseCommitFlags(args: readonly string[]): ParsedCommitFlags {
   const files: string[] = [];
   let cwd: string | undefined;
   let configPath: string | undefined;
+  const positionalTokens: string[] = [];
 
   for (let index = 0; index < args.length; index += 1) {
     const token = args[index];
@@ -74,25 +76,54 @@ function parseCommitFlags(args: readonly string[]): ParsedCommitFlags {
     } else if (token === "--config") {
       configPath = readRequiredFlagValue(args, index, token);
       index += 1;
+    } else if (token !== undefined && !token.startsWith("-")) {
+      positionalTokens.push(token);
     } else {
       throw new Error(`Unknown option for 'xim commit': ${token}`);
     }
   }
 
-  if (!type || !subject) {
-    throw new Error(
-      '--type and --subject are required. Example: xim commit --type feat --scope git --subject "add commit tool"',
-    );
-  }
+  const parsedHeader = parseHumanCommitInput(positionalTokens, type, scope, subject, isBreaking);
 
-  return { type, scope, subject, body, footer, isBreaking, branch, files, cwd, configPath };
+  return {
+    type: parsedHeader.type,
+    scope: parsedHeader.scope,
+    subject: parsedHeader.subject,
+    body,
+    footer,
+    isBreaking: parsedHeader.isBreaking,
+    branch,
+    files,
+    cwd,
+    configPath,
+  };
 }
 
 export class CommitCommand implements CliCommand {
   public readonly name = "commit";
-  public readonly description =
-    "Create a Conventional Commit with minimal output and branch guardrails";
-  public readonly usage = "commit --type <type> --subject <msg> [--scope <s>] [--branch feat/x]";
+  public readonly aliases = ["save"] as const;
+  public readonly group = "workflow" as const;
+  public readonly summary = 'commit "<message>" [-b feat/x]';
+  public readonly description = "Save a Conventional Commit with branch and secret guardrails";
+  public readonly usage =
+    'commit "<message>" [--branch feat/x] [--type <t>] [--scope <s>] [--file <path>]';
+  public readonly options = [
+    { flags: '"<message>"', description: 'Plain message, "type(scope): msg", or "<type> <msg>"' },
+    {
+      flags: "--branch, -b <name>",
+      description: "Target branch (e.g. feat/login), created from dev",
+    },
+    { flags: "--type, -t <type>", description: `Commit type: ${COMMIT_TYPES.join(", ")}` },
+    { flags: "--scope, -s <scope>", description: "Optional commit scope" },
+    { flags: "--file, -f <path>", description: "Stage specific file(s) instead of all changes" },
+    { flags: "--breaking", description: "Mark commit as a breaking change" },
+  ] as const;
+  public readonly examples = [
+    'xim save "add user login" -b feat/login',
+    'xim commit "fix(auth): handle expired token"',
+    'xim commit docs "update readme guide"',
+    'xim commit --type feat --scope git --subject "add worktree command"',
+  ] as const;
 
   private readonly configLoader: ConfigLoader;
   private readonly createGitGateway: GitCommitGatewayFactory;
