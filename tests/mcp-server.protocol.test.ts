@@ -8,18 +8,22 @@ import { CliProjectScaffolder } from "../src/adapters/cli-project.scaffolder.js"
 import { isPlainRecord } from "../src/adapters/filesystem-path.js";
 import { GitCliGateway } from "../src/adapters/git-cli.gateway.js";
 import { GitDiffVerifier } from "../src/adapters/git-diff.verifier.js";
+import { HttpArchitectureStudioLauncher } from "../src/adapters/http-architecture.studio.js";
 import { createDefaultXimConfig, JsonConfigLoader } from "../src/adapters/json-config.loader.js";
 import { ManifestProjectStackDetector } from "../src/adapters/manifest-project-stack.detector.js";
 import { MarkdownKnowledgeRepository } from "../src/adapters/markdown-knowledge.repository.js";
 import { createDefaultScaffoldPresetRegistry } from "../src/adapters/scaffolders/scaffold-preset.registry.js";
+import { WorkspaceArchitectureRepository } from "../src/adapters/workspace-architecture.repository.js";
 import type { XimConfig } from "../src/domain/config.js";
 import { XIM_VERSION } from "../src/domain/version.js";
 import { CreateCommitTool } from "../src/mcp/tools/create-commit.tool.js";
+import { DesignArchitectureTool } from "../src/mcp/tools/design-architecture.tool.js";
 import { DoctorTool } from "../src/mcp/tools/doctor.tool.js";
 import { GetKnowledgeTool } from "../src/mcp/tools/get-knowledge.tool.js";
 import { ListKnowledgeTool } from "../src/mcp/tools/list-knowledge.tool.js";
 import { MergeBranchTool } from "../src/mcp/tools/merge-branch.tool.js";
 import { PrepareWorktreeTool } from "../src/mcp/tools/prepare-worktree.tool.js";
+import { ReadArchitectureTool } from "../src/mcp/tools/read-architecture.tool.js";
 import { RecommendPatternTool } from "../src/mcp/tools/recommend-pattern.tool.js";
 import { ScaffoldProjectTool } from "../src/mcp/tools/scaffold-project.tool.js";
 import { VerifyChangesTool } from "../src/mcp/tools/verify-changes.tool.js";
@@ -56,6 +60,8 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
     const stackDetector = new ManifestProjectStackDetector();
     const gitGateway = new GitCliGateway(config.gitWorkflow);
     const changeVerifier = new GitDiffVerifier();
+    const architectureRepository = new WorkspaceArchitectureRepository();
+    const architectureStudio = new HttpArchitectureStudioLauncher(architectureRepository);
     const scaffolder = new CliProjectScaffolder(
       config.gitWorkflow,
       createDefaultScaffoldPresetRegistry(),
@@ -67,6 +73,8 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
       new RecommendPatternTool(repository, stackDetector),
       new DoctorTool(configLoader, createRepo, stackDetector),
       new VerifyChangesTool(changeVerifier),
+      new ReadArchitectureTool(architectureRepository),
+      new DesignArchitectureTool(architectureRepository, architectureStudio),
       new CreateCommitTool(gitGateway, changeVerifier),
       new MergeBranchTool(gitGateway),
       new PrepareWorktreeTool(gitGateway),
@@ -93,6 +101,7 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
         "xim_recommend_pattern",
         "xim_doctor",
         "xim_verify_changes",
+        "xim_read_architecture",
       ]) {
         const listed = toolMap.get(readOnlyName);
         assert.ok(listed !== undefined, `Missing tool ${readOnlyName}`);
@@ -102,7 +111,12 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
         assert.equal(listed.annotations?.openWorldHint, false);
       }
 
-      for (const gitToolName of ["xim_create_commit", "xim_merge_branch", "xim_prepare_worktree"]) {
+      for (const gitToolName of [
+        "xim_create_commit",
+        "xim_merge_branch",
+        "xim_prepare_worktree",
+        "xim_design_architecture",
+      ]) {
         const listed = toolMap.get(gitToolName);
         assert.ok(listed !== undefined, `Missing tool ${gitToolName}`);
         assert.equal(listed.annotations?.readOnlyHint, false);

@@ -31,20 +31,21 @@ xim doctor
 
 Run `xim help` for a categorized overview, or `xim help <command>` / `xim <command> --help` for options and examples.
 
-| Command                     | Aliases           | Description                                                                               |
-| --------------------------- | ----------------- | ----------------------------------------------------------------------------------------- |
-| `xim setup [client]`        | `init`            | Connect `xim` to Antigravity, Claude Code, Cursor, or Windsurf (`--portable`, `--global`) |
-| `xim create <name> [stack]` | `new`, `scaffold` | Create a new project (`react`, `vue`, `nextjs`, `nestjs`, `go`, `python`, `rust`, `ts`)   |
-| `xim ask "<question>"`      | `recommend`       | Get stack-aware architecture, GoF pattern, and YAGNI advice (`--full`)                    |
-| `xim guides [search]`       | `list`            | Browse or filter available engineering playbooks (`--core`, `--category`, `--tag`)        |
-| `xim read <guide>`          | `get`             | Read a playbook or section (`xim read typescript`, `--section`, `--raw`)                  |
-| `xim check`                 | `verify`          | Scan Git diffs & untracked files for anti-slop, secrets, and layer violations             |
-| `xim commit "<message>"`    | `save`            | Save a clean Conventional Commit on a feature/fix branch (`-b feat/name`)                 |
-| `xim merge [branch]`        | `ship`            | Rebase onto `dev` and fast-forward merge (`-d` to delete branch)                          |
-| `xim worktree <branch>`     | —                 | Create or reuse an isolated branch folder off `dev`                                       |
-| `xim doctor`                | `status`          | Check config, playbook frontmatter health, detected stack, and build                      |
-| `xim mcp`                   | —                 | Start the Stdio MCP server (Tools, Resources & Prompts)                                   |
-| `xim help [command]`        | `--help`, `-h`    | Show grouped command overview or detailed per-command help                                |
+| Command                         | Aliases                   | Description                                                                                |
+| ------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------ |
+| `xim setup [client]`            | `init`                    | Connect `xim` to Antigravity, Claude Code, Cursor, or Windsurf (`--portable`, `--global`)  |
+| `xim create <name> [stack]`     | `new`, `scaffold`         | Create a new project (`react`, `vue`, `nextjs`, `nestjs`, `go`, `python`, `rust`, `ts`)    |
+| `xim arch [open\|show\|import]` | `architecture`, `diagram` | Open local draw.io popup studio with your project architecture auto-imported & live-synced |
+| `xim ask "<question>"`          | `recommend`               | Get stack-aware architecture, GoF pattern, and YAGNI advice (`--full`)                     |
+| `xim guides [search]`           | `list`                    | Browse or filter available engineering playbooks (`--core`, `--category`, `--tag`)         |
+| `xim read <guide>`              | `get`                     | Read a playbook or section (`xim read typescript`, `--section`, `--raw`)                   |
+| `xim check`                     | `verify`                  | Scan Git diffs & untracked files for anti-slop, secrets, and layer violations              |
+| `xim commit "<message>"`        | `save`                    | Save a clean Conventional Commit on a feature/fix branch (`-b feat/name`)                  |
+| `xim merge [branch]`            | `ship`                    | Rebase onto `dev` and fast-forward merge (`-d` to delete branch)                           |
+| `xim worktree <branch>`         | —                         | Create or reuse an isolated branch folder off `dev`                                        |
+| `xim doctor`                    | `status`                  | Check config, playbook frontmatter health, detected stack, and build                       |
+| `xim mcp`                       | —                         | Start the Stdio MCP server (Tools, Resources & Prompts)                                    |
+| `xim help [command]`            | `--help`, `-h`            | Show grouped command overview or detailed per-command help                                 |
 
 ### Quick Examples
 
@@ -65,17 +66,19 @@ Supported presets: `vite`, `nextjs`, `angular`, `nestjs`, `hono`, `turborepo`, `
 
 ## MCP Tools, Resources & Prompts
 
-| Tool                    | Description                                                                                                      |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `xim_scaffold_project`  | Bootstrap a project or workspace using official non-interactive CLIs                                             |
-| `xim_recommend_pattern` | Match a task or code smell to architecture, GoF patterns, and detected stack guides (supports `includeExcerpts`) |
-| `xim_get_knowledge`     | Fetch one or more playbooks or targeted `sections` in a single batch                                             |
-| `xim_list_knowledge`    | Browse or filter available playbooks                                                                             |
-| `xim_verify_changes`    | Scan staged, unstaged, and untracked Git changes for anti-slop, secrets, and layer violations                    |
-| `xim_doctor`            | Diagnose `xim` configuration, playbook health, and detected workspace stack                                      |
-| `xim_prepare_worktree`  | Create or reuse an isolated Git worktree branched from `dev` for parallel sub-agents                             |
-| `xim_create_commit`     | Create a validated Conventional Commit (blocks direct commits to `main`/`dev` and secret files)                  |
-| `xim_merge_branch`      | Rebase onto `dev` and fast-forward merge (worktree-safe)                                                         |
+| Tool                      | Description                                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `xim_scaffold_project`    | Bootstrap a project or workspace using official non-interactive CLIs                                                |
+| `xim_design_architecture` | Generate an auto-laid-out `docs/architecture.drawio` (and optional browser studio) for human approval before coding |
+| `xim_read_architecture`   | Parse `docs/architecture.drawio` back into compact layers, components, edges, and boundary warnings                 |
+| `xim_recommend_pattern`   | Match a task or code smell to architecture, GoF patterns, and detected stack guides (supports `includeExcerpts`)    |
+| `xim_get_knowledge`       | Fetch one or more playbooks or targeted `sections` in a single batch                                                |
+| `xim_list_knowledge`      | Browse or filter available playbooks                                                                                |
+| `xim_verify_changes`      | Scan staged, unstaged, and untracked Git changes for anti-slop, secrets, and layer violations                       |
+| `xim_doctor`              | Diagnose `xim` configuration, playbook health, and detected workspace stack                                         |
+| `xim_prepare_worktree`    | Create or reuse an isolated Git worktree branched from `dev` for parallel sub-agents                                |
+| `xim_create_commit`       | Create a validated Conventional Commit (blocks direct commits to `main`/`dev` and secret files)                     |
+| `xim_merge_branch`        | Rebase onto `dev` and fast-forward merge (worktree-safe)                                                            |
 
 - **MCP Resources:** `xim://playbooks/core` and `xim://playbooks/{slug}` (with slug autocompletion)
 - **MCP Prompts:** `xim-tdd-feature`, `xim-fix-bug`, `xim-architecture-review`

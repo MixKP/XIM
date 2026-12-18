@@ -1,3 +1,7 @@
+import type {
+  ArchitectureRepository,
+  ArchitectureStudioLauncher,
+} from "../../domain/architecture-diagram.js";
 import type { ChangeVerifier } from "../../domain/change-verification.js";
 import type { ConfigLoader } from "../../domain/config.js";
 import type { GitWorkflowGatewayFactory } from "../../domain/git-commit.js";
@@ -5,11 +9,13 @@ import type { KnowledgeRepositoryFactory } from "../../domain/knowledge.js";
 import type { ProjectScaffolderFactory } from "../../domain/project-scaffold.js";
 import type { ProjectStackDetector } from "../../domain/project-stack.js";
 import { CreateCommitTool } from "../../mcp/tools/create-commit.tool.js";
+import { DesignArchitectureTool } from "../../mcp/tools/design-architecture.tool.js";
 import { DoctorTool } from "../../mcp/tools/doctor.tool.js";
 import { GetKnowledgeTool } from "../../mcp/tools/get-knowledge.tool.js";
 import { ListKnowledgeTool } from "../../mcp/tools/list-knowledge.tool.js";
 import { MergeBranchTool } from "../../mcp/tools/merge-branch.tool.js";
 import { PrepareWorktreeTool } from "../../mcp/tools/prepare-worktree.tool.js";
+import { ReadArchitectureTool } from "../../mcp/tools/read-architecture.tool.js";
 import { RecommendPatternTool } from "../../mcp/tools/recommend-pattern.tool.js";
 import { ScaffoldProjectTool } from "../../mcp/tools/scaffold-project.tool.js";
 import { VerifyChangesTool } from "../../mcp/tools/verify-changes.tool.js";
@@ -34,6 +40,8 @@ export class McpCommand implements CliCommand {
   private readonly stackDetector?: ProjectStackDetector;
   private readonly createProjectScaffolder?: ProjectScaffolderFactory;
   private readonly changeVerifier?: ChangeVerifier;
+  private readonly architectureRepository?: ArchitectureRepository;
+  private readonly architectureStudioLauncher?: ArchitectureStudioLauncher;
 
   public constructor(
     configLoader: ConfigLoader,
@@ -42,6 +50,8 @@ export class McpCommand implements CliCommand {
     stackDetector?: ProjectStackDetector,
     createProjectScaffolder?: ProjectScaffolderFactory,
     changeVerifier?: ChangeVerifier,
+    architectureRepository?: ArchitectureRepository,
+    architectureStudioLauncher?: ArchitectureStudioLauncher,
   ) {
     this.configLoader = configLoader;
     this.createKnowledgeRepository = createKnowledgeRepository;
@@ -49,6 +59,8 @@ export class McpCommand implements CliCommand {
     this.stackDetector = stackDetector;
     this.createProjectScaffolder = createProjectScaffolder;
     this.changeVerifier = changeVerifier;
+    this.architectureRepository = architectureRepository;
+    this.architectureStudioLauncher = architectureStudioLauncher;
   }
 
   public async execute(args: readonly string[]): Promise<number> {
@@ -78,6 +90,15 @@ export class McpCommand implements CliCommand {
       new MergeBranchTool(gitGateway),
       new PrepareWorktreeTool(gitGateway),
       ...(this.changeVerifier !== undefined ? [new VerifyChangesTool(this.changeVerifier)] : []),
+      ...(this.architectureRepository !== undefined
+        ? [
+            new DesignArchitectureTool(
+              this.architectureRepository,
+              this.architectureStudioLauncher,
+            ),
+            new ReadArchitectureTool(this.architectureRepository),
+          ]
+        : []),
       ...(this.createProjectScaffolder !== undefined
         ? [new ScaffoldProjectTool(this.createProjectScaffolder(config.gitWorkflow))]
         : []),

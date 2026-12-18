@@ -3,6 +3,7 @@ import path from "node:path";
 import { CliProjectScaffolder } from "./adapters/cli-project.scaffolder.js";
 import { GitCliGateway } from "./adapters/git-cli.gateway.js";
 import { GitDiffVerifier } from "./adapters/git-diff.verifier.js";
+import { HttpArchitectureStudioLauncher } from "./adapters/http-architecture.studio.js";
 import { AntigravityPluginInstallerStrategy } from "./adapters/installers/antigravity-plugin.strategy.js";
 import { ClientInstallerRegistry } from "./adapters/installers/client-installer.registry.js";
 import { McpAndSkillInstallerStrategy } from "./adapters/installers/mcp-and-skill.strategy.js";
@@ -12,7 +13,9 @@ import { MarkdownKnowledgeRepository } from "./adapters/markdown-knowledge.repos
 import { ReadlineCliPrompter } from "./adapters/readline-cli.prompter.js";
 import { createDefaultScaffoldPresetRegistry } from "./adapters/scaffolders/scaffold-preset.registry.js";
 import { SystemEnvironmentChecker } from "./adapters/system-environment.checker.js";
+import { WorkspaceArchitectureRepository } from "./adapters/workspace-architecture.repository.js";
 import { CliRouter } from "./cli/cli-router.js";
+import { ArchCommand } from "./cli/commands/arch.command.js";
 import { CommitCommand } from "./cli/commands/commit.command.js";
 import { DoctorCommand } from "./cli/commands/doctor.command.js";
 import { GetCommand } from "./cli/commands/get.command.js";
@@ -44,6 +47,8 @@ async function runCli(): Promise<void> {
   const changeVerifier = new GitDiffVerifier();
   const environmentChecker = new SystemEnvironmentChecker();
   const prompter = new ReadlineCliPrompter();
+  const architectureRepository = new WorkspaceArchitectureRepository();
+  const architectureStudioLauncher = new HttpArchitectureStudioLauncher(architectureRepository);
 
   const router = new CliRouter([
     new InitCommand({
@@ -60,8 +65,11 @@ async function runCli(): Promise<void> {
       stackDetector,
       createProjectScaffolder,
       changeVerifier,
+      architectureRepository,
+      architectureStudioLauncher,
     ),
     new ScaffoldCommand(configLoader, createProjectScaffolder, prompter),
+    new ArchCommand(architectureRepository, architectureStudioLauncher),
     new RecommendCommand(configLoader, createKnowledgeRepository, stackDetector),
     new VerifyCommand(changeVerifier),
     new CommitCommand(configLoader, createGitGateway),

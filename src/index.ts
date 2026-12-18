@@ -9,6 +9,7 @@ export {
 export { parseKnowledgeMarkdown } from "./adapters/frontmatter-parser.js";
 export { GitCliGateway } from "./adapters/git-cli.gateway.js";
 export { GitDiffVerifier } from "./adapters/git-diff.verifier.js";
+export { HttpArchitectureStudioLauncher } from "./adapters/http-architecture.studio.js";
 export { AntigravityPluginInstallerStrategy } from "./adapters/installers/antigravity-plugin.strategy.js";
 export { ClientInstallerRegistry } from "./adapters/installers/client-installer.registry.js";
 export { McpAndSkillInstallerStrategy } from "./adapters/installers/mcp-and-skill.strategy.js";
@@ -21,6 +22,7 @@ export { ManifestProjectStackDetector } from "./adapters/manifest-project-stack.
 export { MarkdownKnowledgeRepository } from "./adapters/markdown-knowledge.repository.js";
 export { ReadlineCliPrompter } from "./adapters/readline-cli.prompter.js";
 export { SystemEnvironmentChecker } from "./adapters/system-environment.checker.js";
+export { WorkspaceArchitectureRepository } from "./adapters/workspace-architecture.repository.js";
 export {
   GoModPresetStrategy,
   PythonUvPresetStrategy,
@@ -52,6 +54,7 @@ export type { CliCommand, CliCommandGroup, CliOptionHelp } from "./cli/cli-comma
 export { readRequiredFlagValue } from "./cli/cli-flag-reader.js";
 export { CliRouter } from "./cli/cli-router.js";
 export type { CliOutputWriter } from "./cli/cli-router.js";
+export { ArchCommand } from "./cli/commands/arch.command.js";
 export { CommitCommand } from "./cli/commands/commit.command.js";
 export { DoctorCommand } from "./cli/commands/doctor.command.js";
 export { GetCommand } from "./cli/commands/get.command.js";
@@ -63,6 +66,27 @@ export { RecommendCommand } from "./cli/commands/recommend.command.js";
 export { ScaffoldCommand } from "./cli/commands/scaffold.command.js";
 export { VerifyCommand } from "./cli/commands/verify.command.js";
 export { WorktreeCommand } from "./cli/commands/worktree.command.js";
+export {
+  ARCHITECTURE_NODE_KINDS,
+  auditArchitectureBoundaries,
+  DEFAULT_ARCHITECTURE_FILE,
+  formatArchitectureSummary,
+  parseDrawioXml,
+  renderArchitectureMermaid,
+  renderDrawioXml,
+} from "./domain/architecture-diagram.js";
+export type {
+  ArchitectureBoundaryWarning,
+  ArchitectureDiagramSpec,
+  ArchitectureEdgeSpec,
+  ArchitectureLayerSpec,
+  ArchitectureNodeKind,
+  ArchitectureNodeSpec,
+  ArchitectureRepository,
+  ArchitectureStudioLauncher,
+  ArchitectureStudioSessionOutcome,
+  LaunchArchitectureStudioRequest,
+} from "./domain/architecture-diagram.js";
 export type {
   CliPrompter,
   MultiSelectPromptRequest,
@@ -210,11 +234,13 @@ export {
 } from "./mcp/mcp-tool.js";
 export type { McpTextResponse, McpTool } from "./mcp/mcp-tool.js";
 export { CreateCommitTool } from "./mcp/tools/create-commit.tool.js";
+export { DesignArchitectureTool } from "./mcp/tools/design-architecture.tool.js";
 export { DoctorTool } from "./mcp/tools/doctor.tool.js";
 export { GetKnowledgeTool } from "./mcp/tools/get-knowledge.tool.js";
 export { ListKnowledgeTool } from "./mcp/tools/list-knowledge.tool.js";
 export { MergeBranchTool } from "./mcp/tools/merge-branch.tool.js";
 export { PrepareWorktreeTool } from "./mcp/tools/prepare-worktree.tool.js";
+export { ReadArchitectureTool } from "./mcp/tools/read-architecture.tool.js";
 export { RecommendPatternTool } from "./mcp/tools/recommend-pattern.tool.js";
 export { ScaffoldProjectTool } from "./mcp/tools/scaffold-project.tool.js";
 export { VerifyChangesTool } from "./mcp/tools/verify-changes.tool.js";
