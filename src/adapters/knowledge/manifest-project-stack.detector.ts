@@ -1,8 +1,8 @@
 import type { Dirent } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import type { DetectedStack, ProjectStackDetector } from "../domain/project-stack.js";
-import { isPlainRecord, pathExists } from "./filesystem-path.js";
+import type { DetectedStack, ProjectStackDetector } from "../../domain/knowledge/project-stack.js";
+import { isPlainRecord, pathExists } from "../system/filesystem-path.js";
 
 const IGNORED_DIRECTORY_NAMES: ReadonlySet<string> = new Set([
   ".git",
@@ -47,11 +47,41 @@ const ROOT_MANIFEST_FILES: readonly string[] = [
 
 const MAX_ANCESTOR_WALK_DEPTH = 6;
 
+const PACKAGE_DEPENDENCY_SECTIONS = [
+  "dependencies",
+  "devDependencies",
+  "peerDependencies",
+] as const;
+
+const JAVA_MANIFEST_FILES = ["pom.xml", "build.gradle", "build.gradle.kts"] as const;
+
+const PYTHON_MANIFEST_FILES = [
+  "pyproject.toml",
+  "requirements.txt",
+  "Pipfile",
+  "setup.py",
+  "uv.lock",
+] as const;
+
+const GO_HTTP_FRAMEWORK_MARKERS = [
+  "gin-gonic/gin",
+  "labstack/echo",
+  "gofiber/fiber",
+  "go-chi/chi",
+] as const;
+
+function appendUniqueDir(orderedDirs: string[], seen: Set<string>, dirPath: string): void {
+  const resolved = path.resolve(dirPath);
+  if (!seen.has(resolved)) {
+    seen.add(resolved);
+    orderedDirs.push(resolved);
+  }
+}
+
 function collectDependencyNames(pkgJson: Record<string, unknown>): ReadonlySet<string> {
   const names = new Set<string>();
-  const dependencySections = ["dependencies", "devDependencies", "peerDependencies"];
 
-  for (const sectionName of dependencySections) {
+  for (const sectionName of PACKAGE_DEPENDENCY_SECTIONS) {
     const section = pkgJson[sectionName];
     if (isPlainRecord(section)) {
       for (const packageName of Object.keys(section)) {
@@ -159,17 +189,10 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
   private async collectDirectoriesToScan(startDir: string): Promise<readonly string[]> {
     const orderedDirs: string[] = [];
     const seen = new Set<string>();
-    const addDir = (dirPath: string): void => {
-      const resolved = path.resolve(dirPath);
-      if (!seen.has(resolved)) {
-        seen.add(resolved);
-        orderedDirs.push(resolved);
-      }
-    };
 
     const hasLocalManifest = await hasAnyManifest(startDir);
     if (hasLocalManifest) {
-      addDir(startDir);
+      appendUniqueDir(orderedDirs, seen, startDir);
     }
 
     let currentDir = startDir;
@@ -184,7 +207,7 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
       const isParentGitRoot = await pathExists(path.join(parentDir, ".git"));
 
       if ((!hasLocalManifest && isParentManifestDir) || isParentWorkspace) {
-        addDir(parentDir);
+        appendUniqueDir(orderedDirs, seen, parentDir);
       }
 
       if (isParentWorkspace || isParentGitRoot) {
@@ -194,7 +217,7 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
     }
 
     if (orderedDirs.length === 0) {
-      addDir(startDir);
+      appendUniqueDir(orderedDirs, seen, startDir);
     }
 
     const isWorkspaceRoot = await hasWorkspaceMarker(startDir);
@@ -205,7 +228,7 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
       if (WORKSPACE_CONTAINER_DIRS.has(childName)) {
         const nestedMembers = await listChildDirectories(childDir);
         for (const memberDir of nestedMembers) {
-          addDir(memberDir);
+          appendUniqueDir(orderedDirs, seen, memberDir);
         }
         continue;
       }
@@ -213,7 +236,7 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
       const isMultiRepoMember =
         !hasLocalManifest && (await pathExists(path.join(childDir, ".git")));
       if (isWorkspaceRoot || isMultiRepoMember) {
-        addDir(childDir);
+        appendUniqueDir(orderedDirs, seen, childDir);
       }
     }
 
@@ -311,8 +334,7 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
     frameworks: Set<string>,
     signals: string[],
   ): Promise<void> {
-    const javaManifests = ["pom.xml", "build.gradle", "build.gradle.kts"];
-    for (const fileName of javaManifests) {
+    for (const fileName of JAVA_MANIFEST_FILES) {
       const content = await readTextIfPresent(path.join(scanDir, fileName));
       if (content === null) {
         continue;
@@ -336,14 +358,7 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
     frameworks: Set<string>,
     signals: string[],
   ): Promise<void> {
-    const pythonManifests = [
-      "pyproject.toml",
-      "requirements.txt",
-      "Pipfile",
-      "setup.py",
-      "uv.lock",
-    ];
-    for (const fileName of pythonManifests) {
+    for (const fileName of PYTHON_MANIFEST_FILES) {
       const content = await readTextIfPresent(path.join(scanDir, fileName));
       if (content === null) {
         continue;
@@ -370,11 +385,7 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
       return;
     }
     languages.add("go-best-practices");
-    const hasHttpFramework =
-      content.includes("gin-gonic/gin") ||
-      content.includes("labstack/echo") ||
-      content.includes("gofiber/fiber") ||
-      content.includes("go-chi/chi");
+    const hasHttpFramework = GO_HTTP_FRAMEWORK_MARKERS.some((marker) => content.includes(marker));
     if (hasHttpFramework) {
       frameworks.add("go-http-frameworks-best-practices");
       signals.push(formatSignalLabel(workspaceRoot, scanDir, "go.mod:http-framework"));

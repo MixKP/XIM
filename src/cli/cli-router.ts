@@ -1,4 +1,4 @@
-import { suggestClosestCommand } from "../domain/cli-suggestion.js";
+import { suggestClosestCommand } from "../domain/setup/command-suggestion.js";
 import { XIM_VERSION } from "../domain/version.js";
 import type { CliCommand, CliCommandGroup } from "./cli-command.js";
 

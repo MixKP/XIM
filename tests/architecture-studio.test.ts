@@ -3,17 +3,17 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { isPlainRecord } from "../src/adapters/filesystem-path.js";
-import { HttpArchitectureStudioLauncher } from "../src/adapters/http-architecture.studio.js";
-import { WorkspaceArchitectureRepository } from "../src/adapters/workspace-architecture.repository.js";
+import { HttpArchitectureStudioLauncher } from "../src/adapters/architecture/http-architecture.studio.js";
+import { WorkspaceArchitectureRepository } from "../src/adapters/architecture/workspace-architecture.repository.js";
+import { isPlainRecord } from "../src/adapters/system/filesystem-path.js";
 import { ArchCommand } from "../src/cli/commands/arch.command.js";
+import { auditArchitectureBoundaries } from "../src/domain/architecture/architecture-auditor.js";
+import type { ArchitectureDiagramSpec } from "../src/domain/architecture/architecture-types.js";
+import { parseDrawioXml } from "../src/domain/architecture/drawio-xml-parser.js";
 import {
-  auditArchitectureBoundaries,
-  parseDrawioXml,
   renderDrawioCustomLibraryXml,
   renderDrawioXml,
-  type ArchitectureDiagramSpec,
-} from "../src/domain/architecture-diagram.js";
+} from "../src/domain/architecture/drawio-xml-renderer.js";
 import { DesignArchitectureTool } from "../src/mcp/tools/design-architecture.tool.js";
 import { ReadArchitectureTool } from "../src/mcp/tools/read-architecture.tool.js";
 

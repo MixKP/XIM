@@ -1,5 +1,5 @@
 import { type McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { KnowledgeRepository } from "../domain/knowledge.js";
+import type { KnowledgeRepository } from "../domain/knowledge/knowledge.js";
 
 function extractVariableValue(rawValue: string | string[] | undefined): string {
   if (Array.isArray(rawValue)) {

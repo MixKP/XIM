@@ -4,8 +4,8 @@ import type {
   ClientInstallerStrategy,
   InstallContext,
   InstallResult,
-} from "../../domain/installer.js";
-import { resolveUserPath } from "../filesystem-path.js";
+} from "../../domain/setup/installer.js";
+import { resolveUserPath } from "../system/filesystem-path.js";
 
 export class AntigravityPluginInstallerStrategy implements ClientInstallerStrategy {
   public readonly mode = "antigravity-plugin" as const;

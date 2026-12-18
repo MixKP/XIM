@@ -2,7 +2,7 @@ import {
   isKnowledgeCategory,
   type KnowledgeCategory,
   type PatternRule,
-} from "../domain/knowledge.js";
+} from "../../domain/knowledge/knowledge.js";
 
 export interface ParsedKnowledgeMarkdown {
   readonly title: string;

@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { GitWorkflowConfig } from "../domain/config.js";
+import type { GitWorkflowConfig } from "../../domain/setup/config.js";
 import type {
   InitializedGitRepoSummary,
   PlannedCommand,
@@ -9,15 +9,43 @@ import type {
   ScaffoldMemberSpec,
   ScaffoldOutcome,
   ScaffoldRequest,
-} from "../domain/project-scaffold.js";
-import { isPlainRecord, pathExists } from "./filesystem-path.js";
+} from "../../domain/scaffold/project-scaffold.js";
+import { isPlainRecord, pathExists } from "../system/filesystem-path.js";
 import type {
   GeneratedFileSpec,
   PresetExecutionPlan,
   ScaffoldPresetResolver,
-} from "./scaffolders/scaffold-preset.strategy.js";
+} from "./scaffold-preset.strategy.js";
 
 const PROJECT_NAME_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const MAX_PROCESS_BUFFER_BYTES = 1024 * 1024 * 8;
+
+const NON_INTERACTIVE_ENV_DEFAULTS: Readonly<Record<string, string>> = {
+  CI: "true",
+  FORCE_COLOR: "0",
+  npm_config_yes: "true",
+};
+
+interface MutableCompositePlanDraft {
+  readonly commands: PlannedCommand[];
+  readonly files: GeneratedFileSpec[];
+  readonly cleanupPaths: string[];
+  readonly requiredBinaries: Set<string>;
+}
+
+function appendPresetExecutionPlan(
+  draft: MutableCompositePlanDraft,
+  plan: PresetExecutionPlan,
+): void {
+  draft.commands.push(...plan.commands);
+  draft.files.push(...plan.files);
+  if (plan.cleanupPaths !== undefined) {
+    draft.cleanupPaths.push(...plan.cleanupPaths);
+  }
+  for (const binary of plan.requiredBinaries) {
+    draft.requiredBinaries.add(binary);
+  }
+}
 
 interface CompositeScaffoldPlan {
   readonly rootPath: string;
@@ -55,12 +83,10 @@ function runNonInteractiveProcess(
       [...args],
       {
         cwd,
-        maxBuffer: 1024 * 1024 * 8,
+        maxBuffer: MAX_PROCESS_BUFFER_BYTES,
         env: {
           ...process.env,
-          CI: "true",
-          FORCE_COLOR: "0",
-          npm_config_yes: "true",
+          ...NON_INTERACTIVE_ENV_DEFAULTS,
           ...extraEnv,
         },
       },
@@ -123,23 +149,14 @@ export class CliProjectScaffolder implements ProjectScaffolder {
     parentDir: string,
     rootPath: string,
   ): CompositeScaffoldPlan {
-    const commands: PlannedCommand[] = [];
-    const files: GeneratedFileSpec[] = [];
-    const cleanupPaths: string[] = [];
-    const requiredBinaries = new Set<string>();
+    const draft: MutableCompositePlanDraft = {
+      commands: [],
+      files: [],
+      cleanupPaths: [],
+      requiredBinaries: new Set<string>(),
+    };
     const nestedGitDirsToStrip: string[] = [];
     const gitRootsToInit: string[] = [];
-
-    const appendPresetPlan = (plan: PresetExecutionPlan): void => {
-      commands.push(...plan.commands);
-      files.push(...plan.files);
-      if (plan.cleanupPaths !== undefined) {
-        cleanupPaths.push(...plan.cleanupPaths);
-      }
-      for (const binary of plan.requiredBinaries) {
-        requiredBinaries.add(binary);
-      }
-    };
 
     if (request.topology === "single-repo" || request.topology === "monorepo-member") {
       if (request.preset === undefined) {
@@ -151,7 +168,8 @@ export class CliProjectScaffolder implements ProjectScaffolder {
         );
       }
       const strategy = this.presetResolver.resolve(request.preset);
-      appendPresetPlan(
+      appendPresetExecutionPlan(
+        draft,
         strategy.buildPlan({
           projectName: request.projectName,
           targetDir: rootPath,
@@ -172,7 +190,8 @@ export class CliProjectScaffolder implements ProjectScaffolder {
     } else if (request.topology === "monorepo") {
       const rootPreset = request.preset ?? "pnpm-monorepo";
       const rootStrategy = this.presetResolver.resolve(rootPreset);
-      appendPresetPlan(
+      appendPresetExecutionPlan(
+        draft,
         rootStrategy.buildPlan({
           projectName: request.projectName,
           targetDir: rootPath,
@@ -189,7 +208,8 @@ export class CliProjectScaffolder implements ProjectScaffolder {
       for (const member of request.members ?? []) {
         const resolvedMember = this.resolveMemberTarget(rootPath, member, seenMemberDirs);
         const memberStrategy = this.presetResolver.resolve(member.preset);
-        appendPresetPlan(
+        appendPresetExecutionPlan(
+          draft,
           memberStrategy.buildPlan({
             projectName: resolvedMember.memberName,
             targetDir: resolvedMember.targetDir,
@@ -219,7 +239,8 @@ export class CliProjectScaffolder implements ProjectScaffolder {
       for (const member of members) {
         const resolvedMember = this.resolveMemberTarget(rootPath, member, seenMemberDirs);
         const memberStrategy = this.presetResolver.resolve(member.preset);
-        appendPresetPlan(
+        appendPresetExecutionPlan(
+          draft,
           memberStrategy.buildPlan({
             projectName: resolvedMember.memberName,
             targetDir: resolvedMember.targetDir,
@@ -238,15 +259,15 @@ export class CliProjectScaffolder implements ProjectScaffolder {
     }
 
     if (gitRootsToInit.length > 0) {
-      requiredBinaries.add("git");
+      draft.requiredBinaries.add("git");
     }
 
     return {
       rootPath,
-      commands,
-      files,
-      cleanupPaths,
-      requiredBinaries: Array.from(requiredBinaries).sort(),
+      commands: draft.commands,
+      files: draft.files,
+      cleanupPaths: draft.cleanupPaths,
+      requiredBinaries: Array.from(draft.requiredBinaries).sort(),
       nestedGitDirsToStrip,
       gitRootsToInit,
     };

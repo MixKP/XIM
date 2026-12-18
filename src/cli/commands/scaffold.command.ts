@@ -1,5 +1,3 @@
-import type { CliPrompter } from "../../domain/cli-prompt.js";
-import type { ConfigLoader } from "../../domain/config.js";
 import {
   BACKEND_STACK_CHOICES,
   buildFullStackScaffoldPlan,
@@ -22,9 +20,62 @@ import {
   type ScaffoldMemberSpec,
   type ScaffoldPreset,
   type ScaffoldTopology,
-} from "../../domain/project-scaffold.js";
+} from "../../domain/scaffold/project-scaffold.js";
+import type { ConfigLoader } from "../../domain/setup/config.js";
+import type { CliPrompter, PromptChoice } from "../../domain/setup/interactive-prompt.js";
 import type { CliCommand } from "../cli-command.js";
 import { readRequiredFlagValue } from "../cli-flag-reader.js";
+
+const PROJECT_MODE_CHOICES: readonly PromptChoice<
+  "fullstack" | "frontend" | "backend" | "ts-clean"
+>[] = [
+  {
+    value: "fullstack",
+    label: "Full-Stack (Frontend + Backend)",
+    hint: "apps/web + apps/api together",
+  },
+  {
+    value: "frontend",
+    label: "Frontend only",
+    hint: "React, Vue 3, Next.js, Angular, Svelte",
+  },
+  {
+    value: "backend",
+    label: "Backend / API only",
+    hint: "NestJS, Hono, Spring Boot, Python, Go, Rust, TS",
+  },
+  {
+    value: "ts-clean",
+    label: "Clean TypeScript library / CLI",
+    hint: "strict ESLint + Prettier + Hexagonal starter",
+  },
+];
+
+const FULLSTACK_LAYOUT_CHOICES: readonly PromptChoice<"monorepo" | "multi-repo">[] = [
+  {
+    value: "monorepo",
+    label: "Monorepo — single Git repo (apps/web + apps/api)",
+    hint: "recommended",
+  },
+  {
+    value: "multi-repo",
+    label: "Multi-repo — independent Git repos (web/ + api/)",
+  },
+];
+
+const FRONTEND_PROMPT_CHOICES: readonly PromptChoice<string>[] = FRONTEND_STACK_CHOICES.map(
+  (choice) => ({
+    value: choice.id,
+    label: choice.label,
+  }),
+);
+
+const BACKEND_PROMPT_CHOICES: readonly PromptChoice<string>[] = BACKEND_STACK_CHOICES.map(
+  (choice) => ({
+    value: choice.id,
+    label: choice.label,
+  }),
+);
 
 interface ParsedScaffoldFlags {
   readonly projectName?: string;
@@ -354,28 +405,7 @@ export class ScaffoldCommand implements CliCommand {
   }> {
     const projectMode = await prompter.select({
       message: `What kind of project should '${projectName}' be?`,
-      choices: [
-        {
-          value: "fullstack" as const,
-          label: "Full-Stack (Frontend + Backend)",
-          hint: "apps/web + apps/api together",
-        },
-        {
-          value: "frontend" as const,
-          label: "Frontend only",
-          hint: "React, Vue 3, Next.js, Angular, Svelte",
-        },
-        {
-          value: "backend" as const,
-          label: "Backend / API only",
-          hint: "NestJS, Hono, Spring Boot, Python, Go, Rust, TS",
-        },
-        {
-          value: "ts-clean" as const,
-          label: "Clean TypeScript library / CLI",
-          hint: "strict ESLint + Prettier + Hexagonal starter",
-        },
-      ],
+      choices: PROJECT_MODE_CHOICES,
       defaultIndex: 0,
     });
 
@@ -386,10 +416,7 @@ export class ScaffoldCommand implements CliCommand {
     if (projectMode === "frontend") {
       const frontendId = await prompter.select({
         message: "Choose Frontend framework:",
-        choices: FRONTEND_STACK_CHOICES.map((choice) => ({
-          value: choice.id,
-          label: choice.label,
-        })),
+        choices: FRONTEND_PROMPT_CHOICES,
         defaultIndex: 0,
       });
       const resolved = resolveFrontendChoice(frontendId);
@@ -407,10 +434,7 @@ export class ScaffoldCommand implements CliCommand {
     if (projectMode === "backend") {
       const backendId = await prompter.select({
         message: "Choose Backend framework:",
-        choices: BACKEND_STACK_CHOICES.map((choice) => ({
-          value: choice.id,
-          label: choice.label,
-        })),
+        choices: BACKEND_PROMPT_CHOICES,
         defaultIndex: 0,
       });
       const resolved = resolveBackendChoice(backendId);
@@ -427,35 +451,19 @@ export class ScaffoldCommand implements CliCommand {
 
     const frontendId = await prompter.select({
       message: "Choose Frontend framework:",
-      choices: FRONTEND_STACK_CHOICES.map((choice) => ({
-        value: choice.id,
-        label: choice.label,
-      })),
+      choices: FRONTEND_PROMPT_CHOICES,
       defaultIndex: 0,
     });
 
     const backendId = await prompter.select({
       message: "Choose Backend framework:",
-      choices: BACKEND_STACK_CHOICES.map((choice) => ({
-        value: choice.id,
-        label: choice.label,
-      })),
+      choices: BACKEND_PROMPT_CHOICES,
       defaultIndex: 0,
     });
 
     const layout = await prompter.select({
       message: "Choose Full-Stack repository layout:",
-      choices: [
-        {
-          value: "monorepo" as const,
-          label: "Monorepo — single Git repo (apps/web + apps/api)",
-          hint: "recommended",
-        },
-        {
-          value: "multi-repo" as const,
-          label: "Multi-repo — independent Git repos (web/ + api/)",
-        },
-      ],
+      choices: FULLSTACK_LAYOUT_CHOICES,
       defaultIndex: 0,
     });
 

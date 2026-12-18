@@ -1,4 +1,4 @@
-import type { GitWorkflowConfig } from "./config.js";
+import type { GitWorkflowConfig } from "../setup/config.js";
 
 export const SCAFFOLD_TOPOLOGIES = [
   "single-repo",

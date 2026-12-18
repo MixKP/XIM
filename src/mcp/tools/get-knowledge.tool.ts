@@ -1,8 +1,33 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { resolvePlaybookSlugAlias, type KnowledgeRepository } from "../../domain/knowledge.js";
-import { extractMarkdownSections } from "../../domain/markdown-section.js";
+import {
+  resolvePlaybookSlugAlias,
+  type KnowledgeRepository,
+} from "../../domain/knowledge/knowledge.js";
+import { extractMarkdownSections } from "../../domain/knowledge/markdown-section.js";
 import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
+
+const GET_KNOWLEDGE_INPUT_SCHEMA = {
+  slug: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Single playbook slug (for example: 'naming-conventions')."),
+  slugs: z
+    .array(z.string().min(1))
+    .optional()
+    .describe("Multiple playbook slugs to fetch in a single call."),
+  sections: z
+    .array(z.string().min(1))
+    .optional()
+    .describe(
+      "Optional markdown heading or pattern keywords to extract only matching sections and save tokens.",
+    ),
+  includeFrontmatter: z
+    .boolean()
+    .optional()
+    .describe("If true, include raw YAML frontmatter; defaults to false to save tokens."),
+};
 
 export interface GetKnowledgeInput {
   readonly slug?: string;
@@ -28,27 +53,7 @@ export class GetKnowledgeTool implements McpTool {
       {
         description: this.description,
         annotations: READ_ONLY_TOOL_ANNOTATIONS,
-        inputSchema: {
-          slug: z
-            .string()
-            .min(1)
-            .optional()
-            .describe("Single playbook slug (for example: 'naming-conventions')."),
-          slugs: z
-            .array(z.string().min(1))
-            .optional()
-            .describe("Multiple playbook slugs to fetch in a single call."),
-          sections: z
-            .array(z.string().min(1))
-            .optional()
-            .describe(
-              "Optional markdown heading or pattern keywords to extract only matching sections and save tokens.",
-            ),
-          includeFrontmatter: z
-            .boolean()
-            .optional()
-            .describe("If true, include raw YAML frontmatter; defaults to false to save tokens."),
-        },
+        inputSchema: GET_KNOWLEDGE_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),
     );

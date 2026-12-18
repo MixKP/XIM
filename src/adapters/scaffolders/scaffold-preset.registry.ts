@@ -1,4 +1,4 @@
-import type { ScaffoldPreset } from "../../domain/project-scaffold.js";
+import type { ScaffoldPreset } from "../../domain/scaffold/project-scaffold.js";
 import {
   GoModPresetStrategy,
   PythonUvPresetStrategy,

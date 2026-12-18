@@ -1,4 +1,4 @@
-import type { GitWorkflowConfig } from "./config.js";
+import type { GitWorkflowConfig } from "../setup/config.js";
 
 export const COMMIT_TYPES = [
   "feat",
@@ -188,9 +188,21 @@ export function findBlockedSecretFiles(filePaths: readonly string[]): readonly s
   return blocked;
 }
 
+const COMMIT_TYPE_PREFIX_PATTERNS: Readonly<Record<CommitType, RegExp>> = {
+  feat: /^feat(?:\([^)]+\))?!?\s*:\s*/i,
+  fix: /^fix(?:\([^)]+\))?!?\s*:\s*/i,
+  refactor: /^refactor(?:\([^)]+\))?!?\s*:\s*/i,
+  docs: /^docs(?:\([^)]+\))?!?\s*:\s*/i,
+  style: /^style(?:\([^)]+\))?!?\s*:\s*/i,
+  perf: /^perf(?:\([^)]+\))?!?\s*:\s*/i,
+  test: /^test(?:\([^)]+\))?!?\s*:\s*/i,
+  build: /^build(?:\([^)]+\))?!?\s*:\s*/i,
+  ci: /^ci(?:\([^)]+\))?!?\s*:\s*/i,
+  chore: /^chore(?:\([^)]+\))?!?\s*:\s*/i,
+};
+
 function stripDuplicateCommitPrefix(subject: string, commitType: CommitType): string {
-  const prefixPattern = new RegExp(`^${commitType}(?:\\([^)]+\\))?!?\\s*:\\s*`, "i");
-  return subject.replace(prefixPattern, "").trim();
+  return subject.replace(COMMIT_TYPE_PREFIX_PATTERNS[commitType], "").trim();
 }
 
 export interface ParsedHumanCommitHeader {

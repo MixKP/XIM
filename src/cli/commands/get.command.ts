@@ -1,6 +1,6 @@
-import type { ConfigLoader } from "../../domain/config.js";
-import type { KnowledgeRepositoryFactory } from "../../domain/knowledge.js";
-import { extractMarkdownSections } from "../../domain/markdown-section.js";
+import type { KnowledgeRepositoryFactory } from "../../domain/knowledge/knowledge.js";
+import { extractMarkdownSections } from "../../domain/knowledge/markdown-section.js";
+import type { ConfigLoader } from "../../domain/setup/config.js";
 import type { CliCommand } from "../cli-command.js";
 import { readRequiredFlagValue } from "../cli-flag-reader.js";
 

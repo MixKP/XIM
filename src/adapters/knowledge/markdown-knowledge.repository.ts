@@ -11,8 +11,8 @@ import {
   type PatternRecommendation,
   type PatternRule,
   type PatternSearchOptions,
-} from "../domain/knowledge.js";
-import { isEntryCompatibleWithStack } from "../domain/project-stack.js";
+} from "../../domain/knowledge/knowledge.js";
+import { isEntryCompatibleWithStack } from "../../domain/knowledge/project-stack.js";
 import { parseKnowledgeMarkdown } from "./frontmatter-parser.js";
 
 interface FileSnapshot {
@@ -251,51 +251,55 @@ function scorePatternRule(
   };
 }
 
+function createAuditError(entry: KnowledgeEntry, message: string): KnowledgeAuditIssue {
+  return {
+    slug: entry.slug,
+    sourcePath: entry.sourcePath,
+    severity: "error",
+    message,
+  };
+}
+
 function auditSingleRecord(record: LoadedKnowledgeRecord): KnowledgeAuditIssue[] {
   const { entry } = record;
   const issues: KnowledgeAuditIssue[] = [];
 
-  const pushError = (message: string): void => {
-    issues.push({
-      slug: entry.slug,
-      sourcePath: entry.sourcePath,
-      severity: "error",
-      message,
-    });
-  };
-
   if (!record.hasFrontmatter) {
-    pushError("Missing YAML frontmatter block.");
+    issues.push(createAuditError(entry, "Missing YAML frontmatter block."));
     return issues;
   }
   if (!record.hasExplicitTitle) {
-    pushError("Missing explicit 'title' in frontmatter.");
+    issues.push(createAuditError(entry, "Missing explicit 'title' in frontmatter."));
   }
   if (!record.hasValidCategory) {
-    pushError("Missing or invalid 'category' in frontmatter.");
+    issues.push(createAuditError(entry, "Missing or invalid 'category' in frontmatter."));
   }
   if (entry.summary.trim().length === 0) {
-    pushError("Missing 'summary' in frontmatter.");
+    issues.push(createAuditError(entry, "Missing 'summary' in frontmatter."));
   }
   if (entry.tags.length === 0) {
-    pushError("Missing 'tags' in frontmatter.");
+    issues.push(createAuditError(entry, "Missing 'tags' in frontmatter."));
   }
   if (entry.content.trim().length === 0) {
-    pushError("Playbook markdown body is empty.");
+    issues.push(createAuditError(entry, "Playbook markdown body is empty."));
   }
 
   for (const rule of entry.patterns) {
     if (!rule.classification || rule.classification.trim().length === 0) {
-      pushError(`Pattern '${rule.patternName}' is missing 'classification'.`);
+      issues.push(
+        createAuditError(entry, `Pattern '${rule.patternName}' is missing 'classification'.`),
+      );
     }
     if (rule.problemSignals.length === 0) {
-      pushError(`Pattern '${rule.patternName}' has empty 'problemSignals'.`);
+      issues.push(
+        createAuditError(entry, `Pattern '${rule.patternName}' has empty 'problemSignals'.`),
+      );
     }
     if (rule.whenToUse.trim().length === 0) {
-      pushError(`Pattern '${rule.patternName}' is missing 'whenToUse'.`);
+      issues.push(createAuditError(entry, `Pattern '${rule.patternName}' is missing 'whenToUse'.`));
     }
     if (rule.stopRule.trim().length === 0) {
-      pushError(`Pattern '${rule.patternName}' is missing 'stopRule'.`);
+      issues.push(createAuditError(entry, `Pattern '${rule.patternName}' is missing 'stopRule'.`));
     }
   }
 

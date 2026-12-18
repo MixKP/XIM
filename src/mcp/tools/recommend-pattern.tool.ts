@@ -1,15 +1,52 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import type { KnowledgeRepository } from "../../domain/knowledge.js";
-import { extractMarkdownSections } from "../../domain/markdown-section.js";
+import type { KnowledgeRepository } from "../../domain/knowledge/knowledge.js";
+import { extractMarkdownSections } from "../../domain/knowledge/markdown-section.js";
 import {
   normalizeFrameworkSlug,
   normalizeLanguageSlug,
   type ProjectStackDetector,
-} from "../../domain/project-stack.js";
+} from "../../domain/knowledge/project-stack.js";
 import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
 
 const COMPACT_PLAYBOOK_MAX_LINES = 45;
+
+const RECOMMEND_PATTERN_INPUT_SCHEMA = {
+  taskOrSmell: z
+    .string()
+    .min(1)
+    .describe("Short description of the coding task, architecture challenge, or code smell."),
+  cwd: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Optional project root path to auto-detect language and framework stack."),
+  language: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Optional language filter (e.g. 'typescript', 'java', 'python', 'go', 'rust')."),
+  framework: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Optional framework filter (e.g. 'vue', 'angular', 'react-nextjs', 'spring-boot', 'fastapi').",
+    ),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(8)
+    .optional()
+    .describe("Maximum number of recommendations to return (default 4)."),
+  includeExcerpts: z
+    .boolean()
+    .optional()
+    .describe(
+      "If true, inline targeted playbook excerpts in this response to avoid a second xim_get_knowledge round-trip.",
+    ),
+};
 
 export interface RecommendPatternInput {
   readonly taskOrSmell: string;
@@ -39,46 +76,7 @@ export class RecommendPatternTool implements McpTool {
       {
         description: this.description,
         annotations: READ_ONLY_TOOL_ANNOTATIONS,
-        inputSchema: {
-          taskOrSmell: z
-            .string()
-            .min(1)
-            .describe(
-              "Short description of the coding task, architecture challenge, or code smell.",
-            ),
-          cwd: z
-            .string()
-            .min(1)
-            .optional()
-            .describe("Optional project root path to auto-detect language and framework stack."),
-          language: z
-            .string()
-            .min(1)
-            .optional()
-            .describe(
-              "Optional language filter (e.g. 'typescript', 'java', 'python', 'go', 'rust').",
-            ),
-          framework: z
-            .string()
-            .min(1)
-            .optional()
-            .describe(
-              "Optional framework filter (e.g. 'vue', 'angular', 'react-nextjs', 'spring-boot', 'fastapi').",
-            ),
-          limit: z
-            .number()
-            .int()
-            .min(1)
-            .max(8)
-            .optional()
-            .describe("Maximum number of recommendations to return (default 4)."),
-          includeExcerpts: z
-            .boolean()
-            .optional()
-            .describe(
-              "If true, inline targeted playbook excerpts in this response to avoid a second xim_get_knowledge round-trip.",
-            ),
-        },
+        inputSchema: RECOMMEND_PATTERN_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),
     );

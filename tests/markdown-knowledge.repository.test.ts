@@ -3,9 +3,9 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { parseKnowledgeMarkdown } from "../src/adapters/frontmatter-parser.js";
-import { MarkdownKnowledgeRepository } from "../src/adapters/markdown-knowledge.repository.js";
-import { isKnowledgeCategory } from "../src/domain/knowledge.js";
+import { parseKnowledgeMarkdown } from "../src/adapters/knowledge/frontmatter-parser.js";
+import { MarkdownKnowledgeRepository } from "../src/adapters/knowledge/markdown-knowledge.repository.js";
+import { isKnowledgeCategory } from "../src/domain/knowledge/knowledge.js";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");

@@ -4,8 +4,12 @@ import type {
   ClientInstallerStrategy,
   InstallContext,
   InstallResult,
-} from "../../domain/installer.js";
-import { isPlainRecord, readValidatedJsonObject, resolveUserPath } from "../filesystem-path.js";
+} from "../../domain/setup/installer.js";
+import {
+  isPlainRecord,
+  readValidatedJsonObject,
+  resolveUserPath,
+} from "../system/filesystem-path.js";
 
 function mergeMcpServerEntry(
   existingConfig: Record<string, unknown>,

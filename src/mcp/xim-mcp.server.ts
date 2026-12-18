@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import type { XimConfig } from "../domain/config.js";
-import type { KnowledgeRepository } from "../domain/knowledge.js";
+import type { KnowledgeRepository } from "../domain/knowledge/knowledge.js";
+import type { XimConfig } from "../domain/setup/config.js";
 import { XIM_VERSION } from "../domain/version.js";
 import type { McpTool } from "./mcp-tool.js";
 import { registerXimPrompts } from "./xim-mcp.prompts.js";

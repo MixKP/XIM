@@ -4,8 +4,18 @@ import {
   KNOWLEDGE_CATEGORIES,
   type KnowledgeCategory,
   type KnowledgeRepository,
-} from "../../domain/knowledge.js";
+} from "../../domain/knowledge/knowledge.js";
 import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
+
+const LIST_KNOWLEDGE_INPUT_SCHEMA = {
+  query: z
+    .string()
+    .optional()
+    .describe("Optional search phrase matching slug, title, summary, or tags."),
+  category: z.enum(KNOWLEDGE_CATEGORIES).optional().describe("Optional category filter."),
+  tag: z.string().optional().describe("Optional exact tag filter."),
+  onlyCore: z.boolean().optional().describe("If true, return only core foundational playbooks."),
+};
 
 export interface ListKnowledgeInput {
   readonly query?: string;
@@ -31,18 +41,7 @@ export class ListKnowledgeTool implements McpTool {
       {
         description: this.description,
         annotations: READ_ONLY_TOOL_ANNOTATIONS,
-        inputSchema: {
-          query: z
-            .string()
-            .optional()
-            .describe("Optional search phrase matching slug, title, summary, or tags."),
-          category: z.enum(KNOWLEDGE_CATEGORIES).optional().describe("Optional category filter."),
-          tag: z.string().optional().describe("Optional exact tag filter."),
-          onlyCore: z
-            .boolean()
-            .optional()
-            .describe("If true, return only core foundational playbooks."),
-        },
+        inputSchema: LIST_KNOWLEDGE_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),
     );

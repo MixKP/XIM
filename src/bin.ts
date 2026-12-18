@@ -1,19 +1,20 @@
 #!/usr/bin/env node
+import os from "node:os";
 import path from "node:path";
-import { CliProjectScaffolder } from "./adapters/cli-project.scaffolder.js";
-import { GitCliGateway } from "./adapters/git-cli.gateway.js";
-import { GitDiffVerifier } from "./adapters/git-diff.verifier.js";
-import { HttpArchitectureStudioLauncher } from "./adapters/http-architecture.studio.js";
+import { HttpArchitectureStudioLauncher } from "./adapters/architecture/http-architecture.studio.js";
+import { WorkspaceArchitectureRepository } from "./adapters/architecture/workspace-architecture.repository.js";
+import { GitCliGateway } from "./adapters/git/git-cli.gateway.js";
+import { GitDiffVerifier } from "./adapters/git/git-diff.verifier.js";
 import { AntigravityPluginInstallerStrategy } from "./adapters/installers/antigravity-plugin.strategy.js";
 import { ClientInstallerRegistry } from "./adapters/installers/client-installer.registry.js";
 import { McpAndSkillInstallerStrategy } from "./adapters/installers/mcp-and-skill.strategy.js";
-import { JsonConfigLoader } from "./adapters/json-config.loader.js";
-import { ManifestProjectStackDetector } from "./adapters/manifest-project-stack.detector.js";
-import { MarkdownKnowledgeRepository } from "./adapters/markdown-knowledge.repository.js";
-import { ReadlineCliPrompter } from "./adapters/readline-cli.prompter.js";
+import { ManifestProjectStackDetector } from "./adapters/knowledge/manifest-project-stack.detector.js";
+import { MarkdownKnowledgeRepository } from "./adapters/knowledge/markdown-knowledge.repository.js";
+import { CliProjectScaffolder } from "./adapters/scaffolders/cli-project.scaffolder.js";
 import { createDefaultScaffoldPresetRegistry } from "./adapters/scaffolders/scaffold-preset.registry.js";
-import { SystemEnvironmentChecker } from "./adapters/system-environment.checker.js";
-import { WorkspaceArchitectureRepository } from "./adapters/workspace-architecture.repository.js";
+import { JsonConfigLoader } from "./adapters/system/json-config.loader.js";
+import { ReadlineCliPrompter } from "./adapters/system/readline-prompter.js";
+import { SystemEnvironmentChecker } from "./adapters/system/system-environment.checker.js";
 import { CliRouter } from "./cli/cli-router.js";
 import { ArchCommand } from "./cli/commands/arch.command.js";
 import { CommitCommand } from "./cli/commands/commit.command.js";
@@ -27,23 +28,30 @@ import { RecommendCommand } from "./cli/commands/recommend.command.js";
 import { ScaffoldCommand } from "./cli/commands/scaffold.command.js";
 import { VerifyCommand } from "./cli/commands/verify.command.js";
 import { WorktreeCommand } from "./cli/commands/worktree.command.js";
-import type { GitWorkflowConfig, XimConfig } from "./domain/config.js";
+import type { GitWorkflowConfig, XimConfig } from "./domain/setup/config.js";
+
+const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
+const SCAFFOLD_PRESET_REGISTRY = createDefaultScaffoldPresetRegistry();
+
+function createKnowledgeRepository(config: XimConfig): MarkdownKnowledgeRepository {
+  return new MarkdownKnowledgeRepository(config.knowledgeDirs, config.antiSlop.corePlaybooks);
+}
+
+function createGitGateway(workflowConfig: GitWorkflowConfig): GitCliGateway {
+  return new GitCliGateway(workflowConfig);
+}
+
+function createProjectScaffolder(workflowConfig: GitWorkflowConfig): CliProjectScaffolder {
+  return new CliProjectScaffolder(workflowConfig, SCAFFOLD_PRESET_REGISTRY);
+}
 
 async function runCli(): Promise<void> {
-  const packageRoot = path.resolve(import.meta.dirname, "..");
-  const configLoader = new JsonConfigLoader(packageRoot);
+  const configLoader = new JsonConfigLoader(PACKAGE_ROOT);
   const stackDetector = new ManifestProjectStackDetector();
   const installerRegistry = new ClientInstallerRegistry([
     new McpAndSkillInstallerStrategy(),
     new AntigravityPluginInstallerStrategy(),
   ]);
-  const createKnowledgeRepository = (config: XimConfig): MarkdownKnowledgeRepository =>
-    new MarkdownKnowledgeRepository(config.knowledgeDirs, config.antiSlop.corePlaybooks);
-  const createGitGateway = (workflowConfig: GitWorkflowConfig): GitCliGateway =>
-    new GitCliGateway(workflowConfig);
-  const scaffoldPresetRegistry = createDefaultScaffoldPresetRegistry();
-  const createProjectScaffolder = (workflowConfig: GitWorkflowConfig): CliProjectScaffolder =>
-    new CliProjectScaffolder(workflowConfig, scaffoldPresetRegistry);
   const changeVerifier = new GitDiffVerifier();
   const environmentChecker = new SystemEnvironmentChecker();
   const prompter = new ReadlineCliPrompter();
@@ -52,7 +60,8 @@ async function runCli(): Promise<void> {
 
   const router = new CliRouter([
     new InitCommand({
-      packageRoot,
+      packageRoot: PACKAGE_ROOT,
+      homeDir: os.homedir(),
       configLoader,
       installerRegistry,
       environmentChecker,
@@ -77,7 +86,7 @@ async function runCli(): Promise<void> {
     new WorktreeCommand(configLoader, createGitGateway),
     new ListCommand(configLoader, createKnowledgeRepository),
     new GetCommand(configLoader, createKnowledgeRepository),
-    new DoctorCommand(packageRoot, configLoader, createKnowledgeRepository, stackDetector),
+    new DoctorCommand(configLoader, createKnowledgeRepository, stackDetector),
   ]);
 
   const exitCode = await router.dispatch(process.argv.slice(2));

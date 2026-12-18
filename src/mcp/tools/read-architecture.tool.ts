@@ -1,14 +1,31 @@
 import path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { formatArchitectureSummary } from "../../domain/architecture/architecture-auditor.js";
 import {
   DEFAULT_ARCHITECTURE_FILE,
-  formatArchitectureSummary,
-  parseDrawioXml,
-  renderDrawioXml,
   type ArchitectureRepository,
-} from "../../domain/architecture-diagram.js";
+} from "../../domain/architecture/architecture-types.js";
+import { parseDrawioXml } from "../../domain/architecture/drawio-xml-parser.js";
+import { renderDrawioXml } from "../../domain/architecture/drawio-xml-renderer.js";
 import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
+
+const READ_ARCHITECTURE_INPUT_SCHEMA = {
+  filePath: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Relative or absolute .drawio file path (default: docs/architecture.drawio)."),
+  cwd: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Workspace root directory (defaults to current working directory)."),
+  shouldAutoImportIfMissing: z
+    .boolean()
+    .optional()
+    .describe("If true and no .drawio file exists yet, scan the workspace and create one."),
+};
 
 export interface ReadArchitectureInput {
   readonly filePath?: string;
@@ -33,24 +50,7 @@ export class ReadArchitectureTool implements McpTool {
       {
         description: this.description,
         annotations: READ_ONLY_TOOL_ANNOTATIONS,
-        inputSchema: {
-          filePath: z
-            .string()
-            .min(1)
-            .optional()
-            .describe(
-              "Relative or absolute .drawio file path (default: docs/architecture.drawio).",
-            ),
-          cwd: z
-            .string()
-            .min(1)
-            .optional()
-            .describe("Workspace root directory (defaults to current working directory)."),
-          shouldAutoImportIfMissing: z
-            .boolean()
-            .optional()
-            .describe("If true and no .drawio file exists yet, scan the workspace and create one."),
-        },
+        inputSchema: READ_ARCHITECTURE_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),
     );

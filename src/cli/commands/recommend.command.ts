@@ -1,6 +1,6 @@
-import type { ConfigLoader } from "../../domain/config.js";
-import type { KnowledgeRepositoryFactory } from "../../domain/knowledge.js";
-import type { ProjectStackDetector } from "../../domain/project-stack.js";
+import type { KnowledgeRepositoryFactory } from "../../domain/knowledge/knowledge.js";
+import type { ProjectStackDetector } from "../../domain/knowledge/project-stack.js";
+import type { ConfigLoader } from "../../domain/setup/config.js";
 import { RecommendPatternTool } from "../../mcp/tools/recommend-pattern.tool.js";
 import type { CliCommand } from "../cli-command.js";
 import { readRequiredFlagValue } from "../cli-flag-reader.js";

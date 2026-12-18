@@ -9,7 +9,7 @@ import {
   type ChangeViolation,
   type VerifyChangesOutcome,
   type VerifyChangesRequest,
-} from "../domain/change-verification.js";
+} from "../../domain/verification/change-verification.js";
 
 const execFileAsync = promisify(execFile);
 const HUNK_HEADER_PATTERN = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/;

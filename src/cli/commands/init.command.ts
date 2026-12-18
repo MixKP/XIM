@@ -1,19 +1,16 @@
-import { readFile, writeFile } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
-import type { CliPrompter, PromptChoice } from "../../domain/cli-prompt.js";
 import type {
   ConfigLoader,
   McpCommandConfig,
   ScopedTargetConfig,
   TargetScope,
   XimConfig,
-} from "../../domain/config.js";
+} from "../../domain/setup/config.js";
 import {
   formatEnvironmentAuditReport,
   type EnvironmentChecker,
-} from "../../domain/environment-check.js";
-import type { InstallerStrategyResolver } from "../../domain/installer.js";
+} from "../../domain/setup/environment-check.js";
+import type { InstallerStrategyResolver } from "../../domain/setup/installer.js";
+import type { CliPrompter, PromptChoice } from "../../domain/setup/interactive-prompt.js";
 import type { CliCommand } from "../cli-command.js";
 import { readRequiredFlagValue } from "../cli-flag-reader.js";
 
@@ -46,6 +43,23 @@ const TARGET_NAME_ALIASES: Readonly<Record<string, string>> = {
   agy: "antigravity",
   claude: "claude-code",
 };
+
+const INSTALL_SCOPE_CHOICES: readonly PromptChoice<"project-portable" | "global">[] = [
+  {
+    value: "project-portable",
+    label: "This project (portable npx)",
+    hint: "recommended for team Git repos",
+  },
+  {
+    value: "global",
+    label: "Global (all projects on this machine)",
+    hint: "personal machine setup",
+  },
+];
+
+function resolveDefaultHomeDir(): string {
+  return process.env["HOME"] ?? process.env["USERPROFILE"] ?? process.cwd();
+}
 
 function normalizeTargetName(rawTarget: string): string {
   const trimmed = rawTarget.trim().toLowerCase();
@@ -204,7 +218,7 @@ export class InitCommand implements CliCommand {
     this.environmentChecker = options.environmentChecker;
     this.prompter = options.prompter;
     this.workspaceRoot = options.workspaceRoot ?? process.cwd();
-    this.homeDir = options.homeDir ?? os.homedir();
+    this.homeDir = options.homeDir ?? resolveDefaultHomeDir();
   }
 
   public async execute(args: readonly string[]): Promise<number> {
@@ -257,18 +271,7 @@ export class InitCommand implements CliCommand {
 
         const scopeSelection = await this.prompter.select({
           message: "Where should xim be installed?",
-          choices: [
-            {
-              value: "project-portable" as const,
-              label: "This project (portable npx)",
-              hint: "recommended for team Git repos",
-            },
-            {
-              value: "global" as const,
-              label: "Global (all projects on this machine)",
-              hint: "personal machine setup",
-            },
-          ],
+          choices: INSTALL_SCOPE_CHOICES,
           defaultIndex: 0,
         });
 
@@ -283,16 +286,20 @@ export class InitCommand implements CliCommand {
       const { planned, skippedDisabled } = planValidatedTargets(config, targetNames, scope);
 
       if (flags.shouldInitConfig) {
-        await this.writeStarterConfig(effectiveWorkspaceRoot, flags.isDryRun);
+        const destinationConfigPath = await this.configLoader.writeStarterConfig(
+          effectiveWorkspaceRoot,
+          flags.isDryRun,
+        );
+        const prefix = flags.isDryRun ? "[dry-run] Would write" : "Created";
+        process.stdout.write(`${prefix} ${destinationConfigPath}\n`);
       }
 
       for (const skippedName of skippedDisabled) {
         process.stdout.write(`Skipping disabled target '${skippedName}'.\n`);
       }
 
-      const skillTemplatePath = path.join(this.packageRoot, "skills", "xim", "SKILL.md");
-      const skillMarkdownContent = await readFile(skillTemplatePath, "utf8");
-      const routerRuleMarkdownContent = await this.readOptionalRouterRule();
+      const { skillMarkdownContent, routerRuleMarkdownContent } =
+        await this.configLoader.readPackageTemplates();
       const effectiveMcpCommand: McpCommandConfig =
         resolvedMcpMode !== undefined ? { mode: resolvedMcpMode } : config.mcpCommand;
       const effectiveConfig: XimConfig = {
@@ -337,25 +344,5 @@ export class InitCommand implements CliCommand {
       process.stderr.write(`Error: ${message}\n`);
       return 1;
     }
-  }
-
-  private async readOptionalRouterRule(): Promise<string | undefined> {
-    const ruleTemplatePath = path.join(this.packageRoot, "skills", "xim", "AGENTS.md");
-    try {
-      return await readFile(ruleTemplatePath, "utf8");
-    } catch {
-      return undefined;
-    }
-  }
-
-  private async writeStarterConfig(workspaceRoot: string, isDryRun: boolean): Promise<void> {
-    const templateConfigPath = path.join(this.packageRoot, "xim.config.json");
-    const destinationConfigPath = path.join(workspaceRoot, "xim.config.json");
-    const templateContent = await readFile(templateConfigPath, "utf8");
-    if (!isDryRun) {
-      await writeFile(destinationConfigPath, templateContent, "utf8");
-    }
-    const prefix = isDryRun ? "[dry-run] Would write" : "Created";
-    process.stdout.write(`${prefix} ${destinationConfigPath}\n`);
   }
 }

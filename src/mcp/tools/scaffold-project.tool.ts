@@ -14,7 +14,7 @@ import {
   type ScaffoldMemberSpec,
   type ScaffoldPreset,
   type ScaffoldTopology,
-} from "../../domain/project-scaffold.js";
+} from "../../domain/scaffold/project-scaffold.js";
 import { SCAFFOLD_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
 
 export interface ScaffoldProjectInput {
@@ -40,6 +40,78 @@ const memberSpecSchema = z.object({
   moduleName: z.string().min(1).optional().describe("Optional module name (e.g. Go module path)."),
 });
 
+const SCAFFOLD_PROJECT_INPUT_SCHEMA = {
+  projectName: z
+    .string()
+    .min(1)
+    .describe("Lowercase kebab-case project or workspace directory name."),
+  parentDir: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Parent directory where the project is created; defaults to cwd."),
+  topology: z
+    .enum(SCAFFOLD_TOPOLOGIES)
+    .optional()
+    .describe(
+      "Repository topology: single-repo (default), monorepo, monorepo-member, or multi-repo.",
+    ),
+  preset: z
+    .enum(SCAFFOLD_PRESETS)
+    .optional()
+    .describe(
+      "Official scaffolder preset (required for single-repo/monorepo-member; defaults to pnpm-monorepo for monorepo).",
+    ),
+  template: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Optional template for vite (e.g. 'vue-ts', 'react-ts'), hono ('nodejs'), or spring-boot dependencies.",
+    ),
+  frontend: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Optional friendly frontend framework (react, vue, nextjs, angular, svelte). Pair with 'backend' for full-stack.",
+    ),
+  backend: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Optional friendly backend framework (nestjs, hono, spring-boot, python, go, rust, ts). Pair with 'frontend' for full-stack.",
+    ),
+  packageManager: z
+    .enum(PACKAGE_MANAGERS)
+    .optional()
+    .describe("JS/TS package manager: npm (default), pnpm, yarn, or bun."),
+  moduleName: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Optional module path (e.g. 'github.com/acme/api' for go-mod)."),
+  members: z
+    .array(memberSpecSchema)
+    .optional()
+    .describe("Sub-apps/packages for monorepo or independent repositories for multi-repo."),
+  shouldSkipInstall: z
+    .boolean()
+    .optional()
+    .describe("Skip dependency installation during scaffold (defaults to true for speed)."),
+  shouldInitGit: z
+    .boolean()
+    .optional()
+    .describe(
+      "Initialize Day-0 Git main -> dev topology (defaults to true; ignored for monorepo-member).",
+    ),
+  isDryRun: z
+    .boolean()
+    .optional()
+    .describe("Preview exact non-interactive commands and git roots without writing disk."),
+};
+
 export class ScaffoldProjectTool implements McpTool {
   public readonly name = "xim_scaffold_project";
   public readonly description =
@@ -57,77 +129,7 @@ export class ScaffoldProjectTool implements McpTool {
       {
         description: this.description,
         annotations: SCAFFOLD_TOOL_ANNOTATIONS,
-        inputSchema: {
-          projectName: z
-            .string()
-            .min(1)
-            .describe("Lowercase kebab-case project or workspace directory name."),
-          parentDir: z
-            .string()
-            .min(1)
-            .optional()
-            .describe("Parent directory where the project is created; defaults to cwd."),
-          topology: z
-            .enum(SCAFFOLD_TOPOLOGIES)
-            .optional()
-            .describe(
-              "Repository topology: single-repo (default), monorepo, monorepo-member, or multi-repo.",
-            ),
-          preset: z
-            .enum(SCAFFOLD_PRESETS)
-            .optional()
-            .describe(
-              "Official scaffolder preset (required for single-repo/monorepo-member; defaults to pnpm-monorepo for monorepo).",
-            ),
-          template: z
-            .string()
-            .min(1)
-            .optional()
-            .describe(
-              "Optional template for vite (e.g. 'vue-ts', 'react-ts'), hono ('nodejs'), or spring-boot dependencies.",
-            ),
-          frontend: z
-            .string()
-            .min(1)
-            .optional()
-            .describe(
-              "Optional friendly frontend framework (react, vue, nextjs, angular, svelte). Pair with 'backend' for full-stack.",
-            ),
-          backend: z
-            .string()
-            .min(1)
-            .optional()
-            .describe(
-              "Optional friendly backend framework (nestjs, hono, spring-boot, python, go, rust, ts). Pair with 'frontend' for full-stack.",
-            ),
-          packageManager: z
-            .enum(PACKAGE_MANAGERS)
-            .optional()
-            .describe("JS/TS package manager: npm (default), pnpm, yarn, or bun."),
-          moduleName: z
-            .string()
-            .min(1)
-            .optional()
-            .describe("Optional module path (e.g. 'github.com/acme/api' for go-mod)."),
-          members: z
-            .array(memberSpecSchema)
-            .optional()
-            .describe("Sub-apps/packages for monorepo or independent repositories for multi-repo."),
-          shouldSkipInstall: z
-            .boolean()
-            .optional()
-            .describe("Skip dependency installation during scaffold (defaults to true for speed)."),
-          shouldInitGit: z
-            .boolean()
-            .optional()
-            .describe(
-              "Initialize Day-0 Git main -> dev topology (defaults to true; ignored for monorepo-member).",
-            ),
-          isDryRun: z
-            .boolean()
-            .optional()
-            .describe("Preview exact non-interactive commands and git roots without writing disk."),
-        },
+        inputSchema: SCAFFOLD_PROJECT_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),
     );

@@ -1,17 +1,17 @@
 import path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { formatArchitectureSummary } from "../../domain/architecture/architecture-auditor.js";
 import {
   ARCHITECTURE_NODE_KINDS,
   DEFAULT_ARCHITECTURE_FILE,
-  formatArchitectureSummary,
-  renderDrawioXml,
   type ArchitectureEdgeSpec,
   type ArchitectureLayerSpec,
   type ArchitectureNodeSpec,
   type ArchitectureRepository,
   type ArchitectureStudioLauncher,
-} from "../../domain/architecture-diagram.js";
+} from "../../domain/architecture/architecture-types.js";
+import { renderDrawioXml } from "../../domain/architecture/drawio-xml-renderer.js";
 import { GIT_MUTATION_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
 
 export interface DesignArchitectureInput {
@@ -66,6 +66,36 @@ const edgeSchema = z.object({
     .describe("Optional relationship label (e.g. 'calls', 'implements')."),
 });
 
+const DESIGN_ARCHITECTURE_INPUT_SCHEMA = {
+  title: z.string().min(1).describe("Architecture diagram title."),
+  layers: z.array(layerSchema).optional().describe("Horizontal swimlane layers."),
+  nodes: z.array(nodeSchema).min(1).describe("Architecture components/modules."),
+  edges: z.array(edgeSchema).optional().describe("Directed connections between components."),
+  filePath: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Relative or absolute output .drawio path (default: docs/architecture.drawio)."),
+  cwd: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Workspace root directory (defaults to current working directory)."),
+  shouldOpenStudio: z
+    .boolean()
+    .optional()
+    .describe(
+      "If true, launch the local draw.io popup studio in the user's browser for live review and editing.",
+    ),
+};
+
+const APPROVAL_GATE_NOTE = [
+  "",
+  "## Human Approval Gate",
+  "- Present this architecture diagram to the user and confirm it matches their intent before writing production code.",
+  "- The user can run `xim arch` (or edit the opened draw.io popup) to adjust boxes/arrows live, then notify you to call `xim_read_architecture`.",
+].join("\n");
+
 export class DesignArchitectureTool implements McpTool {
   public readonly name = "xim_design_architecture";
   public readonly description =
@@ -88,33 +118,7 @@ export class DesignArchitectureTool implements McpTool {
       {
         description: this.description,
         annotations: GIT_MUTATION_TOOL_ANNOTATIONS,
-        inputSchema: {
-          title: z.string().min(1).describe("Architecture diagram title."),
-          layers: z.array(layerSchema).optional().describe("Horizontal swimlane layers."),
-          nodes: z.array(nodeSchema).min(1).describe("Architecture components/modules."),
-          edges: z
-            .array(edgeSchema)
-            .optional()
-            .describe("Directed connections between components."),
-          filePath: z
-            .string()
-            .min(1)
-            .optional()
-            .describe(
-              "Relative or absolute output .drawio path (default: docs/architecture.drawio).",
-            ),
-          cwd: z
-            .string()
-            .min(1)
-            .optional()
-            .describe("Workspace root directory (defaults to current working directory)."),
-          shouldOpenStudio: z
-            .boolean()
-            .optional()
-            .describe(
-              "If true, launch the local draw.io popup studio in the user's browser for live review and editing.",
-            ),
-        },
+        inputSchema: DESIGN_ARCHITECTURE_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),
     );
@@ -149,15 +153,9 @@ export class DesignArchitectureTool implements McpTool {
       }
 
       const summary = formatArchitectureSummary(spec, diagramFilePath);
-      const approvalNote = [
-        "",
-        "## Human Approval Gate",
-        "- Present this architecture diagram to the user and confirm it matches their intent before writing production code.",
-        "- The user can run `xim arch` (or edit the opened draw.io popup) to adjust boxes/arrows live, then notify you to call `xim_read_architecture`.",
-      ].join("\n");
 
       return {
-        content: [{ type: "text", text: `${summary}${studioLine}\n${approvalNote}` }],
+        content: [{ type: "text", text: `${summary}${studioLine}\n${APPROVAL_GATE_NOTE}` }],
       };
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);

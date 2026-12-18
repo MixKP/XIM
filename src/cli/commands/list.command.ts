@@ -1,10 +1,10 @@
-import type { ConfigLoader } from "../../domain/config.js";
 import {
   isKnowledgeCategory,
   KNOWLEDGE_CATEGORIES,
   type KnowledgeCategory,
   type KnowledgeRepositoryFactory,
-} from "../../domain/knowledge.js";
+} from "../../domain/knowledge/knowledge.js";
+import type { ConfigLoader } from "../../domain/setup/config.js";
 import type { CliCommand } from "../cli-command.js";
 import { readRequiredFlagValue } from "../cli-flag-reader.js";
 

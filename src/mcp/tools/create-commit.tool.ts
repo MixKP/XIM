@@ -1,17 +1,46 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import {
-  formatVerificationReceipt,
-  hasErrorSeverityViolations,
-  type ChangeVerifier,
-} from "../../domain/change-verification.js";
-import {
   COMMIT_TYPES,
   formatCommitReceipt,
   type CommitType,
   type GitCommitGateway,
-} from "../../domain/git-commit.js";
+} from "../../domain/git/git-commit.js";
+import {
+  formatVerificationReceipt,
+  hasErrorSeverityViolations,
+  type ChangeVerifier,
+} from "../../domain/verification/change-verification.js";
 import { GIT_MUTATION_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
+
+const CREATE_COMMIT_INPUT_SCHEMA = {
+  type: z.enum(COMMIT_TYPES).describe("Conventional Commit type."),
+  scope: z.string().min(1).optional().describe("Optional commit scope."),
+  subject: z.string().min(1).describe("Short imperative lowercase summary, no period."),
+  body: z.string().optional().describe("Optional commit body."),
+  footer: z.string().optional().describe("Optional commit footer or issue reference."),
+  isBreaking: z.boolean().optional().describe("True if this is a breaking change."),
+  branch: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Target branch (e.g. 'feat/auth'). Created from dev if missing."),
+  files: z
+    .array(z.string().min(1))
+    .optional()
+    .describe("Specific paths to stage; omit to stage all changes."),
+  cwd: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Repository path; defaults to current working directory."),
+  shouldVerifyChanges: z
+    .boolean()
+    .optional()
+    .describe(
+      "If true, run anti-slop change verification before committing and block on error-severity violations.",
+    ),
+};
 
 export interface CreateCommitInput {
   readonly type: CommitType;
@@ -45,34 +74,7 @@ export class CreateCommitTool implements McpTool {
       {
         description: this.description,
         annotations: GIT_MUTATION_TOOL_ANNOTATIONS,
-        inputSchema: {
-          type: z.enum(COMMIT_TYPES).describe("Conventional Commit type."),
-          scope: z.string().min(1).optional().describe("Optional commit scope."),
-          subject: z.string().min(1).describe("Short imperative lowercase summary, no period."),
-          body: z.string().optional().describe("Optional commit body."),
-          footer: z.string().optional().describe("Optional commit footer or issue reference."),
-          isBreaking: z.boolean().optional().describe("True if this is a breaking change."),
-          branch: z
-            .string()
-            .min(1)
-            .optional()
-            .describe("Target branch (e.g. 'feat/auth'). Created from dev if missing."),
-          files: z
-            .array(z.string().min(1))
-            .optional()
-            .describe("Specific paths to stage; omit to stage all changes."),
-          cwd: z
-            .string()
-            .min(1)
-            .optional()
-            .describe("Repository path; defaults to current working directory."),
-          shouldVerifyChanges: z
-            .boolean()
-            .optional()
-            .describe(
-              "If true, run anti-slop change verification before committing and block on error-severity violations.",
-            ),
-        },
+        inputSchema: CREATE_COMMIT_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),
     );

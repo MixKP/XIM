@@ -65,7 +65,24 @@ export interface LoadedConfigResult {
   readonly configSourcePath: string | null;
 }
 
+export interface PackageTemplateBundle {
+  readonly skillMarkdownContent: string;
+  readonly routerRuleMarkdownContent?: string;
+}
+
+export interface PackageAssetHealth {
+  readonly skillTemplatePath: string;
+  readonly hasSkillTemplate: boolean;
+  readonly rulesTemplatePath: string;
+  readonly hasRulesTemplate: boolean;
+  readonly distBinPath: string;
+  readonly hasDistBin: boolean;
+}
+
 export interface ConfigLoader {
   load(explicitConfigPath?: string, workspaceRoot?: string): Promise<LoadedConfigResult>;
   resolveMcpServerEntry(config: XimConfig): ResolvedMcpServerEntry;
+  readPackageTemplates(): Promise<PackageTemplateBundle>;
+  writeStarterConfig(workspaceRoot: string, isDryRun: boolean): Promise<string>;
+  inspectPackageAssets(): Promise<PackageAssetHealth>;
 }
