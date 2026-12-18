@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -540,5 +541,40 @@ void describe("Architectural & role-folder conformance (Hexagonal + model/reposi
     }
 
     assert.deepEqual(violations, []);
+  });
+
+  void it("keeps package.json build/prepare/prepack scripts clean and dist/ free of orphaned compiled files", async () => {
+    const rawPackageJson = await readFile(path.join(PACKAGE_ROOT, "package.json"), "utf8");
+    const parsed: unknown = JSON.parse(rawPackageJson);
+    assert.ok(typeof parsed === "object" && parsed !== null && "scripts" in parsed);
+    const scriptsCandidate: unknown = parsed.scripts;
+    assert.ok(typeof scriptsCandidate === "object" && scriptsCandidate !== null);
+
+    const scriptEntries = Object.entries(scriptsCandidate);
+    const scriptMap = new Map<string, string>();
+    for (const [key, value] of scriptEntries) {
+      if (typeof value === "string") {
+        scriptMap.set(key, value);
+      }
+    }
+
+    assert.ok((scriptMap.get("clean") ?? "").includes("dist"));
+    assert.ok((scriptMap.get("build") ?? "").startsWith("npm run clean &&"));
+    assert.ok((scriptMap.get("prepare") ?? "").includes("npm run build"));
+    assert.equal(scriptMap.get("prepack"), "npm run build");
+
+    const distRoot = path.join(PACKAGE_ROOT, "dist");
+    if (existsSync(distRoot)) {
+      const compiledJsFiles = await collectFilesRecursively(distRoot, ".js");
+      const orphanedFiles: string[] = [];
+      for (const compiledFile of compiledJsFiles) {
+        const relativeJsPath = path.relative(distRoot, compiledFile);
+        const expectedSourcePath = path.join(SRC_ROOT, relativeJsPath.replace(/\.js$/, ".ts"));
+        if (!existsSync(expectedSourcePath)) {
+          orphanedFiles.push(relativeJsPath.replace(/\\/g, "/"));
+        }
+      }
+      assert.deepEqual(orphanedFiles, []);
+    }
   });
 });

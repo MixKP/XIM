@@ -11,10 +11,17 @@ Instead of letting AI generate ad-hoc code, `xim` guides agents through a real s
 ## Install
 
 ```bash
+npm install -g xim
+# or directly from GitHub before npm publish:
+npm install -g github:MixKP/XIM
+```
+
+From a local clone:
+
+```bash
 git clone https://github.com/MixKP/XIM.git
 cd XIM
 npm install
-npm run build
 npm link
 ```
 
