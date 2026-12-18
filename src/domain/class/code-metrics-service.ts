@@ -414,7 +414,7 @@ const findHeaderBraceIndex = (tokens: readonly SourceToken[], startIndex: number
   let lastBraceOnHeaderLine = -1;
   for (let index = startIndex; index < tokens.length; index += 1) {
     const token = tokens[index];
-    if (token === undefined || token.line > headerLine || token.kind === "semi") {
+    if (token === undefined || token.line > headerLine) {
       break;
     }
     if (token.kind === "lbrace") {

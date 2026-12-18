@@ -64,7 +64,7 @@ const buildTddFeaturePrompt = (task: string, cwd?: string): string => {
     `1. Confirm unambiguous Functional + Non-Functional Requirements and Given-When-Then Acceptance Criteria (\`requirements-and-sdlc\`), then call \`xim_recommend_pattern\` with \`taskOrSmell\`${cwdInstruction} to resolve stack idioms, architecture, and YAGNI stop-rules.`,
     "2. Fetch recommended playbooks in one batch via `xim_get_knowledge` (or read `xim://playbooks/{slug}` resources).",
     "3. For new systems or multi-layer architectural changes, generate a visual System Design diagram with `xim_design_architecture` (tagging nodes with `tech` SVG logos like `docker`, `go`, `rust`, `python`, `java`, `postgresql`, `redis`, `kafka`), pair with a Mermaid `sequenceDiagram` or `stateDiagram-v2` when async/stateful flows are complex (`software-design-and-modeling`), wait for human review/edits via `xim arch`, and read back via `xim_read_architecture` before coding.",
-    "4. Follow strict Red-Green-Refactor TDD: write a failing behavioral test first, implement minimal clean code, then refactor.",
+    "4. Follow strict Red-Green-Refactor TDD (`tdd-and-testing`, `software-testing-techniques`): write failing behavioral tests covering Equivalence Partitions, Robust BVA (`min-1, min, max, max+1`), Decision Tables / State Transitions, and error-path branches first—never a single happy-path test—then implement minimal clean code and refactor.",
     "5. Run `xim_verify_changes` and project quality gates (typecheck, lint, format, build, tests).",
     "6. Commit on a `feat/<kebab-name>` branch off `dev` via `xim_create_commit`, then merge into `dev` via `xim_merge_branch` (never merge into `main`).",
   ].join("\n");
