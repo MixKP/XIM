@@ -13,9 +13,17 @@ Follow this minimal-token workflow before bootstrapping, designing, implementing
 
 ## 0. Bootstrap New Projects via Official CLIs (Zero Scaffold Slop)
 
-When creating a brand-new project, monorepo, monorepo member, or multi-repo workspace, **never hand-write framework boilerplate** (`package.json`, `vite.config.ts`, `tsconfig.json`, `angular.json`, `pom.xml`, `Cargo.toml`) from memory. Call **`xim_scaffold_project`** once (using `vite` as the frontend hub, `nextjs`, `angular`, `nestjs`, `hono`, `pnpm-monorepo`, `turborepo`, `ts-clean`, `spring-boot`, `python-uv`, `go-mod`, or `rust-cargo`) to delegate to official non-interactive CLIs and initialize Day-0 `main -> dev` Git topology cleanly.
+When creating a brand-new project, full-stack workspace, monorepo, monorepo member, or multi-repo workspace, **never hand-write framework boilerplate** (`package.json`, `vite.config.ts`, `tsconfig.json`, `angular.json`, `pom.xml`, `Cargo.toml`) from memory. Call **`xim_scaffold_project`** once (single preset: `vite`, `nextjs`, `angular`, `nestjs`, `hono`, `pnpm-monorepo`, `turborepo`, `ts-clean`, `spring-boot`, `python-uv`, `go-mod`, `rust-cargo`; or full-stack `members` combining frontend + backend) to delegate to official non-interactive CLIs and initialize Day-0 `main -> dev` Git topology cleanly.
 
-## 1. Resolve Stack, Architecture & Patterns in One Call
+## 1. Visual System Design & Human Approval Gate (`xim arch`)
+
+For new systems, multi-service setups, or major architectural changes, **draw the multi-layer architecture before coding**:
+
+1. Call **`xim_design_architecture`** with structured layers (`frontend`, `gateway`, `api`, `domain`, `queue`, `cache`, `database`, `adapter`, `infra`) and explicit `tech` SVG logo slugs (`docker`, `kubernetes`, `go`, `rust`, `python`, `java`, `typescript`, `nodejs`, `react`, `nextjs`, `vue`, `angular`, `nestjs`, `spring-boot`, `fastapi`, `hono`, `postgresql`, `mysql`, `mongodb`, `redis`, `kafka`, `rabbitmq`, `nginx`, `graphql`, `grpc`, `s3`, `auth`) to generate `docs/architecture.drawio`.
+2. Present the diagram and wait for the human to review or edit it live via **`xim arch`** (or `shouldOpenStudio: true`).
+3. Call **`xim_read_architecture`** to read back the human-approved layers, components, connections, and Clean Architecture boundary warnings before writing code.
+
+## 2. Resolve Stack, Architecture & Patterns in One Call
 
 Call `xim_recommend_pattern` with `taskOrSmell`, `cwd` (the target project root or subdirectory), and optionally `includeExcerpts: true` to inline targeted playbook excerpts in a single round-trip:
 
@@ -23,18 +31,18 @@ Call `xim_recommend_pattern` with `taskOrSmell`, `cwd` (the target project root 
 - Matches both **Macro** Architectural Styles (`architectural-styles`) and **Micro** GoF Design Patterns / Principles / Language & Framework idioms—always obey every returned **YAGNI Stop-Rule**.
 - Returns the exact minimal `slugs` list (or inline excerpts when `includeExcerpts: true`).
 
-## 2. Fetch Targeted Playbooks or Sections (When Needed)
+## 3. Fetch Targeted Playbooks or Sections (When Needed)
 
 If `includeExcerpts` was not used, call `xim_get_knowledge` once with `slugs: [...]` and optional `sections: [...]` (or read `xim://playbooks/{slug}` MCP resources). Only call `xim_list_knowledge` when browsing for extra custom guides.
 
-## 3. Execute via TDD (Red -> Green -> Refactor) & Zero Technical Debt
+## 4. Execute via TDD (Red -> Green -> Refactor) & Zero Technical Debt
 
 1. **Think Before Writing:** Verify target layer (`domain`/`adapters`/`cli`/`mcp`), exact relative import paths, explicit boundary types, and upfront preconditions _before_ writing files to disk.
 2. **Test-First (TDD):** Write a failing behavioral test first (**RED**), watch it fail for the expected reason, write the minimal clean code to pass (**GREEN**), then clean up duplication and structure while green (**REFACTOR**). On `fix/*` branches, always reproduce the bug in a failing test first.
 3. **Zero Anti-Slop & Zero Broken Windows:** Confirm zero banned junk drawers (`utils.ts`, `helpers.ts`), zero pass-through wrappers, zero `I`-prefixed interfaces, zero `any` / unsafe casts, zero narrative comments (self-documenting code only), and zero `eslint-disable` / `@ts-ignore` debt shortcuts.
 4. **Enforce Boundaries & Quality Gates:** Confirm I/O and framework details stay behind adapter boundaries, run **`xim_verify_changes`** to mechanically catch junk-drawer files, secret files, conflict markers, and lint/type suppressions, then run the project's quality gates (`typecheck`, `lint --max-warnings 0`, `format`, and `test`).
 
-## 4. Zero-Token Git, Rebase-Merge & Parallel Sub-Agent Discipline
+## 5. Zero-Token Git, Rebase-Merge & Parallel Sub-Agent Discipline
 
 1. Always branch `feat/<feature-name>` (or `fix/...`, `refactor/...`) from `dev`—never commit directly to `main` or `dev`.
 2. When running multiple sub-agents in parallel, isolate each sub-agent in its own working tree off `dev` via **`xim_prepare_worktree`** (or `Workspace: "share"`) so concurrent writers never collide.

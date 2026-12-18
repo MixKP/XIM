@@ -166,6 +166,8 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
       const firstMessageContent = tddPrompt.messages[0]?.content;
       assert.ok(firstMessageContent !== undefined && firstMessageContent.type === "text");
       assert.match(firstMessageContent.text, /xim_recommend_pattern/);
+      assert.match(firstMessageContent.text, /xim_design_architecture/);
+      assert.match(firstMessageContent.text, /xim_read_architecture/);
       assert.match(firstMessageContent.text, /\/tmp\/demo/);
 
       const toolResult = await client.callTool({

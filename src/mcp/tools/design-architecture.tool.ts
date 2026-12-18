@@ -27,9 +27,18 @@ export interface DesignArchitectureInput {
 const nodeKindSchema = z.enum(ARCHITECTURE_NODE_KINDS);
 
 const layerSchema = z.object({
-  id: z.string().min(1).describe("Unique layer id (e.g. 'domain', 'adapters', 'frontend')."),
+  id: z
+    .string()
+    .min(1)
+    .describe(
+      "Unique layer id (e.g. 'gateway', 'services', 'domain', 'queue', 'database', 'infra').",
+    ),
   label: z.string().min(1).describe("Human-readable swimlane title."),
-  kind: nodeKindSchema.optional().describe("Semantic layer color/kind."),
+  kind: nodeKindSchema
+    .optional()
+    .describe(
+      "Semantic layer kind ('frontend', 'gateway', 'api', 'domain', 'queue', 'cache', 'database', 'adapter', 'infra', 'external', 'module').",
+    ),
 });
 
 const nodeSchema = z.object({
@@ -37,7 +46,14 @@ const nodeSchema = z.object({
   label: z.string().min(1).describe("Short readable component name."),
   layerId: z.string().min(1).optional().describe("Optional parent layer id."),
   kind: nodeKindSchema.optional().describe("Semantic node kind."),
-  subtitle: z.string().min(1).optional().describe("Optional tech/role subtitle."),
+  tech: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Technology SVG logo slug (e.g. 'docker', 'kubernetes', 'go', 'rust', 'python', 'java', 'typescript', 'nodejs', 'react', 'nextjs', 'vue', 'angular', 'nestjs', 'spring-boot', 'fastapi', 'hono', 'postgresql', 'mysql', 'mongodb', 'redis', 'kafka', 'rabbitmq', 'nginx', 'gateway', 'graphql', 'grpc', 's3', 'auth').",
+    ),
+  subtitle: z.string().min(1).optional().describe("Optional tech/protocol/role subtitle."),
 });
 
 const edgeSchema = z.object({

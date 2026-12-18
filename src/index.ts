@@ -67,12 +67,15 @@ export { ScaffoldCommand } from "./cli/commands/scaffold.command.js";
 export { VerifyCommand } from "./cli/commands/verify.command.js";
 export { WorktreeCommand } from "./cli/commands/worktree.command.js";
 export {
+  appendTechNodeToDiagram,
   ARCHITECTURE_NODE_KINDS,
   auditArchitectureBoundaries,
+  buildDrawioCustomLibraryEntries,
   DEFAULT_ARCHITECTURE_FILE,
   formatArchitectureSummary,
   parseDrawioXml,
   renderArchitectureMermaid,
+  renderDrawioCustomLibraryXml,
   renderDrawioXml,
 } from "./domain/architecture-diagram.js";
 export type {
@@ -85,8 +88,23 @@ export type {
   ArchitectureRepository,
   ArchitectureStudioLauncher,
   ArchitectureStudioSessionOutcome,
+  DrawioCustomLibraryEntry,
   LaunchArchitectureStudioRequest,
 } from "./domain/architecture-diagram.js";
+export {
+  ARCHITECTURE_TECH_SLUGS,
+  encodeSvgDataUri,
+  getArchitectureTechVisual,
+  getKindFallbackVisual,
+  inferTechSlugFromText,
+  listArchitectureTechVisuals,
+  normalizeTechSlug,
+} from "./domain/architecture-tech-icons.js";
+export type {
+  ArchitectureKindVisualSpec,
+  ArchitectureTechSlug,
+  ArchitectureTechVisualSpec,
+} from "./domain/architecture-tech-icons.js";
 export type {
   CliPrompter,
   MultiSelectPromptRequest,

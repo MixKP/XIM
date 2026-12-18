@@ -20,9 +20,10 @@ export function registerXimPrompts(server: McpServer): void {
         "",
         `1. Call \`xim_recommend_pattern\` with \`taskOrSmell\`${cwdInstruction} to resolve stack idioms, architecture, and YAGNI stop-rules.`,
         "2. Fetch recommended playbooks in one batch via `xim_get_knowledge` (or read `xim://playbooks/{slug}` resources).",
-        "3. Follow strict Red-Green-Refactor TDD: write a failing behavioral test first, implement minimal clean code, then refactor.",
-        "4. Run project quality gates (typecheck, lint, format, build, tests).",
-        "5. Commit on a `feat/<kebab-name>` branch off `dev` via `xim_create_commit`, then merge into `dev` via `xim_merge_branch` (never merge into `main`).",
+        "3. For new systems or multi-layer architectural changes, generate a visual System Design diagram with `xim_design_architecture` (tagging nodes with `tech` SVG logos like `docker`, `go`, `rust`, `python`, `java`, `postgresql`, `redis`, `kafka`), wait for human review/edits via `xim arch`, and read back via `xim_read_architecture` before coding.",
+        "4. Follow strict Red-Green-Refactor TDD: write a failing behavioral test first, implement minimal clean code, then refactor.",
+        "5. Run `xim_verify_changes` and project quality gates (typecheck, lint, format, build, tests).",
+        "6. Commit on a `feat/<kebab-name>` branch off `dev` via `xim_create_commit`, then merge into `dev` via `xim_merge_branch` (never merge into `main`).",
       ].join("\n");
 
       return {
@@ -92,8 +93,9 @@ export function registerXimPrompts(server: McpServer): void {
         `Perform a software engineering architecture and anti-slop audit for: ${args.scopeOrSmell}`,
         "",
         `1. Call \`xim_recommend_pattern\`${cwdInstruction} to identify applicable architecture, GoF patterns, and YAGNI stop-rules.`,
-        "2. Check layer boundaries, naming conventions, type safety, testability, and unnecessary abstractions.",
-        "3. Report concrete, prioritized findings with exact file paths and minimal refactoring steps.",
+        "2. Call `xim_read_architecture` (or `xim_design_architecture` if no diagram exists yet) to inspect layers, tech stack boundaries, and Clean Architecture inversion warnings.",
+        "3. Check layer boundaries, naming conventions, type safety, testability, and unnecessary abstractions.",
+        "4. Report concrete, prioritized findings with exact file paths and minimal refactoring steps.",
       ].join("\n");
 
       return {
