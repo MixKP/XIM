@@ -25,7 +25,7 @@ const PYTHON_IMPORT_PATTERN = /\bfrom\s+\.?([a-zA-Z0-9_.]+)\s+import\b/g;
 const JAVA_IMPORT_PATTERN = /\bimport\s+([a-zA-Z0-9_.]+);/g;
 const MAX_JAVA_PACKAGE_DEPTH = 5;
 
-async function resolveSourceRoot(workspaceRoot: string): Promise<string | null> {
+const resolveSourceRoot = async (workspaceRoot: string): Promise<string | null> => {
   const javaMainRoot = path.join(workspaceRoot, "src", "main", "java");
   if (await pathExists(javaMainRoot)) {
     let current = javaMainRoot;
@@ -48,13 +48,13 @@ async function resolveSourceRoot(workspaceRoot: string): Promise<string | null> 
   }
 
   return null;
-}
+};
 
-function resolveTargetNodeId(
+const resolveTargetNodeId = (
   fromFilePath: string,
   importSpecifier: string,
   fileToNodeId: ReadonlyMap<string, string>,
-): string | null {
+): string | null => {
   const baseDir = path.dirname(fromFilePath);
   const withoutJsExt = importSpecifier.replace(/\.js$/i, "");
   const candidates = [
@@ -71,14 +71,14 @@ function resolveTargetNodeId(
     }
   }
   return null;
-}
+};
 
-function addUniqueEdge(
+const addUniqueEdge = (
   edges: ArchitectureEdgeSpec[],
   seenEdges: Set<string>,
   fromId: string,
   toId: string,
-): void {
+): void => {
   if (fromId === toId) {
     return;
   }
@@ -87,9 +87,9 @@ function addUniqueEdge(
     seenEdges.add(edgeKey);
     edges.push({ from: fromId, to: toId });
   }
-}
+};
 
-function extractPolyglotFileEdges(
+const extractPolyglotFileEdges = (
   filePath: string,
   rawContent: string,
   fromNodeId: string,
@@ -97,7 +97,7 @@ function extractPolyglotFileEdges(
   layerNameToFirstNodeId: ReadonlyMap<string, string>,
   edges: ArchitectureEdgeSpec[],
   seenEdges: Set<string>,
-): void {
+): void => {
   if (JS_FILE_EXTENSION_PATTERN.test(filePath)) {
     JS_IMPORT_PATTERN.lastIndex = 0;
     let match: RegExpExecArray | null = JS_IMPORT_PATTERN.exec(rawContent);
@@ -155,13 +155,13 @@ function extractPolyglotFileEdges(
       match = JAVA_IMPORT_PATTERN.exec(rawContent);
     }
   }
-}
+};
 
-export async function scanLayeredSrcWorkspace(
+export const scanLayeredSrcWorkspace = async (
   workspaceRoot: string,
   projectName: string,
   rootTech?: ArchitectureTechSlug,
-): Promise<ArchitectureDiagramSpec | null> {
+): Promise<ArchitectureDiagramSpec | null> => {
   const srcRoot = await resolveSourceRoot(workspaceRoot);
   if (srcRoot === null) {
     return null;
@@ -253,4 +253,4 @@ export async function scanLayeredSrcWorkspace(
     nodes,
     edges,
   };
-}
+};

@@ -16,18 +16,18 @@ const OUTER_LAYER_KINDS: ReadonlySet<ArchitectureNodeKind> = new Set([
   "infra",
 ]);
 
-function formatNodeBullet(node: ArchitectureNodeSpec): string {
+const formatNodeBullet = (node: ArchitectureNodeSpec): string => {
   const techTag = node.tech !== undefined && node.tech.length > 0 ? ` \`[${node.tech}]\`` : "";
   const subTag =
     node.subtitle !== undefined && node.subtitle.trim().length > 0
       ? ` — ${node.subtitle.trim()}`
       : "";
   return `- **${node.label}**${techTag}${subTag}`;
-}
+};
 
-export function auditArchitectureBoundaries(
+export const auditArchitectureBoundaries = (
   spec: ArchitectureDiagramSpec,
-): readonly ArchitectureBoundaryWarning[] {
+): readonly ArchitectureBoundaryWarning[] => {
   const layerMap = new Map(spec.layers.map((layer) => [layer.id, layer]));
   const nodeMap = new Map(spec.nodes.map((node) => [node.id, node]));
   const warnings: ArchitectureBoundaryWarning[] = [];
@@ -57,9 +57,9 @@ export function auditArchitectureBoundaries(
   }
 
   return warnings;
-}
+};
 
-export function renderArchitectureMermaid(spec: ArchitectureDiagramSpec): string {
+export const renderArchitectureMermaid = (spec: ArchitectureDiagramSpec): string => {
   const lines: string[] = ["```mermaid", "flowchart TD"];
   const mermaidIdMap = new Map<string, string>();
 
@@ -111,12 +111,12 @@ export function renderArchitectureMermaid(spec: ArchitectureDiagramSpec): string
 
   lines.push("```");
   return lines.join("\n");
-}
+};
 
-export function formatArchitectureSummary(
+export const formatArchitectureSummary = (
   spec: ArchitectureDiagramSpec,
   diagramFilePath?: string,
-): string {
+): string => {
   const warnings = auditArchitectureBoundaries(spec);
   const nodeMap = new Map(spec.nodes.map((node) => [node.id, node]));
   const lines: string[] = [`# Architecture: ${spec.title}`];
@@ -176,4 +176,4 @@ export function formatArchitectureSummary(
   lines.push("## Mermaid Preview", "", renderArchitectureMermaid(spec));
 
   return lines.join("\n");
-}
+};

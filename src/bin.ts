@@ -28,24 +28,33 @@ import { RecommendCommand } from "./cli/commands/recommend.command.js";
 import { ScaffoldCommand } from "./cli/commands/scaffold.command.js";
 import { VerifyCommand } from "./cli/commands/verify.command.js";
 import { WorktreeCommand } from "./cli/commands/worktree.command.js";
-import type { GitWorkflowConfig, XimConfig } from "./domain/setup/config.js";
+import type { GitWorkflowConfig, McpServerStarter, XimConfig } from "./domain/setup/config.js";
+import { CreateCommitTool } from "./mcp/tools/create-commit.tool.js";
+import { DesignArchitectureTool } from "./mcp/tools/design-architecture.tool.js";
+import { DoctorTool } from "./mcp/tools/doctor.tool.js";
+import { GetKnowledgeTool } from "./mcp/tools/get-knowledge.tool.js";
+import { ListKnowledgeTool } from "./mcp/tools/list-knowledge.tool.js";
+import { MergeBranchTool } from "./mcp/tools/merge-branch.tool.js";
+import { PrepareWorktreeTool } from "./mcp/tools/prepare-worktree.tool.js";
+import { ReadArchitectureTool } from "./mcp/tools/read-architecture.tool.js";
+import { RecommendPatternTool } from "./mcp/tools/recommend-pattern.tool.js";
+import { ScaffoldProjectTool } from "./mcp/tools/scaffold-project.tool.js";
+import { VerifyChangesTool } from "./mcp/tools/verify-changes.tool.js";
+import { createXimMcpServer, startStdioMcpServer } from "./mcp/xim-mcp.server.js";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const SCAFFOLD_PRESET_REGISTRY = createDefaultScaffoldPresetRegistry();
 
-function createKnowledgeRepository(config: XimConfig): MarkdownKnowledgeRepository {
-  return new MarkdownKnowledgeRepository(config.knowledgeDirs, config.antiSlop.corePlaybooks);
-}
+const createKnowledgeRepository = (config: XimConfig): MarkdownKnowledgeRepository =>
+  new MarkdownKnowledgeRepository(config.knowledgeDirs, config.antiSlop.corePlaybooks);
 
-function createGitGateway(workflowConfig: GitWorkflowConfig): GitCliGateway {
-  return new GitCliGateway(workflowConfig);
-}
+const createGitGateway = (workflowConfig: GitWorkflowConfig): GitCliGateway =>
+  new GitCliGateway(workflowConfig);
 
-function createProjectScaffolder(workflowConfig: GitWorkflowConfig): CliProjectScaffolder {
-  return new CliProjectScaffolder(workflowConfig, SCAFFOLD_PRESET_REGISTRY);
-}
+const createProjectScaffolder = (workflowConfig: GitWorkflowConfig): CliProjectScaffolder =>
+  new CliProjectScaffolder(workflowConfig, SCAFFOLD_PRESET_REGISTRY);
 
-async function runCli(): Promise<void> {
+const runCli = async (): Promise<void> => {
   const configLoader = new JsonConfigLoader(PACKAGE_ROOT);
   const stackDetector = new ManifestProjectStackDetector();
   const installerRegistry = new ClientInstallerRegistry([
@@ -58,6 +67,27 @@ async function runCli(): Promise<void> {
   const architectureRepository = new WorkspaceArchitectureRepository();
   const architectureStudioLauncher = new HttpArchitectureStudioLauncher(architectureRepository);
 
+  const startMcpServer: McpServerStarter = async (configPath?: string): Promise<void> => {
+    const { config } = await configLoader.load(configPath);
+    const repository = createKnowledgeRepository(config);
+    const gitGateway = createGitGateway(config.gitWorkflow);
+    const tools = [
+      new ListKnowledgeTool(repository),
+      new GetKnowledgeTool(repository),
+      new RecommendPatternTool(repository, stackDetector),
+      new DoctorTool(configLoader, createKnowledgeRepository, stackDetector),
+      new CreateCommitTool(gitGateway, changeVerifier),
+      new MergeBranchTool(gitGateway),
+      new PrepareWorktreeTool(gitGateway),
+      new VerifyChangesTool(changeVerifier),
+      new DesignArchitectureTool(architectureRepository, architectureStudioLauncher),
+      new ReadArchitectureTool(architectureRepository),
+      new ScaffoldProjectTool(createProjectScaffolder(config.gitWorkflow)),
+    ];
+    const server = createXimMcpServer(config, tools, { repository });
+    await startStdioMcpServer(server);
+  };
+
   const router = new CliRouter([
     new InitCommand({
       packageRoot: PACKAGE_ROOT,
@@ -67,16 +97,7 @@ async function runCli(): Promise<void> {
       environmentChecker,
       prompter,
     }),
-    new McpCommand(
-      configLoader,
-      createKnowledgeRepository,
-      createGitGateway,
-      stackDetector,
-      createProjectScaffolder,
-      changeVerifier,
-      architectureRepository,
-      architectureStudioLauncher,
-    ),
+    new McpCommand(startMcpServer),
     new ScaffoldCommand(configLoader, createProjectScaffolder, prompter),
     new ArchCommand(architectureRepository, architectureStudioLauncher),
     new RecommendCommand(configLoader, createKnowledgeRepository, stackDetector),
@@ -93,7 +114,7 @@ async function runCli(): Promise<void> {
   if (exitCode !== 0) {
     process.exitCode = exitCode;
   }
-}
+};
 
 runCli().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);

@@ -24,10 +24,10 @@ const CLIENT_HOME_PROBES: readonly ClientHomeProbeDef[] = [
   { target: "windsurf", relativeSegments: [".codeium", "windsurf"] },
 ];
 
-async function probeBinaryVersion(
+const probeBinaryVersion = async (
   binary: string,
   args: readonly string[] = ["--version"],
-): Promise<string | null> {
+): Promise<string | null> => {
   try {
     const { stdout, stderr } = await execFileAsync(binary, [...args], {
       timeout: VERSION_PROBE_TIMEOUT_MS,
@@ -38,12 +38,12 @@ async function probeBinaryVersion(
   } catch {
     return null;
   }
-}
+};
 
-function parseNodeMajorVersion(versionText: string): number {
+const parseNodeMajorVersion = (versionText: string): number => {
   const firstSegment = versionText.split(".")[0] ?? "0";
   return Number.parseInt(firstSegment, 10);
-}
+};
 
 export class SystemEnvironmentChecker implements EnvironmentChecker {
   public async audit(packageRoot: string, homeDir: string): Promise<EnvironmentAuditResult> {

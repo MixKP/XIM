@@ -4,24 +4,24 @@ import { buildDrawioCustomLibraryEntries } from "../../domain/architecture/drawi
 const DRAWIO_EMBED_URL =
   "https://embed.diagrams.net/?embed=1&proto=json&configure=1&libraries=1&spin=1&saveAndExit=1&ui=kennedy";
 
-function escapeHtml(rawValue: string): string {
+const escapeHtml = (rawValue: string): string => {
   return rawValue
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-}
+};
 
-function buildTechSelectOptionsHtml(): string {
+const buildTechSelectOptionsHtml = (): string => {
   return listArchitectureTechVisuals()
     .map(
       (visual) =>
         `<option value="${escapeHtml(visual.slug)}">${escapeHtml(visual.displayName)}</option>`,
     )
     .join("");
-}
+};
 
-export function buildStudioHtmlPage(diagramRelativeLabel: string): string {
+export const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
   const safeLabel = escapeHtml(diagramRelativeLabel);
   const techOptionsHtml = buildTechSelectOptionsHtml();
   const libraryEntriesJson = JSON.stringify(buildDrawioCustomLibraryEntries()).replace(
@@ -264,4 +264,4 @@ export function buildStudioHtmlPage(diagramRelativeLabel: string): string {
 </body>
 </html>
 `;
-}
+};

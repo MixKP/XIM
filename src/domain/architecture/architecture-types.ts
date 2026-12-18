@@ -165,11 +165,11 @@ export const DEFAULT_LAYER_BY_KIND: Readonly<
 
 const NODE_KIND_SET: ReadonlySet<string> = new Set(ARCHITECTURE_NODE_KINDS);
 
-export function resolvePalette(kind?: ArchitectureNodeKind): ArchitectureLayerPalette {
+export const resolvePalette = (kind?: ArchitectureNodeKind): ArchitectureLayerPalette => {
   return KIND_PALETTE[kind ?? "module"];
-}
+};
 
-export function parseNodeKind(rawKind: string | undefined): ArchitectureNodeKind | undefined {
+export const parseNodeKind = (rawKind: string | undefined): ArchitectureNodeKind | undefined => {
   if (rawKind === undefined || !NODE_KIND_SET.has(rawKind)) {
     return undefined;
   }
@@ -179,4 +179,4 @@ export function parseNodeKind(rawKind: string | undefined): ArchitectureNodeKind
     }
   }
   return undefined;
-}
+};

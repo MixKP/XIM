@@ -29,10 +29,10 @@ const MONOREPO_CONTAINER_DEFS: readonly MonorepoContainerDef[] = [
   { dirName: "libs", label: "Shared Libraries", kind: "domain" },
 ];
 
-export async function scanMonorepoWorkspace(
+export const scanMonorepoWorkspace = async (
   workspaceRoot: string,
   projectName: string,
-): Promise<ArchitectureDiagramSpec | null> {
+): Promise<ArchitectureDiagramSpec | null> => {
   const layers: ArchitectureLayerSpec[] = [];
   const nodes: ArchitectureNodeSpec[] = [];
   const packageNameToNodeId = new Map<string, string>();
@@ -104,4 +104,4 @@ export async function scanMonorepoWorkspace(
     nodes,
     edges,
   };
-}
+};

@@ -11,11 +11,11 @@ import {
   resolveUserPath,
 } from "../system/filesystem-path.js";
 
-function mergeMcpServerEntry(
+const mergeMcpServerEntry = (
   existingConfig: Record<string, unknown>,
   serverName: string,
   mcpEntry: InstallContext["mcpEntry"],
-): Record<string, unknown> {
+): Record<string, unknown> => {
   const existingServersRaw = existingConfig["mcpServers"];
   const existingServers = isPlainRecord(existingServersRaw) ? existingServersRaw : {};
 
@@ -26,7 +26,7 @@ function mergeMcpServerEntry(
       [serverName]: mcpEntry,
     },
   };
-}
+};
 
 export class McpAndSkillInstallerStrategy implements ClientInstallerStrategy {
   public readonly mode = "mcp-and-skill" as const;

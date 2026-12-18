@@ -66,13 +66,13 @@ export interface ArchitectureKindVisualSpec {
   readonly svgDataUri: string;
 }
 
-export function encodeSvgDataUri(svgMarkup: string): string {
+export const encodeSvgDataUri = (svgMarkup: string): string => {
   return `data:image/svg+xml,${encodeURIComponent(svgMarkup)}`;
-}
+};
 
-function wrapSvg(innerElements: string): string {
+const wrapSvg = (innerElements: string): string => {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">${innerElements}</svg>`;
-}
+};
 
 interface RawTechDefinition {
   readonly slug: ArchitectureTechSlug;
@@ -594,27 +594,29 @@ const TEXT_TECH_MATCHERS: ReadonlyArray<{
   { slug: "gateway", pattern: /\b(?:api\s+gateway|load\s+balancer|reverse\s+proxy|cdn)\b/i },
 ];
 
-export function listArchitectureTechVisuals(): readonly ArchitectureTechVisualSpec[] {
-  return ARCHITECTURE_TECH_SLUGS.map((slug) => getArchitectureTechVisual(slug));
-}
-
-export function getArchitectureTechVisual(slug: ArchitectureTechSlug): ArchitectureTechVisualSpec {
+export const getArchitectureTechVisual = (
+  slug: ArchitectureTechSlug,
+): ArchitectureTechVisualSpec => {
   const found = TECH_VISUAL_MAP.get(slug);
   if (found === undefined) {
     throw new Error(`Unknown architecture tech icon slug '${slug}'.`);
   }
   return found;
-}
+};
 
-export function getKindFallbackVisual(kind: ArchitectureNodeKind): ArchitectureKindVisualSpec {
+export const listArchitectureTechVisuals = (): readonly ArchitectureTechVisualSpec[] => {
+  return ARCHITECTURE_TECH_SLUGS.map((slug) => getArchitectureTechVisual(slug));
+};
+
+export const getKindFallbackVisual = (kind: ArchitectureNodeKind): ArchitectureKindVisualSpec => {
   const found = KIND_FALLBACK_MAP.get(kind);
   if (found === undefined) {
     throw new Error(`Unknown architecture node kind '${kind}'.`);
   }
   return found;
-}
+};
 
-export function normalizeTechSlug(rawTech?: string): ArchitectureTechSlug | undefined {
+export const normalizeTechSlug = (rawTech?: string): ArchitectureTechSlug | undefined => {
   if (rawTech === undefined) {
     return undefined;
   }
@@ -623,9 +625,9 @@ export function normalizeTechSlug(rawTech?: string): ArchitectureTechSlug | unde
     return undefined;
   }
   return TECH_EXACT_ALIASES[normalized];
-}
+};
 
-export function inferTechSlugFromText(rawText: string): ArchitectureTechSlug | undefined {
+export const inferTechSlugFromText = (rawText: string): ArchitectureTechSlug | undefined => {
   const trimmed = rawText.trim();
   if (trimmed.length === 0) {
     return undefined;
@@ -636,4 +638,4 @@ export function inferTechSlugFromText(rawText: string): ArchitectureTechSlug | u
     }
   }
   return undefined;
-}
+};

@@ -13,14 +13,14 @@ const HEADING_PATTERN = /^#{2,3}\s+(.+)$/;
 const FENCE_PATTERN = /^(?:```|~~~)/;
 const BOLD_LIST_ITEM_PATTERN = /^\s*(?:\d+\.|-)\s+\*\*([^*]+)\*\*/;
 
-function normalizeText(value: string): string {
+const normalizeText = (value: string): string => {
   return value
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
-}
+};
 
-function doesTextMatchQuery(candidate: string, query: string): boolean {
+const doesTextMatchQuery = (candidate: string, query: string): boolean => {
   const normalizedCandidate = normalizeText(candidate);
   const normalizedQuery = normalizeText(query);
   if (normalizedQuery.length === 0) {
@@ -34,12 +34,14 @@ function doesTextMatchQuery(candidate: string, query: string): boolean {
     return false;
   }
   return queryTokens.every((token) => normalizedCandidate.includes(token));
-}
+};
 
-function parseSections(markdownBody: string): {
+const parseSections = (
+  markdownBody: string,
+): {
   readonly preambleLines: readonly string[];
   readonly sections: readonly MarkdownSectionBlock[];
-} {
+} => {
   const rawLines = markdownBody.replace(/\r\n/g, "\n").split("\n");
   const preambleLines: string[] = [];
   const sections: MarkdownSectionBlock[] = [];
@@ -70,12 +72,12 @@ function parseSections(markdownBody: string): {
   }
 
   return { preambleLines, sections };
-}
+};
 
-function extractMatchingBoldItems(
+const extractMatchingBoldItems = (
   sections: readonly MarkdownSectionBlock[],
   queries: readonly string[],
-): { readonly lines: readonly string[]; readonly labels: readonly string[] } {
+): { readonly lines: readonly string[]; readonly labels: readonly string[] } => {
   const matchedLines: string[] = [];
   const matchedLabels: string[] = [];
 
@@ -103,12 +105,12 @@ function extractMatchingBoldItems(
   }
 
   return { lines: matchedLines, labels: matchedLabels };
-}
+};
 
-export function extractMarkdownSections(
+export const extractMarkdownSections = (
   markdownBody: string,
   sectionQueries: readonly string[],
-): ExtractedMarkdownSections {
+): ExtractedMarkdownSections => {
   const cleanedQueries = sectionQueries
     .map((query) => query.trim())
     .filter((query) => query.length > 0);
@@ -155,4 +157,4 @@ export function extractMarkdownSections(
     matchedHeadings: [],
     availableHeadings,
   };
-}
+};

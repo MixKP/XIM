@@ -15,17 +15,17 @@ import type {
 const VITE_TEMPLATE_SET: ReadonlySet<string> = new Set(VITE_TEMPLATES);
 const HONO_TEMPLATE_SET: ReadonlySet<string> = new Set(HONO_TEMPLATES);
 
-function buildPackageInstallCommand(
+const buildPackageInstallCommand = (
   packageManager: PackageManager,
   targetDir: string,
-): PlannedCommand {
+): PlannedCommand => {
   return {
     cwd: targetDir,
     binary: packageManager,
     args: ["install"],
     description: `Install dependencies with ${packageManager}`,
   };
-}
+};
 
 export class VitePresetStrategy implements ScaffoldPresetStrategy {
   public readonly preset = "vite" as const;

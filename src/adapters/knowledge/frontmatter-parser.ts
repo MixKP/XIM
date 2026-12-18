@@ -37,15 +37,15 @@ interface MutablePatternDraft {
 
 type BlockScalarMode = "folded" | "literal";
 
-function countLeadingSpaces(line: string): number {
+const countLeadingSpaces = (line: string): number => {
   let count = 0;
   while (count < line.length && line[count] === " ") {
     count += 1;
   }
   return count;
-}
+};
 
-function stripQuotes(rawValue: string): string {
+const stripQuotes = (rawValue: string): string => {
   const trimmed = rawValue.trim();
   if (
     (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
@@ -54,9 +54,9 @@ function stripQuotes(rawValue: string): string {
     return trimmed.slice(1, -1);
   }
   return trimmed;
-}
+};
 
-function splitInlineArrayElements(inner: string): string[] {
+const splitInlineArrayElements = (inner: string): string[] => {
   const elements: string[] = [];
   let current = "";
   let activeQuote: '"' | "'" | null = null;
@@ -90,9 +90,9 @@ function splitInlineArrayElements(inner: string): string[] {
     elements.push(trailing);
   }
   return elements;
-}
+};
 
-function parseInlineStringArray(rawValue: string): string[] {
+const parseInlineStringArray = (rawValue: string): string[] => {
   const trimmed = rawValue.trim();
   if (!trimmed.startsWith("[") || !trimmed.endsWith("]")) {
     return trimmed.length > 0 ? [stripQuotes(trimmed)] : [];
@@ -102,9 +102,9 @@ function parseInlineStringArray(rawValue: string): string[] {
     return [];
   }
   return splitInlineArrayElements(inner);
-}
+};
 
-function splitKeyValue(line: string): { readonly key: string; readonly value: string } | null {
+const splitKeyValue = (line: string): { readonly key: string; readonly value: string } | null => {
   const colonIndex = line.indexOf(":");
   if (colonIndex === -1) {
     return null;
@@ -113,9 +113,9 @@ function splitKeyValue(line: string): { readonly key: string; readonly value: st
     key: line.slice(0, colonIndex).trim(),
     value: line.slice(colonIndex + 1).trim(),
   };
-}
+};
 
-function resolveBlockScalarMode(rawValue: string): BlockScalarMode | null {
+const resolveBlockScalarMode = (rawValue: string): BlockScalarMode | null => {
   if (rawValue === ">" || rawValue === ">-") {
     return "folded";
   }
@@ -123,14 +123,14 @@ function resolveBlockScalarMode(rawValue: string): BlockScalarMode | null {
     return "literal";
   }
   return null;
-}
+};
 
-function readBlockScalar(
+const readBlockScalar = (
   lines: readonly string[],
   startIndex: number,
   parentIndent: number,
   mode: BlockScalarMode,
-): { readonly value: string; readonly nextIndex: number } {
+): { readonly value: string; readonly nextIndex: number } => {
   const collected: string[] = [];
   let cursor = startIndex;
 
@@ -154,13 +154,13 @@ function readBlockScalar(
     value: collected.join(separator),
     nextIndex: cursor,
   };
-}
+};
 
-function readBlockListItems(
+const readBlockListItems = (
   lines: readonly string[],
   startIndex: number,
   parentIndent: number,
-): { readonly items: string[]; readonly nextIndex: number } {
+): { readonly items: string[]; readonly nextIndex: number } => {
   const items: string[] = [];
   let cursor = startIndex;
 
@@ -183,11 +183,11 @@ function readBlockListItems(
   }
 
   return { items, nextIndex: cursor };
-}
+};
 
-function extractFrontmatterAndBody(
+const extractFrontmatterAndBody = (
   normalizedMarkdown: string,
-): { readonly frontmatter: string; readonly body: string } | null {
+): { readonly frontmatter: string; readonly body: string } | null => {
   if (!normalizedMarkdown.startsWith("---\n")) {
     return null;
   }
@@ -199,9 +199,9 @@ function extractFrontmatterAndBody(
     frontmatter: normalizedMarkdown.slice(4, closingIndex),
     body: normalizedMarkdown.slice(closingIndex + 5).trim(),
   };
-}
+};
 
-function collapseMultiLineBracketArrays(lines: readonly string[]): string[] {
+const collapseMultiLineBracketArrays = (lines: readonly string[]): string[] => {
   const collapsed: string[] = [];
 
   for (let index = 0; index < lines.length; index += 1) {
@@ -242,9 +242,9 @@ function collapseMultiLineBracketArrays(lines: readonly string[]): string[] {
   }
 
   return collapsed;
-}
+};
 
-function finalizePatternDraft(draft: MutablePatternDraft | null): PatternRule | null {
+const finalizePatternDraft = (draft: MutablePatternDraft | null): PatternRule | null => {
   if (draft === null || !draft.patternName) {
     return null;
   }
@@ -255,9 +255,9 @@ function finalizePatternDraft(draft: MutablePatternDraft | null): PatternRule | 
     whenToUse: draft.whenToUse ?? "",
     stopRule: draft.stopRule ?? "",
   };
-}
+};
 
-function applyPatternField(draft: MutablePatternDraft, key: string, rawValue: string): void {
+const applyPatternField = (draft: MutablePatternDraft, key: string, rawValue: string): void => {
   if (key === "patternName") {
     draft.patternName = stripQuotes(rawValue);
   } else if (key === "classification") {
@@ -269,9 +269,9 @@ function applyPatternField(draft: MutablePatternDraft, key: string, rawValue: st
   } else if (key === "stopRule") {
     draft.stopRule = stripQuotes(rawValue);
   }
-}
+};
 
-function parsePatternLines(patternLines: readonly string[]): PatternRule[] {
+const parsePatternLines = (patternLines: readonly string[]): PatternRule[] => {
   const patterns: PatternRule[] = [];
   let currentPattern: MutablePatternDraft | null = null;
 
@@ -325,9 +325,9 @@ function parsePatternLines(patternLines: readonly string[]): PatternRule[] {
     patterns.push(trailingPattern);
   }
   return patterns;
-}
+};
 
-function applyTopLevelField(draft: MutableTopLevelDraft, key: string, rawValue: string): void {
+const applyTopLevelField = (draft: MutableTopLevelDraft, key: string, rawValue: string): void => {
   if (key === "title") {
     const stripped = stripQuotes(rawValue);
     if (stripped.length > 0) {
@@ -347,12 +347,12 @@ function applyTopLevelField(draft: MutableTopLevelDraft, key: string, rawValue: 
   } else if (key === "isCore") {
     draft.isCore = rawValue.toLowerCase() === "true";
   }
-}
+};
 
-export function parseKnowledgeMarkdown(
+export const parseKnowledgeMarkdown = (
   rawMarkdown: string,
   fallbackSlug: string,
-): ParsedKnowledgeMarkdown {
+): ParsedKnowledgeMarkdown => {
   const normalized = rawMarkdown.replace(/\r\n/g, "\n");
   const extracted = extractFrontmatterAndBody(normalized);
 
@@ -432,4 +432,4 @@ export function parseKnowledgeMarkdown(
     patterns: parsePatternLines(patternLines),
     body: extracted.body,
   };
-}
+};

@@ -1,4 +1,4 @@
-export function computeEditDistance(left: string, right: string): number {
+export const computeEditDistance = (left: string, right: string): number => {
   const source = left.toLowerCase();
   const target = right.toLowerCase();
   const sourceLen = source.length;
@@ -30,13 +30,13 @@ export function computeEditDistance(left: string, right: string): number {
   }
 
   return previousRow[targetLen] ?? targetLen;
-}
+};
 
-export function suggestClosestCommand(
+export const suggestClosestCommand = (
   input: string,
   candidates: readonly string[],
   maxDistance: number = 2,
-): string | null {
+): string | null => {
   const normalized = input.trim().toLowerCase();
   if (normalized.length === 0) {
     return null;
@@ -59,4 +59,4 @@ export function suggestClosestCommand(
   }
 
   return bestCandidate;
-}
+};

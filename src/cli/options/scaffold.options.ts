@@ -15,7 +15,7 @@ import {
 import type { CliArgScanner } from "../shared/cli-arg-scanner.js";
 import { BaseCliOptions } from "./base-cli.options.js";
 
-function parseMemberFlag(rawSpec: string): ScaffoldMemberSpec {
+const parseMemberFlag = (rawSpec: string): ScaffoldMemberSpec => {
   const parts = rawSpec.split(":");
   const relativePath = parts[0]?.trim() ?? "";
   const rawPreset = parts[1]?.trim() ?? "";
@@ -32,7 +32,7 @@ function parseMemberFlag(rawSpec: string): ScaffoldMemberSpec {
     preset: rawPreset,
     template: rawTemplate !== undefined && rawTemplate.length > 0 ? rawTemplate : undefined,
   };
-}
+};
 
 export class ScaffoldOptions extends BaseCliOptions {
   private projectName: string | undefined;

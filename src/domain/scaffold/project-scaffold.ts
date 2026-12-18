@@ -70,17 +70,17 @@ const TOPOLOGY_SET: ReadonlySet<string> = new Set(SCAFFOLD_TOPOLOGIES);
 const PACKAGE_MANAGER_SET: ReadonlySet<string> = new Set(PACKAGE_MANAGERS);
 const PRESET_SET: ReadonlySet<string> = new Set(SCAFFOLD_PRESETS);
 
-export function isScaffoldTopology(value: string): value is ScaffoldTopology {
+export const isScaffoldTopology = (value: string): value is ScaffoldTopology => {
   return TOPOLOGY_SET.has(value);
-}
+};
 
-export function isPackageManager(value: string): value is PackageManager {
+export const isPackageManager = (value: string): value is PackageManager => {
   return PACKAGE_MANAGER_SET.has(value);
-}
+};
 
-export function isScaffoldPreset(value: string): value is ScaffoldPreset {
+export const isScaffoldPreset = (value: string): value is ScaffoldPreset => {
   return PRESET_SET.has(value);
-}
+};
 
 export interface ScaffoldMemberSpec {
   readonly relativePath: string;
@@ -271,27 +271,27 @@ const BACKEND_ALIAS_TO_ID: Readonly<Record<string, BackendStackId>> = {
   "ts-clean": "ts",
 };
 
-export function resolveFrontendChoice(rawInput: string): StackChoiceDefinition | null {
+export const resolveFrontendChoice = (rawInput: string): StackChoiceDefinition | null => {
   const mappedId = FRONTEND_ALIAS_TO_ID[rawInput.trim().toLowerCase()];
   if (mappedId === undefined) {
     return null;
   }
   return FRONTEND_STACK_CHOICES.find((choice) => choice.id === mappedId) ?? null;
-}
+};
 
-export function resolveBackendChoice(rawInput: string): StackChoiceDefinition | null {
+export const resolveBackendChoice = (rawInput: string): StackChoiceDefinition | null => {
   const mappedId = BACKEND_ALIAS_TO_ID[rawInput.trim().toLowerCase()];
   if (mappedId === undefined) {
     return null;
   }
   return BACKEND_STACK_CHOICES.find((choice) => choice.id === mappedId) ?? null;
-}
+};
 
-export function buildFullStackScaffoldPlan(
+export const buildFullStackScaffoldPlan = (
   frontendRaw: string,
   backendRaw: string,
   layout: FullStackLayout = "monorepo",
-): FullStackScaffoldPlan {
+): FullStackScaffoldPlan => {
   const frontendChoice = resolveFrontendChoice(frontendRaw);
   if (frontendChoice === null) {
     const validFrontend = FRONTEND_STACK_CHOICES.map((choice) => choice.id).join(", ");
@@ -340,9 +340,9 @@ export function buildFullStackScaffoldPlan(
       },
     ],
   };
-}
+};
 
-export function formatAvailableStacksCatalog(projectName: string = "my-app"): string {
+export const formatAvailableStacksCatalog = (projectName: string = "my-app"): string => {
   const frontendList = FRONTEND_STACK_CHOICES.map(
     (choice) => `  - ${choice.id.padEnd(12)} ${choice.label}`,
   );
@@ -365,7 +365,7 @@ export function formatAvailableStacksCatalog(projectName: string = "my-app"): st
     `  xim create ${projectName} nextjs+python`,
     `  xim create ${projectName} --frontend react --backend go --multi-repo`,
   ].join("\n");
-}
+};
 
 export interface FriendlyStackResolution {
   readonly topology?: ScaffoldTopology;
@@ -431,13 +431,13 @@ export const FRIENDLY_STACK_NAMES: readonly string[] = [
   "monorepo",
 ];
 
-export function resolveFriendlyStackShorthand(rawStack: string): FriendlyStackResolution | null {
+export const resolveFriendlyStackShorthand = (rawStack: string): FriendlyStackResolution | null => {
   const normalized = rawStack.trim().toLowerCase();
   const mapped = FRIENDLY_STACK_MAP[normalized];
   return mapped ?? null;
-}
+};
 
-export function formatScaffoldReceipt(outcome: ScaffoldOutcome): string {
+export const formatScaffoldReceipt = (outcome: ScaffoldOutcome): string => {
   if (outcome.status === "dry-run") {
     const lines: string[] = [`dry-run [${outcome.topology}] ${outcome.rootPath}`];
     for (const command of outcome.plannedCommands) {
@@ -460,4 +460,4 @@ export function formatScaffoldReceipt(outcome: ScaffoldOutcome): string {
       : "none";
 
   return `ok [${outcome.topology}] ${outcome.rootPath} (commands=${outcome.executedCommands.length}, files=${outcome.createdFiles.length}, git=${gitSummary})`;
-}
+};

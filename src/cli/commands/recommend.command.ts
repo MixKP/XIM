@@ -1,7 +1,7 @@
 import type { KnowledgeRepositoryFactory } from "../../domain/knowledge/knowledge.js";
+import { buildPatternRecommendationReport } from "../../domain/knowledge/pattern-recommendation.formatter.js";
 import type { ProjectStackDetector } from "../../domain/knowledge/project-stack.js";
 import type { ConfigLoader } from "../../domain/setup/config.js";
-import { RecommendPatternTool } from "../../mcp/tools/recommend-pattern.tool.js";
 import type { CliCommand } from "../cli-command.js";
 import { RecommendOptions } from "../options/recommend.options.js";
 
@@ -64,18 +64,20 @@ export class RecommendCommand implements CliCommand {
     const workspaceRoot = options.getCwd() ?? process.cwd();
     const { config } = await this.configLoader.load(options.getConfigPath(), workspaceRoot);
     const repository = this.createKnowledgeRepository(config);
-    const tool = new RecommendPatternTool(repository, this.stackDetector);
-    const response = await tool.execute({
-      taskOrSmell: options.getTaskOrSmell(),
-      cwd: workspaceRoot,
-      language: options.getLanguage(),
-      framework: options.getFramework(),
-      limit: options.getLimit(),
-      includeExcerpts: options.getShouldIncludeExcerpts(),
-    });
+    const reportText = await buildPatternRecommendationReport(
+      {
+        taskOrSmell: options.getTaskOrSmell(),
+        cwd: workspaceRoot,
+        language: options.getLanguage(),
+        framework: options.getFramework(),
+        limit: options.getLimit(),
+        includeExcerpts: options.getShouldIncludeExcerpts(),
+      },
+      repository,
+      this.stackDetector,
+    );
 
-    const text = response.content[0]?.text ?? "";
-    process.stdout.write(`${text}\n`);
-    return response.isError === true ? 1 : 0;
+    process.stdout.write(`${reportText}\n`);
+    return 0;
   }
 }

@@ -34,10 +34,10 @@ interface MutableCompositePlanDraft {
   readonly requiredBinaries: Set<string>;
 }
 
-function appendPresetExecutionPlan(
+const appendPresetExecutionPlan = (
   draft: MutableCompositePlanDraft,
   plan: PresetExecutionPlan,
-): void {
+): void => {
   draft.commands.push(...plan.commands);
   draft.files.push(...plan.files);
   if (plan.cleanupPaths !== undefined) {
@@ -46,7 +46,7 @@ function appendPresetExecutionPlan(
   for (const binary of plan.requiredBinaries) {
     draft.requiredBinaries.add(binary);
   }
-}
+};
 
 interface CompositeScaffoldPlan {
   readonly rootPath: string;
@@ -58,12 +58,12 @@ interface CompositeScaffoldPlan {
   readonly gitRootsToInit: readonly string[];
 }
 
-function runNonInteractiveProcess(
+const runNonInteractiveProcess = (
   cwd: string,
   binary: string,
   args: readonly string[],
   extraEnv: Readonly<Record<string, string>> = {},
-): Promise<string> {
+): Promise<string> => {
   return new Promise((resolve, reject) => {
     const child = execFile(
       binary,
@@ -94,7 +94,7 @@ function runNonInteractiveProcess(
     );
     child.stdin?.end();
   });
-}
+};
 
 export class CliProjectScaffolder implements ProjectScaffolder {
   private readonly workflowConfig: GitWorkflowConfig;

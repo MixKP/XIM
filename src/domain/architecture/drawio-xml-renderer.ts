@@ -43,18 +43,18 @@ const DEFAULT_EDGE_STYLE =
 const DRAWIO_FILE_OPEN_TAG =
   '<mxfile host="xim" modified="2026-01-01T00:00:00.000Z" agent="xim" version="24.0.0">';
 
-function toSafeCellId(prefix: string, rawId: string): string {
+const toSafeCellId = (prefix: string, rawId: string): string => {
   const cleaned = rawId
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, "-");
   return `${prefix}-${cleaned.length > 0 ? cleaned : "item"}`;
-}
+};
 
-function buildNodeCardStyle(
+const buildNodeCardStyle = (
   effectiveKind: ArchitectureNodeKind,
   techSlug?: ArchitectureTechSlug,
-): string {
+): string => {
   const visual =
     techSlug !== undefined
       ? getArchitectureTechVisual(techSlug)
@@ -90,18 +90,18 @@ function buildNodeCardStyle(
   }
 
   return `${styleParts.join(";")};`;
-}
+};
 
-function buildNodeHtmlValue(label: string, subtitle?: string): string {
+const buildNodeHtmlValue = (label: string, subtitle?: string): string => {
   const safeTitle = `<b>${escapeHtmlFragment(label)}</b>`;
   if (subtitle === undefined || subtitle.trim().length === 0) {
     return safeTitle;
   }
   const safeSub = escapeHtmlFragment(subtitle.trim());
   return `<div>${safeTitle}</div><div data-xim-sub="1" style="font-size:10px;color:#475569;margin-top:2px;">${safeSub}</div>`;
-}
+};
 
-function buildSwimlaneStyle(effectiveLayerKind: ArchitectureNodeKind): string {
+const buildSwimlaneStyle = (effectiveLayerKind: ArchitectureNodeKind): string => {
   const lanePalette = resolvePalette(effectiveLayerKind);
   const styleParts = [
     "swimlane",
@@ -124,9 +124,9 @@ function buildSwimlaneStyle(effectiveLayerKind: ArchitectureNodeKind): string {
     styleParts.push("dashed=1", "dashPattern=8 4");
   }
   return `${styleParts.join(";")};`;
-}
+};
 
-export function renderDrawioXml(spec: ArchitectureDiagramSpec): string {
+export const renderDrawioXml = (spec: ArchitectureDiagramSpec): string => {
   const normalizedTitle = spec.title.trim();
   if (normalizedTitle.length === 0) {
     throw new Error("Architecture diagram title is required.");
@@ -266,9 +266,9 @@ export function renderDrawioXml(spec: ArchitectureDiagramSpec): string {
     "</mxfile>",
     "",
   ].join("\n");
-}
+};
 
-export function buildDrawioCustomLibraryEntries(): readonly DrawioCustomLibraryEntry[] {
+export const buildDrawioCustomLibraryEntries = (): readonly DrawioCustomLibraryEntry[] => {
   return listArchitectureTechVisuals().map((visual) => {
     const cellStyle = buildNodeCardStyle(visual.defaultKind, visual.slug);
     const cellValue = escapeXml(buildNodeHtmlValue(visual.displayName, visual.slug));
@@ -291,18 +291,18 @@ export function buildDrawioCustomLibraryEntries(): readonly DrawioCustomLibraryE
       xml,
     };
   });
-}
+};
 
-export function renderDrawioCustomLibraryXml(): string {
+export const renderDrawioCustomLibraryXml = (): string => {
   const entries = buildDrawioCustomLibraryEntries();
   return `<mxlibrary>${JSON.stringify(entries)}</mxlibrary>`;
-}
+};
 
-export function appendTechNodeToDiagram(
+export const appendTechNodeToDiagram = (
   spec: ArchitectureDiagramSpec,
   techSlug: ArchitectureTechSlug,
   customLabel?: string,
-): ArchitectureDiagramSpec {
+): ArchitectureDiagramSpec => {
   const visual = getArchitectureTechVisual(techSlug);
   const targetKind = visual.defaultKind;
   const label =
@@ -349,4 +349,4 @@ export function appendTechNodeToDiagram(
     nodes: [...spec.nodes, newNode],
     edges: [...spec.edges],
   };
-}
+};

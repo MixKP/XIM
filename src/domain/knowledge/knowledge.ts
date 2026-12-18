@@ -68,14 +68,14 @@ const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   adr: "requirements-and-sdlc",
 };
 
-export function resolvePlaybookSlugAlias(rawSlug: string): string {
+export const resolvePlaybookSlugAlias = (rawSlug: string): string => {
   const normalized = rawSlug.trim().toLowerCase();
   return PLAYBOOK_SLUG_ALIASES[normalized] ?? normalized;
-}
+};
 
-export function isKnowledgeCategory(value: string): value is KnowledgeCategory {
+export const isKnowledgeCategory = (value: string): value is KnowledgeCategory => {
   return KNOWLEDGE_CATEGORY_SET.has(value);
-}
+};
 
 export interface PatternRule {
   readonly patternName: string;

@@ -19,7 +19,7 @@ export interface EnvironmentChecker {
   checkBinaries(binaries: readonly string[]): Promise<ReadonlyMap<string, boolean>>;
 }
 
-export function formatEnvironmentAuditReport(audit: EnvironmentAuditResult): string {
+export const formatEnvironmentAuditReport = (audit: EnvironmentAuditResult): string => {
   const lines: string[] = ["Checking required packages & tools..."];
 
   const requiredItems = audit.items.filter((item) => item.isRequired);
@@ -44,4 +44,4 @@ export function formatEnvironmentAuditReport(audit: EnvironmentAuditResult): str
   }
 
   return lines.join("\n");
-}
+};

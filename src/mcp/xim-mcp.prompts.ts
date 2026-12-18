@@ -21,9 +21,11 @@ const ARCHITECTURE_REVIEW_ARGS_SCHEMA = {
   cwd: z.string().min(1).optional().describe("Target project root path."),
 };
 
-function createUserTextMessage(text: string): {
+const createUserTextMessage = (
+  text: string,
+): {
   messages: [{ role: "user"; content: { type: "text"; text: string } }];
-} {
+} => {
   return {
     messages: [
       {
@@ -35,13 +37,13 @@ function createUserTextMessage(text: string): {
       },
     ],
   };
-}
+};
 
-function buildCwdSuffix(cwd?: string): string {
+const buildCwdSuffix = (cwd?: string): string => {
   return cwd !== undefined ? ` with cwd="${cwd}"` : "";
-}
+};
 
-function buildPlanRequirementsPrompt(request: string, cwd?: string): string {
+const buildPlanRequirementsPrompt = (request: string, cwd?: string): string => {
   const cwdInstruction = buildCwdSuffix(cwd);
   return [
     `Perform Software Requirements Engineering and SDLC planning before coding for: ${request}`,
@@ -52,9 +54,9 @@ function buildPlanRequirementsPrompt(request: string, cwd?: string): string {
     "4. Write objective Given-When-Then Acceptance Criteria paired via V-Model to automated Unit, Integration, and Acceptance tests, plus an explicit Won't-Do scope boundary (YAGNI).",
     "5. For multi-component or risky designs, visualize the proposed multi-layer system via `xim_design_architecture` (`xim arch`), capture non-obvious trade-offs in a concise ADR, and break implementation into vertical Iterative TDD slices onto `dev`.",
   ].join("\n");
-}
+};
 
-function buildTddFeaturePrompt(task: string, cwd?: string): string {
+const buildTddFeaturePrompt = (task: string, cwd?: string): string => {
   const cwdInstruction = buildCwdSuffix(cwd);
   return [
     `Implement the following feature using the xim software engineering workflow: ${task}`,
@@ -66,9 +68,9 @@ function buildTddFeaturePrompt(task: string, cwd?: string): string {
     "5. Run `xim_verify_changes` and project quality gates (typecheck, lint, format, build, tests).",
     "6. Commit on a `feat/<kebab-name>` branch off `dev` via `xim_create_commit`, then merge into `dev` via `xim_merge_branch` (never merge into `main`).",
   ].join("\n");
-}
+};
 
-function buildFixBugPrompt(bugDescription: string, cwd?: string): string {
+const buildFixBugPrompt = (bugDescription: string, cwd?: string): string => {
   const cwdInstruction = buildCwdSuffix(cwd);
   return [
     `Fix the following bug using the xim engineering workflow: ${bugDescription}`,
@@ -78,9 +80,9 @@ function buildFixBugPrompt(bugDescription: string, cwd?: string): string {
     "3. Apply the minimal clean root-cause fix without adding workarounds or lint suppressions.",
     "4. Run all quality gates and commit on a `fix/<kebab-name>` branch via `xim_create_commit`, then rebase-merge into `dev` via `xim_merge_branch`.",
   ].join("\n");
-}
+};
 
-function buildArchitectureReviewPrompt(scopeOrSmell: string, cwd?: string): string {
+const buildArchitectureReviewPrompt = (scopeOrSmell: string, cwd?: string): string => {
   const cwdInstruction = buildCwdSuffix(cwd);
   return [
     `Perform a software engineering architecture and anti-slop audit for: ${scopeOrSmell}`,
@@ -90,9 +92,9 @@ function buildArchitectureReviewPrompt(scopeOrSmell: string, cwd?: string): stri
     "3. Check layer boundaries, naming conventions, type safety, testability, and unnecessary abstractions.",
     "4. Report concrete, prioritized findings with exact file paths and minimal refactoring steps.",
   ].join("\n");
-}
+};
 
-export function registerXimPrompts(server: McpServer): void {
+export const registerXimPrompts = (server: McpServer): void => {
   server.registerPrompt(
     "xim-plan-requirements",
     {
@@ -136,4 +138,4 @@ export function registerXimPrompts(server: McpServer): void {
     },
     (args) => createUserTextMessage(buildArchitectureReviewPrompt(args.scopeOrSmell, args.cwd)),
   );
-}
+};
