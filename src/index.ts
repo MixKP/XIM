@@ -2,8 +2,8 @@ export {
   auditArchitectureBoundaries,
   formatArchitectureSummary,
   renderArchitectureMermaid,
-} from "./domain/architecture/architecture-audit.service.js";
-export { ARCHITECTURE_TECH_SLUGS } from "./domain/architecture/architecture-tech.model.js";
+} from "./domain/class/architecture-audit-service.js";
+export { ARCHITECTURE_TECH_SLUGS } from "./domain/model/architecture-tech.js";
 export {
   encodeSvgDataUri,
   getArchitectureTechVisual,
@@ -11,16 +11,16 @@ export {
   inferTechSlugFromText,
   listArchitectureTechVisuals,
   normalizeTechSlug,
-} from "./domain/architecture/architecture-tech.service.js";
+} from "./domain/class/architecture-tech-service.js";
 export type {
   ArchitectureKindVisualSpec,
   ArchitectureTechSlug,
   ArchitectureTechVisualSpec,
-} from "./domain/architecture/architecture-tech.model.js";
+} from "./domain/model/architecture-tech.js";
 export {
   ARCHITECTURE_NODE_KINDS,
   DEFAULT_ARCHITECTURE_FILE,
-} from "./domain/architecture/architecture-diagram.model.js";
+} from "./domain/model/architecture-diagram.js";
 export type {
   ArchitectureBoundaryWarning,
   ArchitectureDiagramSpec,
@@ -31,17 +31,17 @@ export type {
   ArchitectureStudioSessionOutcome,
   DrawioCustomLibraryEntry,
   LaunchArchitectureStudioRequest,
-} from "./domain/architecture/architecture-diagram.model.js";
-export type { ArchitectureRepository } from "./domain/architecture/architecture.repository.js";
-export type { ArchitectureStudioLauncher } from "./domain/architecture/architecture-studio.service.js";
-export { parseDrawioXml } from "./domain/architecture/drawio-xml-parser.service.js";
+} from "./domain/model/architecture-diagram.js";
+export type { ArchitectureRepository } from "./domain/repository/architecture-repository.js";
+export type { ArchitectureStudioLauncher } from "./domain/interface/architecture-studio-launcher.js";
+export { parseDrawioXml } from "./domain/class/drawio-xml-parser-service.js";
 export {
   appendTechNodeToDiagram,
   buildDrawioCustomLibraryEntries,
   renderDrawioCustomLibraryXml,
   renderDrawioXml,
-} from "./domain/architecture/drawio-xml-renderer.service.js";
-export { COMMIT_TYPES } from "./domain/git/git-commit.model.js";
+} from "./domain/class/drawio-xml-renderer-service.js";
+export { COMMIT_TYPES } from "./domain/model/git-commit.js";
 export {
   findBlockedSecretFiles,
   formatCommitReceipt,
@@ -49,7 +49,7 @@ export {
   formatMergeReceipt,
   formatWorktreeReceipt,
   parseHumanCommitInput,
-} from "./domain/git/git-commit.service.js";
+} from "./domain/class/git-commit-service.js";
 export type {
   CommitOutcome,
   CommitRequest,
@@ -60,7 +60,7 @@ export type {
   ParsedHumanCommitHeader,
   PrepareWorktreeOutcome,
   PrepareWorktreeRequest,
-} from "./domain/git/git-commit.model.js";
+} from "./domain/model/git-commit.js";
 export type {
   GitCommitGateway,
   GitCommitGatewayFactory,
@@ -68,12 +68,9 @@ export type {
   GitWorkflowGateway,
   GitWorkflowGatewayFactory,
   GitWorktreeGateway,
-} from "./domain/git/git-workflow.repository.js";
-export {
-  isKnowledgeCategory,
-  resolvePlaybookSlugAlias,
-} from "./domain/knowledge/knowledge.service.js";
-export { KNOWLEDGE_CATEGORIES } from "./domain/knowledge/knowledge.model.js";
+} from "./domain/repository/git-workflow-gateway.js";
+export { isKnowledgeCategory, resolvePlaybookSlugAlias } from "./domain/class/knowledge-service.js";
+export { KNOWLEDGE_CATEGORIES } from "./domain/model/knowledge.js";
 export type {
   KnowledgeAuditIssue,
   KnowledgeCategory,
@@ -83,32 +80,28 @@ export type {
   PatternRecommendation,
   PatternRule,
   PatternSearchOptions,
-} from "./domain/knowledge/knowledge.model.js";
+} from "./domain/model/knowledge.js";
 export type {
   KnowledgeRepository,
   KnowledgeRepositoryFactory,
-} from "./domain/knowledge/knowledge.repository.js";
-export { extractMarkdownSections } from "./domain/knowledge/markdown-section.service.js";
-export {
-  buildPatternRecommendationReport,
-  type RecommendPatternRequest,
-} from "./domain/knowledge/pattern-recommendation.service.js";
+} from "./domain/repository/knowledge-repository.js";
+export { extractMarkdownSections } from "./domain/class/markdown-section-service.js";
+export { buildPatternRecommendationReport } from "./domain/class/pattern-recommendation-service.js";
+export type { RecommendPatternRequest } from "./domain/model/pattern-recommendation.js";
 export {
   isEntryCompatibleWithStack,
   normalizeFrameworkSlug,
   normalizeLanguageSlug,
-} from "./domain/knowledge/project-stack.service.js";
-export type {
-  DetectedStack,
-  ProjectStackDetector,
-} from "./domain/knowledge/project-stack.service.js";
+} from "./domain/class/project-stack-service.js";
+export type { DetectedStack } from "./domain/model/project-stack.js";
+export type { ProjectStackDetector } from "./domain/interface/project-stack-detector.js";
 export {
   BACKEND_STACK_CHOICES,
   FRONTEND_STACK_CHOICES,
   PACKAGE_MANAGERS,
   SCAFFOLD_PRESETS,
   SCAFFOLD_TOPOLOGIES,
-} from "./domain/scaffold/project-scaffold.model.js";
+} from "./domain/model/project-scaffold.js";
 export {
   buildFullStackScaffoldPlan,
   formatAvailableStacksCatalog,
@@ -119,7 +112,7 @@ export {
   resolveBackendChoice,
   resolveFriendlyStackShorthand,
   resolveFrontendChoice,
-} from "./domain/scaffold/project-scaffold.service.js";
+} from "./domain/class/project-scaffold-service.js";
 export type {
   FullStackLayout,
   InitializedGitRepoSummary,
@@ -130,15 +123,15 @@ export type {
   ScaffoldPreset,
   ScaffoldRequest,
   ScaffoldTopology,
-} from "./domain/scaffold/project-scaffold.model.js";
+} from "./domain/model/project-scaffold.js";
 export type {
   ProjectScaffolder,
   ProjectScaffolderFactory,
-} from "./domain/scaffold/project-scaffold.service.js";
+} from "./domain/interface/project-scaffolder.js";
 export {
   computeEditDistance,
   suggestClosestCommand,
-} from "./domain/setup/command-suggestion.service.js";
+} from "./domain/class/command-suggestion-service.js";
 export type {
   AntiSlopConfig,
   ClientTargetConfig,
@@ -153,67 +146,65 @@ export type {
   TargetInstallMode,
   TargetScope,
   XimConfig,
-} from "./domain/setup/setup-config.model.js";
-export type { ConfigLoader } from "./domain/setup/setup-config.repository.js";
-export type { ResolvedMcpServerEntry } from "./domain/setup/client-installer.service.js";
-export { formatEnvironmentAuditReport } from "./domain/setup/environment-check.service.js";
+} from "./domain/model/setup-config.js";
+export type { ConfigLoader } from "./domain/repository/config-loader.js";
+export type { ResolvedMcpServerEntry } from "./domain/model/client-installer.js";
+export { formatEnvironmentAuditReport } from "./domain/class/environment-check-service.js";
 export type {
   EnvironmentAuditResult,
-  EnvironmentChecker,
   RequirementCheckItem,
-} from "./domain/setup/environment-check.service.js";
+} from "./domain/model/environment-check.js";
+export type { EnvironmentChecker } from "./domain/interface/environment-checker.js";
 export type {
   ClientInstallerStrategy,
-  InstallContext,
   InstallerStrategyResolver,
-  InstallResult,
-} from "./domain/setup/client-installer.service.js";
+} from "./domain/interface/client-installer-strategy.js";
+export type { InstallContext, InstallResult } from "./domain/model/client-installer.js";
+export type { CliPrompter } from "./domain/interface/cli-prompter.js";
 export type {
-  CliPrompter,
   MultiSelectPromptRequest,
   PromptChoice,
   SelectPromptRequest,
   TextPromptRequest,
-} from "./domain/setup/interactive-prompt.service.js";
+} from "./domain/model/interactive-prompt.js";
 export {
   analyzeAddedCodeLine,
   analyzeChangedFilePath,
   formatVerificationReceipt,
   hasErrorSeverityViolations,
-} from "./domain/verification/change-verification.service.js";
-export type {
-  ChangeVerifier,
-  ChangeVerifierFactory,
-} from "./domain/verification/change-verification.service.js";
+} from "./domain/class/change-verification-service.js";
+export type { ChangeVerifier, ChangeVerifierFactory } from "./domain/interface/change-verifier.js";
 export type {
   ChangeViolation,
   VerificationRuleId,
   VerificationSeverity,
   VerifyChangesOutcome,
   VerifyChangesRequest,
-} from "./domain/verification/change-verification.model.js";
-export { XIM_VERSION } from "./domain/version.model.js";
-export { HttpArchitectureStudioLauncher } from "./adapters/architecture/http-architecture-studio.adapter.js";
-export { WorkspaceArchitectureRepository } from "./adapters/architecture/workspace-architecture.repository.js";
-export { GitCliGateway } from "./adapters/git/git-cli.adapter.js";
-export { GitDiffVerifier } from "./adapters/git/git-diff-verification.adapter.js";
-export { AntigravityPluginInstallerStrategy } from "./adapters/installers/antigravity-plugin-installer.adapter.js";
-export { ClientInstallerRegistry } from "./adapters/installers/client-installer-registry.service.js";
-export { McpAndSkillInstallerStrategy } from "./adapters/installers/mcp-and-skill-installer.adapter.js";
-export { ManifestProjectStackDetector } from "./adapters/knowledge/manifest-project-stack.adapter.js";
-export { MarkdownKnowledgeRepository } from "./adapters/knowledge/markdown-knowledge.repository.js";
-export { CliProjectScaffolder } from "./adapters/scaffolders/cli-project-scaffold.adapter.js";
-export { createDefaultScaffoldPresetRegistry } from "./adapters/scaffolders/scaffold-preset-registry.service.js";
+} from "./domain/model/change-verification.js";
+export { XIM_VERSION } from "./domain/model/version.js";
+export { HttpArchitectureStudioLauncher } from "./adapters/class/http-architecture-studio-launcher.js";
+export { WorkspaceArchitectureRepository } from "./adapters/repository/workspace-architecture-repository.js";
+export { GitCliGateway } from "./adapters/class/git-cli-gateway.js";
+export { GitDiffVerifier } from "./adapters/class/git-diff-verifier.js";
+export { AntigravityPluginInstallerStrategy } from "./adapters/class/antigravity-plugin-installer-strategy.js";
+export { ClientInstallerRegistry } from "./adapters/class/client-installer-registry.js";
+export { McpAndSkillInstallerStrategy } from "./adapters/class/mcp-and-skill-installer-strategy.js";
+export { ManifestProjectStackDetector } from "./adapters/class/manifest-project-stack-detector.js";
+export { MarkdownKnowledgeRepository } from "./adapters/repository/markdown-knowledge-repository.js";
+export { CliProjectScaffolder } from "./adapters/class/cli-project-scaffolder.js";
+export { createDefaultScaffoldPresetRegistry } from "./adapters/class/scaffold-preset-registry.js";
 export {
   createDefaultXimConfig,
   JsonConfigLoader,
-} from "./adapters/system/json-config.repository.js";
-export { ReadlineCliPrompter } from "./adapters/system/readline-prompt.adapter.js";
-export { SystemEnvironmentChecker } from "./adapters/system/system-environment.adapter.js";
-export { CliRouter } from "./cli/cli.router.js";
-export type { CliCommand, CliCommandGroup, CliOptionHelp } from "./cli/cli-command.model.js";
-export type { CliOutputWriter } from "./cli/cli.router.js";
-export { registerXimPrompts } from "./mcp/xim-mcp-prompts.service.js";
-export { registerXimResources } from "./mcp/xim-mcp-resources.service.js";
-export { createXimMcpServer, startStdioMcpServer } from "./mcp/xim-mcp.server.js";
-export type { McpTextResponse, McpTool } from "./mcp/mcp-tool.model.js";
+} from "./adapters/repository/json-config-loader.js";
+export { ReadlineCliPrompter } from "./adapters/class/readline-cli-prompter.js";
+export { SystemEnvironmentChecker } from "./adapters/class/system-environment-checker.js";
+export { CliRouter } from "./cli/class/cli-router.js";
+export type { CliCommand } from "./cli/interface/cli-command.js";
+export type { CliCommandGroup, CliOptionHelp } from "./cli/model/cli-command-help.js";
+export type { CliOutputWriter } from "./cli/class/cli-router.js";
+export { registerXimPrompts } from "./mcp/class/xim-mcp-prompts-service.js";
+export { registerXimResources } from "./mcp/class/xim-mcp-resources-service.js";
+export { createXimMcpServer, startStdioMcpServer } from "./mcp/class/xim-mcp-server.js";
+export type { McpTextResponse } from "./mcp/model/mcp-tool-response.js";
+export type { McpTool } from "./mcp/interface/mcp-tool.js";

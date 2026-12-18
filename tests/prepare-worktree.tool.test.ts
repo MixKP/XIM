@@ -5,11 +5,11 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { promisify } from "node:util";
-import { GitCliGateway } from "../src/adapters/git/git-cli.adapter.js";
-import type { GitWorkflowConfig } from "../src/domain/setup/setup-config.model.js";
-import { CreateCommitTool } from "../src/mcp/tools/create-commit.tool.js";
-import { MergeBranchTool } from "../src/mcp/tools/merge-branch.tool.js";
-import { PrepareWorktreeTool } from "../src/mcp/tools/prepare-worktree.tool.js";
+import { GitCliGateway } from "../src/adapters/class/git-cli-gateway.js";
+import type { GitWorkflowConfig } from "../src/domain/model/setup-config.js";
+import { CreateCommitTool } from "../src/mcp/class/tools/create-commit-tool.js";
+import { MergeBranchTool } from "../src/mcp/class/tools/merge-branch-tool.js";
+import { PrepareWorktreeTool } from "../src/mcp/class/tools/prepare-worktree-tool.js";
 
 const execFileAsync = promisify(execFile);
 

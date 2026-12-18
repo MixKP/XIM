@@ -1,0 +1,86 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { formatMergeReceipt } from "../../../domain/class/git-commit-service.js";
+import type { GitMergeGateway } from "../../../domain/repository/git-workflow-gateway.js";
+import {
+  GIT_MUTATION_TOOL_ANNOTATIONS,
+  type McpTextResponse,
+} from "../../model/mcp-tool-response.js";
+import type { McpTool } from "../../interface/mcp-tool.js";
+
+const MERGE_BRANCH_INPUT_SCHEMA = {
+  branch: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Feature/fix branch to rebase and merge into dev; defaults to current branch."),
+  shouldDeleteBranch: z
+    .boolean()
+    .optional()
+    .describe(
+      "Delete local feature branch after merging into dev if not checked out in another worktree.",
+    ),
+  cwd: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Repository or subagent worktree path; defaults to current working directory."),
+};
+
+export interface MergeBranchInput {
+  readonly branch?: string;
+  readonly shouldDeleteBranch?: boolean;
+  readonly cwd?: string;
+}
+
+export class MergeBranchTool implements McpTool {
+  public readonly name = "xim_merge_branch";
+  public readonly description =
+    "Rebase a feature/fix branch onto dev and fast-forward merge it into dev in one token-minimal call. Worktree-safe for parallel subagents; never merges into main.";
+
+  private readonly gitGateway: GitMergeGateway;
+
+  public constructor(gitGateway: GitMergeGateway) {
+    this.gitGateway = gitGateway;
+  }
+
+  public register(server: McpServer): void {
+    server.registerTool(
+      this.name,
+      {
+        description: this.description,
+        annotations: GIT_MUTATION_TOOL_ANNOTATIONS,
+        inputSchema: MERGE_BRANCH_INPUT_SCHEMA,
+      },
+      async (input) => this.execute(input),
+    );
+  }
+
+  public async execute(input: MergeBranchInput = {}): Promise<McpTextResponse> {
+    try {
+      const outcome = await this.gitGateway.mergeIntoDev({
+        repoPath: input.cwd ?? process.cwd(),
+        branch: input.branch,
+        shouldDeleteBranch: input.shouldDeleteBranch,
+      });
+
+      const receipt = formatMergeReceipt(outcome);
+      if (outcome.status === "conflict") {
+        return {
+          isError: true,
+          content: [{ type: "text", text: receipt }],
+        };
+      }
+
+      return {
+        content: [{ type: "text", text: receipt }],
+      };
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      return {
+        isError: true,
+        content: [{ type: "text", text: `error: ${message}` }],
+      };
+    }
+  }
+}

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ArchOptions } from "../src/cli/options/arch.options.js";
-import { CommitOptions } from "../src/cli/options/commit.options.js";
-import { ScaffoldOptions } from "../src/cli/options/scaffold.options.js";
-import { CliArgScanner } from "../src/cli/shared/cli-arg-scanner.service.js";
+import { ArchOptions } from "../src/cli/class/options/arch-options.js";
+import { CommitOptions } from "../src/cli/class/options/commit-options.js";
+import { ScaffoldOptions } from "../src/cli/class/options/scaffold-options.js";
+import { CliArgScanner } from "../src/cli/class/cli-arg-scanner.js";
 
 void describe("CLI Options classic TypeScript OOP classes and CliArgScanner", () => {
   void it("scans sequential tokens, required values, and integers via CliArgScanner", () => {

@@ -1,20 +1,20 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ArchOptions } from "../src/cli/options/arch.options.js";
-import { CommitOptions } from "../src/cli/options/commit.options.js";
-import { DoctorOptions } from "../src/cli/options/doctor.options.js";
-import { GetOptions } from "../src/cli/options/get.options.js";
-import { InitOptions } from "../src/cli/options/init.options.js";
-import { ListOptions } from "../src/cli/options/list.options.js";
-import { McpOptions } from "../src/cli/options/mcp.options.js";
-import { MergeOptions } from "../src/cli/options/merge.options.js";
-import { RecommendOptions } from "../src/cli/options/recommend.options.js";
-import { ScaffoldOptions } from "../src/cli/options/scaffold.options.js";
-import { VerifyOptions } from "../src/cli/options/verify.options.js";
-import { WorktreeOptions } from "../src/cli/options/worktree.options.js";
-import { CliArgScanner } from "../src/cli/shared/cli-arg-scanner.service.js";
-import { formatConventionalCommit } from "../src/domain/git/git-commit.service.js";
-import { KNOWLEDGE_CATEGORIES } from "../src/domain/knowledge/knowledge.model.js";
+import { ArchOptions } from "../src/cli/class/options/arch-options.js";
+import { CommitOptions } from "../src/cli/class/options/commit-options.js";
+import { DoctorOptions } from "../src/cli/class/options/doctor-options.js";
+import { GetOptions } from "../src/cli/class/options/get-options.js";
+import { InitOptions } from "../src/cli/class/options/init-options.js";
+import { ListOptions } from "../src/cli/class/options/list-options.js";
+import { McpOptions } from "../src/cli/class/options/mcp-options.js";
+import { MergeOptions } from "../src/cli/class/options/merge-options.js";
+import { RecommendOptions } from "../src/cli/class/options/recommend-options.js";
+import { ScaffoldOptions } from "../src/cli/class/options/scaffold-options.js";
+import { VerifyOptions } from "../src/cli/class/options/verify-options.js";
+import { WorktreeOptions } from "../src/cli/class/options/worktree-options.js";
+import { CliArgScanner } from "../src/cli/class/cli-arg-scanner.js";
+import { formatConventionalCommit } from "../src/domain/class/git-commit-service.js";
+import { KNOWLEDGE_CATEGORIES } from "../src/domain/model/knowledge.js";
 
 void describe("Boundary Value Analysis (BVA: Normal 4n+1, Robust 6n+1, Worst-Case 5^n) across CLI Options & Domain", () => {
   void it("enforces Robust BVA (6n+1 + malformed) on ArchOptions port [0..65535]", () => {

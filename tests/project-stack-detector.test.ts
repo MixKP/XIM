@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { ManifestProjectStackDetector } from "../src/adapters/knowledge/manifest-project-stack.adapter.js";
+import { ManifestProjectStackDetector } from "../src/adapters/class/manifest-project-stack-detector.js";
 
 void describe("ManifestProjectStackDetector", () => {
   void it("detects TypeScript and Vue from tsconfig.json and package.json", async () => {

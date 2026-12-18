@@ -5,11 +5,11 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { promisify } from "node:util";
-import { CliProjectScaffolder } from "../src/adapters/scaffolders/cli-project-scaffold.adapter.js";
-import { createDefaultScaffoldPresetRegistry } from "../src/adapters/scaffolders/scaffold-preset-registry.service.js";
-import { pathExists } from "../src/adapters/system/filesystem-path.service.js";
-import type { GitWorkflowConfig } from "../src/domain/setup/setup-config.model.js";
-import { ScaffoldProjectTool } from "../src/mcp/tools/scaffold-project.tool.js";
+import { CliProjectScaffolder } from "../src/adapters/class/cli-project-scaffolder.js";
+import { createDefaultScaffoldPresetRegistry } from "../src/adapters/class/scaffold-preset-registry.js";
+import { pathExists } from "../src/adapters/class/filesystem-path-service.js";
+import type { GitWorkflowConfig } from "../src/domain/model/setup-config.js";
+import { ScaffoldProjectTool } from "../src/mcp/class/tools/scaffold-project-tool.js";
 
 const execFileAsync = promisify(execFile);
 
