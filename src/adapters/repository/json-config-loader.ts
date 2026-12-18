@@ -10,6 +10,7 @@ import type {
   XimConfig,
 } from "../../domain/model/setup-config.js";
 import type { ResolvedMcpServerEntry } from "../../domain/model/client-installer.js";
+import { XIM_PACKAGE_NAME } from "../../domain/model/version.js";
 import { filesystemPathService } from "../class/filesystem-path-service.js";
 
 const scopedTargetConfigSchema = z.discriminatedUnion("mode", [
@@ -166,7 +167,7 @@ export class JsonConfigLoader implements ConfigLoader {
       case "global-bin":
         return { command: "xim", args: ["mcp"] };
       case "npx":
-        return { command: "npx", args: ["-y", "xim", "mcp"] };
+        return { command: "npx", args: ["-y", XIM_PACKAGE_NAME, "mcp"] };
       case "custom":
         return {
           command: mcpCommand.command,

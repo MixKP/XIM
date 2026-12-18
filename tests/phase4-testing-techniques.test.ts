@@ -154,7 +154,7 @@ void describe("Phase 4 Software Testing Techniques (EP, Decision Table, State Tr
       {
         mcpCommand: { mode: "npx" },
         expectedCommand: "npx",
-        expectedArgs: ["-y", "xim", "mcp"],
+        expectedArgs: ["-y", "@mixkp/xim", "mcp"],
       },
       {
         mcpCommand: { mode: "custom", command: "bun", args: ["run", "mcp"] },
