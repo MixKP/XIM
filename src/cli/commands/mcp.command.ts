@@ -73,7 +73,7 @@ export class McpCommand implements CliCommand {
       return 1;
     }
 
-    const { config } = await this.configLoader.load(options.configPath);
+    const { config } = await this.configLoader.load(options.getConfigPath());
     const repository = this.createKnowledgeRepository(config);
     const gitGateway = this.createGitGateway(config.gitWorkflow);
     const tools = [

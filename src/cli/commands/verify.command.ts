@@ -35,8 +35,8 @@ export class VerifyCommand implements CliCommand {
       const options = VerifyOptions.fromArgs(args);
 
       const outcome = await this.verifier.verify({
-        repoPath: options.targetCwd ?? process.cwd(),
-        shouldCheckStagedOnly: options.shouldCheckStagedOnly,
+        repoPath: options.getTargetCwd() ?? process.cwd(),
+        shouldCheckStagedOnly: options.getShouldCheckStagedOnly(),
       });
 
       const receipt = formatVerificationReceipt(outcome);

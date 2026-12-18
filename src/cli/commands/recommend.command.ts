@@ -56,22 +56,22 @@ export class RecommendCommand implements CliCommand {
       return 1;
     }
 
-    if (options.taskOrSmell.length === 0) {
+    if (options.getTaskOrSmell().length === 0) {
       process.stderr.write(`Usage: xim ${this.usage}\n`);
       return 1;
     }
 
-    const workspaceRoot = options.cwd ?? process.cwd();
-    const { config } = await this.configLoader.load(options.configPath, workspaceRoot);
+    const workspaceRoot = options.getCwd() ?? process.cwd();
+    const { config } = await this.configLoader.load(options.getConfigPath(), workspaceRoot);
     const repository = this.createKnowledgeRepository(config);
     const tool = new RecommendPatternTool(repository, this.stackDetector);
     const response = await tool.execute({
-      taskOrSmell: options.taskOrSmell,
+      taskOrSmell: options.getTaskOrSmell(),
       cwd: workspaceRoot,
-      language: options.language,
-      framework: options.framework,
-      limit: options.limit,
-      includeExcerpts: options.shouldIncludeExcerpts,
+      language: options.getLanguage(),
+      framework: options.getFramework(),
+      limit: options.getLimit(),
+      includeExcerpts: options.getShouldIncludeExcerpts(),
     });
 
     const text = response.content[0]?.text ?? "";

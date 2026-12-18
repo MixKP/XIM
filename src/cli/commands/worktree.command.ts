@@ -33,14 +33,14 @@ export class WorktreeCommand implements CliCommand {
   public async execute(args: readonly string[]): Promise<number> {
     try {
       const flags = WorktreeOptions.fromArgs(args);
-      const repoPath = flags.cwd ?? process.cwd();
-      const { config } = await this.configLoader.load(flags.configPath, repoPath);
+      const repoPath = flags.getCwd() ?? process.cwd();
+      const { config } = await this.configLoader.load(flags.getConfigPath(), repoPath);
       const gateway = this.createGitGateway(config.gitWorkflow);
 
       const outcome = await gateway.prepareWorktree({
         repoPath,
-        branch: flags.branch,
-        worktreePath: flags.worktreePath,
+        branch: flags.getBranch(),
+        worktreePath: flags.getWorktreePath(),
       });
 
       process.stdout.write(`${formatWorktreeReceipt(outcome)}\n`);

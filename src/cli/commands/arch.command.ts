@@ -58,20 +58,23 @@ export class ArchCommand implements CliCommand {
   public async execute(args: readonly string[]): Promise<number> {
     try {
       const flags = ArchOptions.fromArgs(args);
-      const workspaceRoot = path.resolve(flags.cwd ?? process.cwd());
+      const workspaceRoot = path.resolve(flags.getCwd() ?? process.cwd());
       const diagramFilePath = path.resolve(
         workspaceRoot,
-        flags.filePath ?? DEFAULT_ARCHITECTURE_FILE,
+        flags.getFilePath() ?? DEFAULT_ARCHITECTURE_FILE,
       );
 
-      if (flags.shouldForceImport) {
+      if (flags.getShouldForceImport()) {
         const scanned = await this.repository.scanWorkspaceArchitecture(workspaceRoot);
         const xml = renderDrawioXml(scanned);
         await this.repository.saveDiagramXml(diagramFilePath, xml);
         process.stdout.write(`Imported workspace architecture into ${diagramFilePath}\n`);
       }
 
-      if (flags.mode === "show" || (flags.mode === "import" && !flags.shouldOpenBrowser)) {
+      if (
+        flags.getMode() === "show" ||
+        (flags.getMode() === "import" && !flags.getShouldOpenBrowser())
+      ) {
         let rawXml = await this.repository.readDiagramXml(diagramFilePath);
         if (rawXml === null) {
           const scanned = await this.repository.scanWorkspaceArchitecture(workspaceRoot);
@@ -86,8 +89,8 @@ export class ArchCommand implements CliCommand {
       const session = await this.studioLauncher.launchStudio({
         diagramFilePath,
         workspaceRoot,
-        port: flags.port,
-        shouldOpenBrowser: flags.shouldOpenBrowser,
+        port: flags.getPort(),
+        shouldOpenBrowser: flags.getShouldOpenBrowser(),
         shouldWaitUntilClosed: true,
       });
 

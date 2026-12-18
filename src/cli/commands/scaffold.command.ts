@@ -130,7 +130,7 @@ export class ScaffoldCommand implements CliCommand {
       const flags = ScaffoldOptions.fromArgs(args);
       const isInteractive = this.prompter?.isInteractive === true;
 
-      let projectName = flags.projectName;
+      let projectName = flags.getProjectName();
       if (projectName === undefined) {
         if (!isInteractive || this.prompter === undefined) {
           process.stderr.write(`${formatAvailableStacksCatalog("my-app")}\n`);
@@ -142,31 +142,37 @@ export class ScaffoldCommand implements CliCommand {
         });
       }
 
-      let topology: ScaffoldTopology = flags.topology;
-      let preset: ScaffoldPreset | undefined = flags.preset;
-      let template: string | undefined = flags.template;
-      let members: readonly ScaffoldMemberSpec[] = flags.members;
+      let topology: ScaffoldTopology = flags.getTopology();
+      let preset: ScaffoldPreset | undefined = flags.getPreset();
+      let template: string | undefined = flags.getTemplate();
+      let members: readonly ScaffoldMemberSpec[] = flags.getMembers();
+      const requestedFrontend = flags.getFrontend();
+      const requestedBackend = flags.getBackend();
 
-      if (flags.frontend !== undefined && flags.backend !== undefined) {
+      if (requestedFrontend !== undefined && requestedBackend !== undefined) {
         const layout: FullStackLayout = topology === "multi-repo" ? "multi-repo" : "monorepo";
-        const fullStackPlan = buildFullStackScaffoldPlan(flags.frontend, flags.backend, layout);
+        const fullStackPlan = buildFullStackScaffoldPlan(
+          requestedFrontend,
+          requestedBackend,
+          layout,
+        );
         topology = fullStackPlan.topology;
         preset = fullStackPlan.preset;
         members = fullStackPlan.members;
-      } else if (flags.frontend !== undefined) {
-        const feChoice = resolveFrontendChoice(flags.frontend);
+      } else if (requestedFrontend !== undefined) {
+        const feChoice = resolveFrontendChoice(requestedFrontend);
         if (feChoice === null) {
           throw new Error(
-            `Unknown frontend framework '${flags.frontend}'. Expected: ${FRONTEND_STACK_CHOICES.map((item) => item.id).join(", ")}`,
+            `Unknown frontend framework '${requestedFrontend}'. Expected: ${FRONTEND_STACK_CHOICES.map((item) => item.id).join(", ")}`,
           );
         }
         preset = feChoice.preset;
         template = template ?? feChoice.template;
-      } else if (flags.backend !== undefined) {
-        const beChoice = resolveBackendChoice(flags.backend);
+      } else if (requestedBackend !== undefined) {
+        const beChoice = resolveBackendChoice(requestedBackend);
         if (beChoice === null) {
           throw new Error(
-            `Unknown backend framework '${flags.backend}'. Expected: ${BACKEND_STACK_CHOICES.map((item) => item.id).join(", ")}`,
+            `Unknown backend framework '${requestedBackend}'. Expected: ${BACKEND_STACK_CHOICES.map((item) => item.id).join(", ")}`,
           );
         }
         preset = beChoice.preset;
@@ -184,8 +190,8 @@ export class ScaffoldCommand implements CliCommand {
         members = guidedSelection.members;
       }
 
-      const parentDir = flags.parentDir ?? process.cwd();
-      const { config } = await this.configLoader.load(flags.configPath, parentDir);
+      const parentDir = flags.getParentDir() ?? process.cwd();
+      const { config } = await this.configLoader.load(flags.getConfigPath(), parentDir);
       const scaffolder = this.createProjectScaffolder(config.gitWorkflow);
 
       const outcome = await scaffolder.scaffold({
@@ -194,12 +200,12 @@ export class ScaffoldCommand implements CliCommand {
         topology,
         preset,
         template,
-        packageManager: flags.packageManager,
-        moduleName: flags.moduleName,
+        packageManager: flags.getPackageManager(),
+        moduleName: flags.getModuleName(),
         members: members.length > 0 ? members : undefined,
-        shouldSkipInstall: flags.shouldSkipInstall,
-        shouldInitGit: flags.shouldInitGit,
-        isDryRun: flags.isDryRun,
+        shouldSkipInstall: flags.getShouldSkipInstall(),
+        shouldInitGit: flags.getShouldInitGit(),
+        isDryRun: flags.getIsDryRun(),
       });
 
       process.stdout.write(`${formatScaffoldReceipt(outcome)}\n`);

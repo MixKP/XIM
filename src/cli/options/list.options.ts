@@ -3,63 +3,93 @@ import {
   KNOWLEDGE_CATEGORIES,
   type KnowledgeCategory,
 } from "../../domain/knowledge/knowledge.js";
-import { CliArgScanner } from "../shared/cli-arg-scanner.js";
+import type { CliArgScanner } from "../shared/cli-arg-scanner.js";
+import { BaseCliOptions } from "./base-cli.options.js";
 
-export class ListOptions {
-  readonly #queryText: string | undefined;
-  #isCoreOnly = false;
-  #category: KnowledgeCategory | undefined;
-  #tag: string | undefined;
-  #configPath: string | undefined;
+export class ListOptions extends BaseCliOptions {
+  private queryText: string | undefined;
+  private isCoreOnly = false;
+  private category: KnowledgeCategory | undefined;
+  private tag: string | undefined;
+  private configPath: string | undefined;
+  private readonly queryParts: string[] = [];
 
-  public constructor(args: readonly string[]) {
-    const queryParts: string[] = [];
-    const scanner = new CliArgScanner(args);
-
-    while (scanner.hasMore) {
-      const token = scanner.nextToken();
-      if (token === "--core") {
-        this.#isCoreOnly = true;
-      } else if (token === "--category") {
-        const rawCategory = scanner.readRequiredValue("--category");
-        if (!isKnowledgeCategory(rawCategory)) {
-          throw new Error(`--category must be one of: ${KNOWLEDGE_CATEGORIES.join(", ")}`);
-        }
-        this.#category = rawCategory;
-      } else if (token === "--tag") {
-        this.#tag = scanner.readRequiredValue("--tag");
-      } else if (token === "--config") {
-        this.#configPath = scanner.readRequiredValue("--config");
-      } else {
-        queryParts.push(token);
-      }
-    }
-
-    const joined = queryParts.join(" ").trim();
-    this.#queryText = joined.length > 0 ? joined : undefined;
+  public constructor(args: readonly string[] = []) {
+    super();
+    this.parseArgs(args);
   }
 
   public static fromArgs(args: readonly string[]): ListOptions {
     return new ListOptions(args);
   }
 
-  public get query(): string | undefined {
-    return this.#queryText;
+  public getQuery(): string | undefined {
+    return this.queryText;
   }
 
-  public get isCoreOnly(): boolean {
-    return this.#isCoreOnly;
+  public setQuery(query: string | undefined): void {
+    const trimmed = query?.trim();
+    this.queryText = trimmed !== undefined && trimmed.length > 0 ? trimmed : undefined;
   }
 
-  public get category(): KnowledgeCategory | undefined {
-    return this.#category;
+  public getIsCoreOnly(): boolean {
+    return this.isCoreOnly;
   }
 
-  public get tag(): string | undefined {
-    return this.#tag;
+  public setIsCoreOnly(isCoreOnly: boolean): void {
+    this.isCoreOnly = isCoreOnly;
   }
 
-  public get configPath(): string | undefined {
-    return this.#configPath;
+  public getCategory(): KnowledgeCategory | undefined {
+    return this.category;
+  }
+
+  public setCategory(category: string | undefined): void {
+    if (category !== undefined && !isKnowledgeCategory(category)) {
+      throw new Error(`--category must be one of: ${KNOWLEDGE_CATEGORIES.join(", ")}`);
+    }
+    this.category = category;
+  }
+
+  public getTag(): string | undefined {
+    return this.tag;
+  }
+
+  public setTag(tag: string | undefined): void {
+    this.tag = tag;
+  }
+
+  public getConfigPath(): string | undefined {
+    return this.configPath;
+  }
+
+  public setConfigPath(configPath: string | undefined): void {
+    this.configPath = configPath;
+  }
+
+  protected override applyToken(token: string, scanner: CliArgScanner): void {
+    if (token === "--core") {
+      this.setIsCoreOnly(true);
+      return;
+    }
+    if (token === "--category") {
+      this.setCategory(scanner.readRequiredValue("--category"));
+      return;
+    }
+    if (token === "--tag") {
+      this.setTag(scanner.readRequiredValue("--tag"));
+      return;
+    }
+    if (token === "--config") {
+      this.setConfigPath(scanner.readRequiredValue("--config"));
+      return;
+    }
+    this.queryParts.push(token);
+  }
+
+  protected override finalize(): void {
+    if (this.queryParts.length > 0) {
+      this.setQuery(this.queryParts.join(" "));
+    }
   }
 }

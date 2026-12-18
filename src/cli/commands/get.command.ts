@@ -45,13 +45,13 @@ export class GetCommand implements CliCommand {
       return 1;
     }
 
-    const slug = options.slug;
+    const slug = options.getSlug();
     if (!slug) {
       process.stderr.write("Usage: xim get <slug>\n");
       return 1;
     }
 
-    const { config } = await this.configLoader.load(options.configPath);
+    const { config } = await this.configLoader.load(options.getConfigPath());
     const repository = this.createKnowledgeRepository(config);
     const entry = await repository.findBySlug(slug);
 
@@ -62,15 +62,16 @@ export class GetCommand implements CliCommand {
       return 1;
     }
 
-    if (options.sectionQueries.length > 0) {
-      const extracted = extractMarkdownSections(entry.content, options.sectionQueries);
+    const sectionQueries = options.getSectionQueries();
+    if (sectionQueries.length > 0) {
+      const extracted = extractMarkdownSections(entry.content, sectionQueries);
       if (extracted.matchedMarkdown.length === 0) {
         const headingsHint =
           extracted.availableHeadings.length > 0
             ? ` Available sections: ${extracted.availableHeadings.join(", ")}`
             : "";
         process.stderr.write(
-          `No sections matched [${options.sectionQueries.join(", ")}] in '${slug}'.${headingsHint}\n`,
+          `No sections matched [${sectionQueries.join(", ")}] in '${slug}'.${headingsHint}\n`,
         );
         return 1;
       }
@@ -78,7 +79,9 @@ export class GetCommand implements CliCommand {
       return 0;
     }
 
-    const output = options.shouldIncludeRaw ? entry.rawMarkdown.trimEnd() : entry.content.trimEnd();
+    const output = options.getShouldIncludeRaw()
+      ? entry.rawMarkdown.trimEnd()
+      : entry.content.trimEnd();
     process.stdout.write(`${output}\n`);
     return 0;
   }

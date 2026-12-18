@@ -44,6 +44,7 @@ const BANNED_JUNK_DRAWER_FILENAMES: ReadonlySet<string> = new Set([
 
 const EXPECTED_CLI_OPTIONS_FILES: readonly string[] = [
   "arch.options.ts",
+  "base-cli.options.ts",
   "commit.options.ts",
   "doctor.options.ts",
   "get.options.ts",
@@ -59,10 +60,15 @@ const EXPECTED_CLI_OPTIONS_FILES: readonly string[] = [
 
 const STANDALONE_FUNCTION_PATTERN = /^function\s+/m;
 const MANUAL_INDEX_LOOP_PATTERN = /for\s*\(\s*let\s+index\b/;
-const EXPORTED_OPTIONS_CLASS_PATTERN = /export\s+class\s+[A-Z][A-Za-z0-9]*Options\b/;
+const ABSTRACT_BASE_OPTIONS_PATTERN = /export\s+abstract\s+class\s+BaseCliOptions\b/;
+const EXTENDS_BASE_OPTIONS_PATTERN =
+  /export\s+class\s+[A-Z][A-Za-z0-9]*Options\s+extends\s+BaseCliOptions\b/;
 const PUBLIC_STATIC_FROM_ARGS_PATTERN = /public\s+static\s+fromArgs\s*\(/;
-const PUBLIC_GETTER_PATTERN = /public\s+get\s+[a-z][A-Za-z0-9]*\s*\(/;
-const PUBLIC_SETTER_PATTERN = /public\s+set\s+/;
+const CLASSIC_GETTER_METHOD_PATTERN = /public\s+get[A-Z][A-Za-z0-9]*\s*\(/;
+const CLASSIC_SETTER_METHOD_PATTERN = /public\s+set[A-Z][A-Za-z0-9]*\s*\(/;
+const PROPERTY_ACCESSOR_PATTERN = /\bpublic\s+(?:get|set)\s+[a-z]/;
+const JS_HASH_PRIVATE_PATTERN =
+  /\bthis\.#[a-zA-Z]|^\s+(?:readonly\s+)?#[a-zA-Z][A-Za-z0-9]*\s*[:=(]/m;
 
 const ALLOWED_KNOWLEDGE_CATEGORY_DIRS: ReadonlySet<string> = new Set([
   "architecture",
@@ -234,18 +240,29 @@ void describe("Architectural & file organization conformance (Option A)", () => 
     }
   });
 
-  void it("defines all 12 immutable CLI Options Value Object classes in src/cli/options/", async () => {
+  void it("defines BaseCliOptions and 12 TypeScript OOP CLI Options classes with getX/setX methods and zero #private syntax", async () => {
     const optionFiles = await collectFilesRecursively(CLI_OPTIONS_ROOT, ".options.ts");
     const optionBaseNames = optionFiles.map((filePath) => path.basename(filePath));
     assert.deepEqual(optionBaseNames, EXPECTED_CLI_OPTIONS_FILES);
 
     for (const filePath of optionFiles) {
       const content = await readFile(filePath, "utf8");
+      const baseName = path.basename(filePath);
       const relPath = path.relative(PACKAGE_ROOT, filePath);
+
+      if (baseName === "base-cli.options.ts") {
+        assert.equal(
+          ABSTRACT_BASE_OPTIONS_PATTERN.test(content),
+          true,
+          `${relPath} must export abstract class BaseCliOptions`,
+        );
+        continue;
+      }
+
       assert.equal(
-        EXPORTED_OPTIONS_CLASS_PATTERN.test(content),
+        EXTENDS_BASE_OPTIONS_PATTERN.test(content),
         true,
-        `${relPath} must export a <Name>Options class`,
+        `${relPath} must export a <Name>Options class extending BaseCliOptions`,
       );
       assert.equal(
         PUBLIC_STATIC_FROM_ARGS_PATTERN.test(content),
@@ -253,14 +270,30 @@ void describe("Architectural & file organization conformance (Option A)", () => 
         `${relPath} must define public static fromArgs(...)`,
       );
       assert.equal(
-        PUBLIC_GETTER_PATTERN.test(content),
+        CLASSIC_GETTER_METHOD_PATTERN.test(content),
         true,
-        `${relPath} must expose public get getters`,
+        `${relPath} must expose classic OOP public getX() methods`,
       );
       assert.equal(
-        PUBLIC_SETTER_PATTERN.test(content),
+        CLASSIC_SETTER_METHOD_PATTERN.test(content),
+        true,
+        `${relPath} must expose classic OOP public setX() methods`,
+      );
+      assert.equal(
+        PROPERTY_ACCESSOR_PATTERN.test(content),
         false,
-        `${relPath} must remain immutable (zero public set mutators)`,
+        `${relPath} must use classic getX()/setX() methods instead of get/set property accessors`,
+      );
+    }
+
+    const allSourceFiles = await collectFilesRecursively(SRC_ROOT, ".ts");
+    for (const filePath of allSourceFiles) {
+      const content = await readFile(filePath, "utf8");
+      const relPath = path.relative(PACKAGE_ROOT, filePath);
+      assert.equal(
+        JS_HASH_PRIVATE_PATTERN.test(content),
+        false,
+        `${relPath} must use TypeScript private/protected modifiers instead of JS #private syntax`,
       );
     }
   });

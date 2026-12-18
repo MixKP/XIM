@@ -3,7 +3,8 @@ import {
   parseHumanCommitInput,
   type CommitType,
 } from "../../domain/git/git-commit.js";
-import { CliArgScanner } from "../shared/cli-arg-scanner.js";
+import type { CliArgScanner } from "../shared/cli-arg-scanner.js";
+import { BaseCliOptions } from "./base-cli.options.js";
 
 const COMMIT_TYPE_SET: ReadonlySet<string> = new Set(COMMIT_TYPES);
 
@@ -11,111 +12,180 @@ function isCommitType(value: string): value is CommitType {
   return COMMIT_TYPE_SET.has(value);
 }
 
-export class CommitOptions {
-  #type: CommitType;
-  #scope: string | undefined;
-  #subject: string;
-  #body: string | undefined;
-  #footer: string | undefined;
-  #isBreaking = false;
-  #branch: string | undefined;
-  readonly #files: string[] = [];
-  #cwd: string | undefined;
-  #configPath: string | undefined;
+export class CommitOptions extends BaseCliOptions {
+  private type: CommitType = "feat";
+  private explicitType: CommitType | undefined;
+  private scope: string | undefined;
+  private subject = "";
+  private explicitSubject: string | undefined;
+  private body: string | undefined;
+  private footer: string | undefined;
+  private isBreaking = false;
+  private branch: string | undefined;
+  private readonly files: string[] = [];
+  private cwd: string | undefined;
+  private configPath: string | undefined;
+  private readonly positionalTokens: string[] = [];
 
-  public constructor(args: readonly string[]) {
-    let rawType: CommitType | undefined;
-    let rawSubject: string | undefined;
-    const positionalTokens: string[] = [];
-    const scanner = new CliArgScanner(args);
-
-    while (scanner.hasMore) {
-      const token = scanner.nextToken();
-      if (token === "--breaking") {
-        this.#isBreaking = true;
-      } else if (token === "--type" || token === "-t") {
-        const nextValue = scanner.readRequiredValue(token);
-        if (!isCommitType(nextValue)) {
-          throw new Error(`--type must be one of: ${COMMIT_TYPES.join(", ")}`);
-        }
-        rawType = nextValue;
-      } else if (token === "--scope" || token === "-s") {
-        this.#scope = scanner.readRequiredValue(token);
-      } else if (token === "--subject" || token === "-m") {
-        rawSubject = scanner.readRequiredValue(token);
-      } else if (token === "--body") {
-        this.#body = scanner.readRequiredValue(token);
-      } else if (token === "--footer") {
-        this.#footer = scanner.readRequiredValue(token);
-      } else if (token === "--branch" || token === "-b") {
-        this.#branch = scanner.readRequiredValue(token);
-      } else if (token === "--file" || token === "-f") {
-        this.#files.push(scanner.readRequiredValue(token));
-      } else if (token === "--cwd") {
-        this.#cwd = scanner.readRequiredValue(token);
-      } else if (token === "--config") {
-        this.#configPath = scanner.readRequiredValue(token);
-      } else if (!token.startsWith("-")) {
-        positionalTokens.push(token);
-      } else {
-        throw new Error(`Unknown option for 'xim commit': ${token}`);
-      }
+  public constructor(args?: readonly string[]) {
+    super();
+    if (args !== undefined) {
+      this.parseArgs(args);
     }
-
-    const parsedHeader = parseHumanCommitInput(
-      positionalTokens,
-      rawType,
-      this.#scope,
-      rawSubject,
-      this.#isBreaking,
-    );
-    this.#type = parsedHeader.type;
-    this.#scope = parsedHeader.scope;
-    this.#subject = parsedHeader.subject;
-    this.#isBreaking = parsedHeader.isBreaking;
   }
 
   public static fromArgs(args: readonly string[]): CommitOptions {
     return new CommitOptions(args);
   }
 
-  public get type(): CommitType {
-    return this.#type;
+  public getType(): CommitType {
+    return this.type;
   }
 
-  public get scope(): string | undefined {
-    return this.#scope;
+  public setType(type: string): void {
+    if (!isCommitType(type)) {
+      throw new Error(`--type must be one of: ${COMMIT_TYPES.join(", ")}`);
+    }
+    this.type = type;
   }
 
-  public get subject(): string {
-    return this.#subject;
+  public getScope(): string | undefined {
+    return this.scope;
   }
 
-  public get body(): string | undefined {
-    return this.#body;
+  public setScope(scope: string | undefined): void {
+    this.scope = scope;
   }
 
-  public get footer(): string | undefined {
-    return this.#footer;
+  public getSubject(): string {
+    return this.subject;
   }
 
-  public get isBreaking(): boolean {
-    return this.#isBreaking;
+  public setSubject(subject: string): void {
+    this.subject = subject;
   }
 
-  public get branch(): string | undefined {
-    return this.#branch;
+  public getBody(): string | undefined {
+    return this.body;
   }
 
-  public get files(): readonly string[] {
-    return this.#files;
+  public setBody(body: string | undefined): void {
+    this.body = body;
   }
 
-  public get cwd(): string | undefined {
-    return this.#cwd;
+  public getFooter(): string | undefined {
+    return this.footer;
   }
 
-  public get configPath(): string | undefined {
-    return this.#configPath;
+  public setFooter(footer: string | undefined): void {
+    this.footer = footer;
+  }
+
+  public getIsBreaking(): boolean {
+    return this.isBreaking;
+  }
+
+  public setIsBreaking(isBreaking: boolean): void {
+    this.isBreaking = isBreaking;
+  }
+
+  public getBranch(): string | undefined {
+    return this.branch;
+  }
+
+  public setBranch(branch: string | undefined): void {
+    this.branch = branch;
+  }
+
+  public getFiles(): readonly string[] {
+    return this.files;
+  }
+
+  public setFiles(files: readonly string[]): void {
+    this.files.splice(0, this.files.length, ...files);
+  }
+
+  public addFile(filePath: string): void {
+    this.files.push(filePath);
+  }
+
+  public getCwd(): string | undefined {
+    return this.cwd;
+  }
+
+  public setCwd(cwd: string | undefined): void {
+    this.cwd = cwd;
+  }
+
+  public getConfigPath(): string | undefined {
+    return this.configPath;
+  }
+
+  public setConfigPath(configPath: string | undefined): void {
+    this.configPath = configPath;
+  }
+
+  protected override applyToken(token: string, scanner: CliArgScanner): void {
+    if (token === "--breaking") {
+      this.setIsBreaking(true);
+      return;
+    }
+    if (token === "--type" || token === "-t") {
+      this.setType(scanner.readRequiredValue(token));
+      this.explicitType = this.type;
+      return;
+    }
+    if (token === "--scope" || token === "-s") {
+      this.setScope(scanner.readRequiredValue(token));
+      return;
+    }
+    if (token === "--subject" || token === "-m") {
+      this.setSubject(scanner.readRequiredValue(token));
+      this.explicitSubject = this.subject;
+      return;
+    }
+    if (token === "--body") {
+      this.setBody(scanner.readRequiredValue(token));
+      return;
+    }
+    if (token === "--footer") {
+      this.setFooter(scanner.readRequiredValue(token));
+      return;
+    }
+    if (token === "--branch" || token === "-b") {
+      this.setBranch(scanner.readRequiredValue(token));
+      return;
+    }
+    if (token === "--file" || token === "-f") {
+      this.addFile(scanner.readRequiredValue(token));
+      return;
+    }
+    if (token === "--cwd") {
+      this.setCwd(scanner.readRequiredValue(token));
+      return;
+    }
+    if (token === "--config") {
+      this.setConfigPath(scanner.readRequiredValue(token));
+      return;
+    }
+    if (!token.startsWith("-")) {
+      this.positionalTokens.push(token);
+      return;
+    }
+    throw new Error(`Unknown option for 'xim commit': ${token}`);
+  }
+
+  protected override finalize(): void {
+    const parsedHeader = parseHumanCommitInput(
+      this.positionalTokens,
+      this.explicitType,
+      this.scope,
+      this.explicitSubject,
+      this.isBreaking,
+    );
+    this.setType(parsedHeader.type);
+    this.setScope(parsedHeader.scope);
+    this.setSubject(parsedHeader.subject);
+    this.setIsBreaking(parsedHeader.isBreaking);
   }
 }

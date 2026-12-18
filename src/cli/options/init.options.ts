@@ -1,5 +1,6 @@
 import type { TargetScope } from "../../domain/setup/config.js";
-import { CliArgScanner } from "../shared/cli-arg-scanner.js";
+import type { CliArgScanner } from "../shared/cli-arg-scanner.js";
+import { BaseCliOptions } from "./base-cli.options.js";
 
 export type InitMcpMode = "local-node" | "global-bin" | "npx";
 
@@ -13,123 +14,159 @@ function normalizeTargetName(rawTarget: string): string {
   return TARGET_NAME_ALIASES[trimmed] ?? trimmed;
 }
 
-export class InitOptions {
-  #scope: TargetScope | undefined;
-  readonly #targets: readonly string[] | undefined;
-  #configPath: string | undefined;
-  #mcpMode: InitMcpMode | undefined;
-  #cwd: string | undefined;
-  #isDryRun = false;
-  #shouldInitConfig = false;
+export class InitOptions extends BaseCliOptions {
+  private scope: TargetScope | undefined;
+  private targets: readonly string[] | undefined;
+  private configPath: string | undefined;
+  private mcpMode: InitMcpMode | undefined;
+  private cwd: string | undefined;
+  private isDryRun = false;
+  private shouldInitConfig = false;
+  private readonly collectedTargets: string[] = [];
 
-  public constructor(args: readonly string[]) {
-    const collectedTargets: string[] = [];
-    const scanner = new CliArgScanner(args);
-
-    while (scanner.hasMore) {
-      this.#applyToken(scanner.nextToken(), scanner, collectedTargets);
-    }
-
-    this.#targets = collectedTargets.length > 0 ? Array.from(new Set(collectedTargets)) : undefined;
+  public constructor(args: readonly string[] = []) {
+    super();
+    this.parseArgs(args);
   }
 
   public static fromArgs(args: readonly string[]): InitOptions {
     return new InitOptions(args);
   }
 
-  public get scope(): TargetScope | undefined {
-    return this.#scope;
+  public getScope(): TargetScope | undefined {
+    return this.scope;
   }
 
-  public get targets(): readonly string[] | undefined {
-    return this.#targets;
+  public setScope(scope: string | undefined): void {
+    if (scope !== undefined && scope !== "project" && scope !== "global") {
+      throw new Error("--scope must be 'project' or 'global'.");
+    }
+    this.scope = scope;
   }
 
-  public get configPath(): string | undefined {
-    return this.#configPath;
+  public getTargets(): readonly string[] | undefined {
+    return this.targets;
   }
 
-  public get mcpMode(): InitMcpMode | undefined {
-    return this.#mcpMode;
+  public setTargets(targets: readonly string[] | undefined): void {
+    if (targets === undefined) {
+      this.targets = undefined;
+      return;
+    }
+    const normalized = targets.map(normalizeTargetName).filter((entry) => entry.length > 0);
+    this.targets = normalized.length > 0 ? Array.from(new Set(normalized)) : undefined;
   }
 
-  public get cwd(): string | undefined {
-    return this.#cwd;
+  public addTargetsFromCsv(rawCsv: string, flagName?: string): void {
+    const parsedTargets = rawCsv
+      .split(",")
+      .map(normalizeTargetName)
+      .filter((entry) => entry.length > 0);
+    if (flagName !== undefined && parsedTargets.length === 0) {
+      throw new Error(`${flagName} requires at least one target name.`);
+    }
+    this.collectedTargets.push(...parsedTargets);
   }
 
-  public get isDryRun(): boolean {
-    return this.#isDryRun;
+  public getConfigPath(): string | undefined {
+    return this.configPath;
   }
 
-  public get shouldInitConfig(): boolean {
-    return this.#shouldInitConfig;
+  public setConfigPath(configPath: string | undefined): void {
+    this.configPath = configPath;
   }
 
-  #applyToken(token: string, scanner: CliArgScanner, collectedTargets: string[]): void {
+  public getMcpMode(): InitMcpMode | undefined {
+    return this.mcpMode;
+  }
+
+  public setMcpMode(mcpMode: string | undefined): void {
+    if (
+      mcpMode !== undefined &&
+      mcpMode !== "local-node" &&
+      mcpMode !== "global-bin" &&
+      mcpMode !== "npx"
+    ) {
+      throw new Error("--mode must be 'local-node', 'global-bin', or 'npx'.");
+    }
+    this.mcpMode = mcpMode;
+  }
+
+  public getCwd(): string | undefined {
+    return this.cwd;
+  }
+
+  public setCwd(cwd: string | undefined): void {
+    this.cwd = cwd;
+  }
+
+  public getIsDryRun(): boolean {
+    return this.isDryRun;
+  }
+
+  public setIsDryRun(isDryRun: boolean): void {
+    this.isDryRun = isDryRun;
+  }
+
+  public getShouldInitConfig(): boolean {
+    return this.shouldInitConfig;
+  }
+
+  public setShouldInitConfig(shouldInitConfig: boolean): void {
+    this.shouldInitConfig = shouldInitConfig;
+  }
+
+  protected override applyToken(token: string, scanner: CliArgScanner): void {
     if (token === "--dry-run") {
-      this.#isDryRun = true;
+      this.setIsDryRun(true);
       return;
     }
     if (token === "--init-config") {
-      this.#shouldInitConfig = true;
+      this.setShouldInitConfig(true);
       return;
     }
     if (token === "--portable") {
-      this.#mcpMode = "npx";
+      this.setMcpMode("npx");
       return;
     }
     if (token === "--scope") {
-      const nextValue = scanner.readRequiredValue("--scope");
-      if (nextValue !== "project" && nextValue !== "global") {
-        throw new Error("--scope must be 'project' or 'global'.");
-      }
-      this.#scope = nextValue;
+      this.setScope(scanner.readRequiredValue("--scope"));
       return;
     }
     if (token === "--mode") {
-      const nextValue = scanner.readRequiredValue("--mode");
-      if (nextValue !== "local-node" && nextValue !== "global-bin" && nextValue !== "npx") {
-        throw new Error("--mode must be 'local-node', 'global-bin', or 'npx'.");
-      }
-      this.#mcpMode = nextValue;
+      this.setMcpMode(scanner.readRequiredValue("--mode"));
       return;
     }
     if (token === "--target" || token === "--targets") {
-      const nextValue = scanner.readRequiredValue(token);
-      const parsedTargets = nextValue
-        .split(",")
-        .map(normalizeTargetName)
-        .filter((entry) => entry.length > 0);
-      if (parsedTargets.length === 0) {
-        throw new Error(`${token} requires at least one target name.`);
-      }
-      collectedTargets.push(...parsedTargets);
+      this.addTargetsFromCsv(scanner.readRequiredValue(token), token);
       return;
     }
     if (token === "--cwd") {
-      this.#cwd = scanner.readRequiredValue("--cwd");
+      this.setCwd(scanner.readRequiredValue("--cwd"));
       return;
     }
     if (token === "--config") {
-      this.#configPath = scanner.readRequiredValue("--config");
+      this.setConfigPath(scanner.readRequiredValue("--config"));
       return;
     }
     if (token === "--global" || token === "global") {
-      this.#scope = "global";
+      this.setScope("global");
       return;
     }
     if (token === "--project" || token === "project") {
-      this.#scope = "project";
+      this.setScope("project");
       return;
     }
     if (!token.startsWith("-")) {
-      const positionalTargets = token
-        .split(",")
-        .map(normalizeTargetName)
-        .filter((entry) => entry.length > 0);
-      collectedTargets.push(...positionalTargets);
+      this.addTargetsFromCsv(token);
       return;
     }
     throw new Error(`Unknown option for 'xim setup': ${token}`);
+  }
+
+  protected override finalize(): void {
+    if (this.collectedTargets.length > 0) {
+      this.setTargets(this.collectedTargets);
+    }
   }
 }
