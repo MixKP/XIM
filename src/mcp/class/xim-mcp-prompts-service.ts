@@ -75,10 +75,10 @@ const buildFixBugPrompt = (bugDescription: string, cwd?: string): string => {
   return [
     `Fix the following bug using the xim engineering workflow: ${bugDescription}`,
     "",
-    `1. Call \`xim_recommend_pattern\`${cwdInstruction} to load stack conventions and anti-slop guardrails.`,
-    "2. Reproduce the bug in a failing regression test BEFORE modifying production code.",
-    "3. Apply the minimal clean root-cause fix without adding workarounds or lint suppressions.",
-    "4. Run all quality gates and commit on a `fix/<kebab-name>` branch via `xim_create_commit`, then rebase-merge into `dev` via `xim_merge_branch`.",
+    `1. Call \`xim_recommend_pattern\`${cwdInstruction} to load stack conventions and anti-slop guardrails. On unfamiliar or undocumented codebases, reverse-engineer the architecture first via \`xim_read_architecture({ shouldAutoImportIfMissing: true })\` (\`software-maintenance-and-scm\`).`,
+    "2. Reproduce the bug in a failing regression test BEFORE modifying production code (Corrective Maintenance on a `fix/<kebab-name>` branch).",
+    "3. Apply the minimal clean root-cause fix without mixing unrelated Preventive refactors or adding lint suppressions.",
+    "4. Run `xim_verify_changes` and all quality gates, commit via `xim_create_commit` (noting SemVer `PATCH` vs `MAJOR` breaking impact), then rebase-merge into `dev` via `xim_merge_branch`.",
   ].join("\n");
 };
 

@@ -269,4 +269,74 @@ void describe("CreateCommitTool (xim_create_commit)", () => {
       await rm(repoDir, { recursive: true, force: true });
     }
   });
+
+  void it("classifies Phase 5 IEEE maintenance categories, SemVer bump impacts, and natural-language maintenance intents", () => {
+    const decisionRows = [
+      { type: "fix", maintenanceCategory: "corrective", semverImpact: "patch", branch: "fix" },
+      { type: "build", maintenanceCategory: "adaptive", semverImpact: "patch", branch: "build" },
+      { type: "ci", maintenanceCategory: "adaptive", semverImpact: "none", branch: "ci" },
+      { type: "chore", maintenanceCategory: "adaptive", semverImpact: "none", branch: "chore" },
+      { type: "feat", maintenanceCategory: "perfective", semverImpact: "minor", branch: "feat" },
+      { type: "perf", maintenanceCategory: "perfective", semverImpact: "patch", branch: "perf" },
+      {
+        type: "refactor",
+        maintenanceCategory: "preventive",
+        semverImpact: "none",
+        branch: "refactor",
+      },
+      { type: "test", maintenanceCategory: "preventive", semverImpact: "none", branch: "test" },
+      { type: "docs", maintenanceCategory: "preventive", semverImpact: "none", branch: "docs" },
+      {
+        type: "style",
+        maintenanceCategory: "preventive",
+        semverImpact: "none",
+        branch: "refactor",
+      },
+    ] as const;
+
+    for (const row of decisionRows) {
+      const classified = gitCommitService.classifyMaintenanceAndSemver({ type: row.type });
+      assert.equal(classified.maintenanceCategory, row.maintenanceCategory);
+      assert.equal(classified.semverImpact, row.semverImpact);
+      assert.equal(classified.recommendedBranchPrefix, row.branch);
+      assert.equal(classified.requiresHumanReleaseApproval, false);
+    }
+
+    const breakingByFlag = gitCommitService.classifyMaintenanceAndSemver({
+      type: "feat",
+      isBreaking: true,
+    });
+    assert.equal(breakingByFlag.semverImpact, "major");
+    assert.equal(breakingByFlag.requiresHumanReleaseApproval, true);
+
+    const breakingByFooter = gitCommitService.classifyMaintenanceAndSemver({
+      type: "fix",
+      footer: "BREAKING CHANGE: drop legacy v1 token format",
+    });
+    assert.equal(breakingByFooter.maintenanceCategory, "corrective");
+    assert.equal(breakingByFooter.semverImpact, "major");
+    assert.equal(breakingByFooter.requiresHumanReleaseApproval, true);
+
+    assert.equal(
+      gitCommitService.parseHumanCommitInput(["crash when config file is empty"]).type,
+      "fix",
+    );
+    assert.equal(
+      gitCommitService.parseHumanCommitInput(["upgrade typescript and eslint dependencies"]).type,
+      "build",
+    );
+    assert.equal(
+      gitCommitService.parseHumanCommitInput(["pipeline cache node modules in github workflow"])
+        .type,
+      "ci",
+    );
+    assert.equal(
+      gitCommitService.parseHumanCommitInput(["optimize frontmatter parser lookup speed"]).type,
+      "perf",
+    );
+    assert.equal(
+      gitCommitService.parseHumanCommitInput(["cleanup duplicate helper branches"]).type,
+      "refactor",
+    );
+  });
 });

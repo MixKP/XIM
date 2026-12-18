@@ -1,13 +1,16 @@
 import { pathTextService } from "./path-text-service.js";
 import {
   COMMIT_TYPES,
+  type CommitMaintenanceClassification,
   type CommitOutcome,
   type CommitRequest,
   type CommitType,
   type FormattedCommitMessage,
+  type MaintenanceCategory,
   type MergeBranchOutcome,
   type ParsedHumanCommitHeader,
   type PrepareWorktreeOutcome,
+  type SemverImpact,
 } from "../model/git-commit.js";
 
 const MAX_COMMIT_HEADER_LENGTH = 100;
@@ -45,6 +48,47 @@ const COMMIT_TYPE_PREFIX_PATTERNS: Readonly<Record<CommitType, RegExp>> = {
 const COMMIT_TYPE_SET: ReadonlySet<string> = new Set(COMMIT_TYPES);
 const CONVENTIONAL_HEADER_PATTERN =
   /^(feat|fix|refactor|docs|style|perf|test|build|ci|chore)(?:\(([^)]+)\))?(!)?\s*:\s*(.+)$/i;
+const BREAKING_FOOTER_PATTERN = /(?:^|\n)BREAKING[ -]CHANGE:\s*\S/;
+
+const MAINTENANCE_BY_COMMIT_TYPE: Readonly<Record<CommitType, MaintenanceCategory>> = {
+  fix: "corrective",
+  build: "adaptive",
+  ci: "adaptive",
+  chore: "adaptive",
+  feat: "perfective",
+  perf: "perfective",
+  refactor: "preventive",
+  test: "preventive",
+  docs: "preventive",
+  style: "preventive",
+};
+
+const SEMVER_BY_COMMIT_TYPE: Readonly<Record<CommitType, SemverImpact>> = {
+  feat: "minor",
+  fix: "patch",
+  perf: "patch",
+  build: "patch",
+  refactor: "none",
+  test: "none",
+  docs: "none",
+  style: "none",
+  ci: "none",
+  chore: "none",
+};
+
+const SUBJECT_INFERENCE_RULES: ReadonlyArray<{
+  readonly pattern: RegExp;
+  readonly type: CommitType;
+}> = [
+  { pattern: /^(?:fix|bug|hotfix|resolve|crash|defect|regression)\b/, type: "fix" },
+  { pattern: /^(?:perf|optimi[sz]e|performance|speed\s+up)\b/, type: "perf" },
+  { pattern: /^(?:build|upgrade|bump|deps?|dependenc(?:y|ies))\b/, type: "build" },
+  { pattern: /^(?:ci|pipeline|workflow|github\s+actions?)\b/, type: "ci" },
+  { pattern: /^(?:chore|release|config)\b/, type: "chore" },
+  { pattern: /^(?:docs?|readme|adr|changelog)\b/, type: "docs" },
+  { pattern: /^(?:tests?|spec|coverage|bva)\b/, type: "test" },
+  { pattern: /^(?:refactor|rename|extract|simplify|cleanup|decouple)\b/, type: "refactor" },
+];
 
 class GitCommitService {
   public formatCommitReceipt(outcome: CommitOutcome): string {
@@ -203,6 +247,22 @@ class GitCommitService {
     };
   }
 
+  public classifyMaintenanceAndSemver(input: {
+    readonly type: CommitType;
+    readonly isBreaking?: boolean;
+    readonly footer?: string;
+  }): CommitMaintenanceClassification {
+    const hasBreakingFooter =
+      input.footer !== undefined && BREAKING_FOOTER_PATTERN.test(input.footer.trim());
+    const isBreakingChange = input.isBreaking === true || hasBreakingFooter;
+    return {
+      maintenanceCategory: MAINTENANCE_BY_COMMIT_TYPE[input.type],
+      semverImpact: isBreakingChange ? "major" : SEMVER_BY_COMMIT_TYPE[input.type],
+      recommendedBranchPrefix: input.type === "style" ? "refactor" : input.type,
+      requiresHumanReleaseApproval: isBreakingChange,
+    };
+  }
+
   private isValidCommitType(value: string): value is CommitType {
     return COMMIT_TYPE_SET.has(value);
   }
@@ -213,19 +273,7 @@ class GitCommitService {
 
   private inferCommitTypeFromSubject(subject: string): CommitType {
     const lower = subject.trim().toLowerCase();
-    if (/^(?:fix|bug|hotfix|resolve)\b/.test(lower)) {
-      return "fix";
-    }
-    if (/^(?:docs?|readme)\b/.test(lower)) {
-      return "docs";
-    }
-    if (/^(?:tests?|spec)\b/.test(lower)) {
-      return "test";
-    }
-    if (/^(?:refactor|rename|extract|simplify)\b/.test(lower)) {
-      return "refactor";
-    }
-    return "feat";
+    return SUBJECT_INFERENCE_RULES.find((rule) => rule.pattern.test(lower))?.type ?? "feat";
   }
 }
 

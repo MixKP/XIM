@@ -506,4 +506,56 @@ void describe("xim MCP tools", () => {
       /Incremental Integration \(Top-Down Stubs, Bottom-Up Drivers\) & Smoke \/ Sanity \/ Regression Strategy/,
     );
   });
+
+  void it("recommends Phase 5 SCM baselines, SemVer breaking-change rules, 4 maintenance categories, legacy reverse engineering, and Lehman complexity prevention", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+
+    const scmResponse = await tool.execute({
+      taskOrSmell: "scm baseline change control impact analysis release tag",
+    });
+    const scmText = scmResponse.content[0]?.text ?? "";
+    assert.match(
+      scmText,
+      /SCM Baselines, Formal Change Control & Impact Analysis \[SCM & Maintenance Practice\]/,
+    );
+    assert.match(scmText, /`software-maintenance-and-scm`/);
+
+    const maintResponse = await tool.execute({
+      taskOrSmell: "corrective adaptive perfective preventive software maintenance types",
+    });
+    const maintText = maintResponse.content[0]?.text ?? "";
+    assert.match(
+      maintText,
+      /4-Category Software Maintenance Strategy \(Corrective, Adaptive, Perfective, Preventive\)/,
+    );
+
+    const revEngResponse = await tool.execute({
+      taskOrSmell:
+        "undocumented legacy codebase reverse engineering re-engineering extract architecture",
+    });
+    const revEngText = revEngResponse.content[0]?.text ?? "";
+    assert.match(
+      revEngText,
+      /Legacy Reverse Engineering & Re-engineering Pipeline \(xim arch import -> Characterization -> Forward Slice\)/,
+    );
+
+    const semverResponse = await tool.execute({
+      taskOrSmell: "semantic versioning semver major minor patch breaking API migration",
+    });
+    const semverText = semverResponse.content[0]?.text ?? "";
+    assert.match(
+      semverText,
+      /Semantic Versioning \(SemVer 2\.0\.0\) & Expand-and-Contract Breaking Changes/,
+    );
+
+    const lehmanResponse = await tool.execute({
+      taskOrSmell: "lehman laws software evolution rising complexity maintenance cost",
+    });
+    const lehmanText = lehmanResponse.content[0]?.text ?? "";
+    assert.match(
+      lehmanText,
+      /Lehman's Laws & Proactive Complexity Decay Prevention \(Belady-Lehman Model\)/,
+    );
+  });
 });

@@ -103,3 +103,23 @@ export interface ParsedHumanCommitHeader {
   readonly subject: string;
   readonly isBreaking: boolean;
 }
+
+export const MAINTENANCE_CATEGORIES = [
+  "corrective",
+  "adaptive",
+  "perfective",
+  "preventive",
+] as const;
+
+export type MaintenanceCategory = (typeof MAINTENANCE_CATEGORIES)[number];
+
+export const SEMVER_IMPACTS = ["major", "minor", "patch", "none"] as const;
+
+export type SemverImpact = (typeof SEMVER_IMPACTS)[number];
+
+export interface CommitMaintenanceClassification {
+  readonly maintenanceCategory: MaintenanceCategory;
+  readonly semverImpact: SemverImpact;
+  readonly recommendedBranchPrefix: string;
+  readonly requiresHumanReleaseApproval: boolean;
+}

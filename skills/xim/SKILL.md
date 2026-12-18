@@ -42,10 +42,10 @@ If `includeExcerpts` was not used, call `xim_get_knowledge` once with `slugs: [.
 3. **Zero Anti-Slop & Zero Broken Windows:** Confirm zero banned junk drawers (`utils.ts`, `helpers.ts`), zero pass-through wrappers, zero `I`-prefixed interfaces, zero `any` / unsafe casts, zero narrative comments (self-documenting code only), and zero `eslint-disable` / `@ts-ignore` debt shortcuts.
 4. **Enforce Boundaries, Security & Quality Gates:** Confirm I/O and framework details stay behind adapter boundaries, run **`xim_verify_changes`** (`xim check`) to mechanically catch junk-drawer files, secret files, hardcoded credentials, dangerous dynamic/shell execution, conflict markers, lint/type suppressions, and Phase 3 complexity ceilings (`file <= 650 lines`, `params <= 5`, `nesting <= 4`), then run the project's quality gates (`typecheck`, `lint --max-warnings 0`, `format`, and `test`).
 
-## 5. Zero-Token Git, Rebase-Merge & Parallel Sub-Agent Discipline
+## 5. SCM Baselines, 4-Type Maintenance Branching & Parallel Sub-Agent Discipline
 
-1. Always branch `feat/<feature-name>` (or `fix/...`, `refactor/...`) from `dev`—never commit directly to `main` or `dev`.
+1. Classify every change by IEEE Maintenance Type and branch from `dev` (`feat|perf/*` = Perfective, `fix/*` = Corrective, `build|ci|chore/*` = Adaptive, `refactor|test|docs/*` = Preventive; never mix Preventive refactors with Corrective/Perfective behavior changes, and never commit directly to `main` or `dev`). On undocumented legacy repos, reverse-engineer first via `xim arch import` / `xim_read_architecture({ shouldAutoImportIfMissing: true })` (`software-maintenance-and-scm`).
 2. When running multiple sub-agents in parallel, isolate each sub-agent in its own working tree off `dev` via **`xim_prepare_worktree`** (or `Workspace: "share"`) so concurrent writers never collide.
-3. Commit in **one single call** via `xim_create_commit` (pass `shouldVerifyChanges: true` to gate commits against anti-slop errors automatically).
+3. Commit in **one single call** via `xim_create_commit` (pass `shouldVerifyChanges: true` to gate commits against anti-slop/OWASP errors, and flag breaking changes via `isBreaking: true` / `BREAKING CHANGE:` for SemVer `MAJOR` Change Control).
 4. As soon as quality gates pass, immediately call **`xim_merge_branch`** to rebase onto `dev` and fast-forward merge into `dev` (or merge PR targeting `dev` with **Rebase and merge** on GitHub remotes), keeping `dev` linear and up to date.
-5. **Never merge into `main`**—stop at `dev` so the human developer can review `dev` and perform the final `dev -> main` PR Rebase & Merge.
+5. **Never merge into `main`**—stop at `dev` so the human developer reviews the `dev` integration baseline and performs the final `dev -> main` release promotion.
