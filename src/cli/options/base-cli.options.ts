@@ -1,4 +1,4 @@
-import { CliArgScanner } from "../shared/cli-arg-scanner.js";
+import { CliArgScanner } from "../shared/cli-arg-scanner.service.js";
 
 export abstract class BaseCliOptions {
   protected parseArgs(args: readonly string[]): void {

@@ -4,8 +4,12 @@ import {
   formatVerificationReceipt,
   hasErrorSeverityViolations,
   type ChangeVerifier,
-} from "../../domain/verification/change-verification.js";
-import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
+} from "../../domain/verification/change-verification.service.js";
+import {
+  READ_ONLY_TOOL_ANNOTATIONS,
+  type McpTextResponse,
+  type McpTool,
+} from "../mcp-tool.model.js";
 
 const VERIFY_CHANGES_INPUT_SCHEMA = {
   cwd: z

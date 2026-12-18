@@ -1,8 +1,8 @@
-import type { KnowledgeRepositoryFactory } from "../../domain/knowledge/knowledge.js";
-import { buildPatternRecommendationReport } from "../../domain/knowledge/pattern-recommendation.formatter.js";
-import type { ProjectStackDetector } from "../../domain/knowledge/project-stack.js";
-import type { ConfigLoader } from "../../domain/setup/config.js";
-import type { CliCommand } from "../cli-command.js";
+import type { KnowledgeRepositoryFactory } from "../../domain/knowledge/knowledge.repository.js";
+import { buildPatternRecommendationReport } from "../../domain/knowledge/pattern-recommendation.service.js";
+import type { ProjectStackDetector } from "../../domain/knowledge/project-stack.service.js";
+import type { ConfigLoader } from "../../domain/setup/setup-config.repository.js";
+import type { CliCommand } from "../cli-command.model.js";
 import { RecommendOptions } from "../options/recommend.options.js";
 
 export class RecommendCommand implements CliCommand {

@@ -4,21 +4,21 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { HttpArchitectureStudioLauncher } from "../src/adapters/architecture/http-architecture.studio.js";
+import { HttpArchitectureStudioLauncher } from "../src/adapters/architecture/http-architecture-studio.adapter.js";
 import { WorkspaceArchitectureRepository } from "../src/adapters/architecture/workspace-architecture.repository.js";
-import { GitCliGateway } from "../src/adapters/git/git-cli.gateway.js";
-import { GitDiffVerifier } from "../src/adapters/git/git-diff.verifier.js";
-import { ManifestProjectStackDetector } from "../src/adapters/knowledge/manifest-project-stack.detector.js";
+import { GitCliGateway } from "../src/adapters/git/git-cli.adapter.js";
+import { GitDiffVerifier } from "../src/adapters/git/git-diff-verification.adapter.js";
+import { ManifestProjectStackDetector } from "../src/adapters/knowledge/manifest-project-stack.adapter.js";
 import { MarkdownKnowledgeRepository } from "../src/adapters/knowledge/markdown-knowledge.repository.js";
-import { CliProjectScaffolder } from "../src/adapters/scaffolders/cli-project.scaffolder.js";
-import { createDefaultScaffoldPresetRegistry } from "../src/adapters/scaffolders/scaffold-preset.registry.js";
-import { isPlainRecord } from "../src/adapters/system/filesystem-path.js";
+import { CliProjectScaffolder } from "../src/adapters/scaffolders/cli-project-scaffold.adapter.js";
+import { createDefaultScaffoldPresetRegistry } from "../src/adapters/scaffolders/scaffold-preset-registry.service.js";
+import { isPlainRecord } from "../src/adapters/system/filesystem-path.service.js";
 import {
   createDefaultXimConfig,
   JsonConfigLoader,
-} from "../src/adapters/system/json-config.loader.js";
-import type { XimConfig } from "../src/domain/setup/config.js";
-import { XIM_VERSION } from "../src/domain/version.js";
+} from "../src/adapters/system/json-config.repository.js";
+import type { XimConfig } from "../src/domain/setup/setup-config.model.js";
+import { XIM_VERSION } from "../src/domain/version.model.js";
 import { CreateCommitTool } from "../src/mcp/tools/create-commit.tool.js";
 import { DesignArchitectureTool } from "../src/mcp/tools/design-architecture.tool.js";
 import { DoctorTool } from "../src/mcp/tools/doctor.tool.js";

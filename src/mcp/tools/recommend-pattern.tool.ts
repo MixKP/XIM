@@ -1,12 +1,16 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import type { KnowledgeRepository } from "../../domain/knowledge/knowledge.js";
+import type { KnowledgeRepository } from "../../domain/knowledge/knowledge.repository.js";
 import {
   buildPatternRecommendationReport,
   type RecommendPatternRequest,
-} from "../../domain/knowledge/pattern-recommendation.formatter.js";
-import type { ProjectStackDetector } from "../../domain/knowledge/project-stack.js";
-import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
+} from "../../domain/knowledge/pattern-recommendation.service.js";
+import type { ProjectStackDetector } from "../../domain/knowledge/project-stack.service.js";
+import {
+  READ_ONLY_TOOL_ANNOTATIONS,
+  type McpTextResponse,
+  type McpTool,
+} from "../mcp-tool.model.js";
 
 const RECOMMEND_PATTERN_INPUT_SCHEMA = {
   taskOrSmell: z

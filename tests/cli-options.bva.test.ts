@@ -12,9 +12,9 @@ import { RecommendOptions } from "../src/cli/options/recommend.options.js";
 import { ScaffoldOptions } from "../src/cli/options/scaffold.options.js";
 import { VerifyOptions } from "../src/cli/options/verify.options.js";
 import { WorktreeOptions } from "../src/cli/options/worktree.options.js";
-import { CliArgScanner } from "../src/cli/shared/cli-arg-scanner.js";
-import { formatConventionalCommit } from "../src/domain/git/git-commit.js";
-import { KNOWLEDGE_CATEGORIES } from "../src/domain/knowledge/knowledge.js";
+import { CliArgScanner } from "../src/cli/shared/cli-arg-scanner.service.js";
+import { formatConventionalCommit } from "../src/domain/git/git-commit.service.js";
+import { KNOWLEDGE_CATEGORIES } from "../src/domain/knowledge/knowledge.model.js";
 
 void describe("Boundary Value Analysis (BVA: Normal 4n+1, Robust 6n+1, Worst-Case 5^n) across CLI Options & Domain", () => {
   void it("enforces Robust BVA (6n+1 + malformed) on ArchOptions port [0..65535]", () => {

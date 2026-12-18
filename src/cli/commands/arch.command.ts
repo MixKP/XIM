@@ -1,13 +1,11 @@
 import path from "node:path";
-import { formatArchitectureSummary } from "../../domain/architecture/architecture-auditor.js";
-import {
-  DEFAULT_ARCHITECTURE_FILE,
-  type ArchitectureRepository,
-  type ArchitectureStudioLauncher,
-} from "../../domain/architecture/architecture-types.js";
-import { parseDrawioXml } from "../../domain/architecture/drawio-xml-parser.js";
-import { renderDrawioXml } from "../../domain/architecture/drawio-xml-renderer.js";
-import type { CliCommand } from "../cli-command.js";
+import { formatArchitectureSummary } from "../../domain/architecture/architecture-audit.service.js";
+import { DEFAULT_ARCHITECTURE_FILE } from "../../domain/architecture/architecture-diagram.model.js";
+import type { ArchitectureRepository } from "../../domain/architecture/architecture.repository.js";
+import type { ArchitectureStudioLauncher } from "../../domain/architecture/architecture-studio.service.js";
+import { parseDrawioXml } from "../../domain/architecture/drawio-xml-parser.service.js";
+import { renderDrawioXml } from "../../domain/architecture/drawio-xml-renderer.service.js";
+import type { CliCommand } from "../cli-command.model.js";
 import { ArchOptions } from "../options/arch.options.js";
 
 export class ArchCommand implements CliCommand {

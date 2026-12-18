@@ -1,19 +1,19 @@
 import type { Dirent } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import {
-  resolvePlaybookSlugAlias,
-  type KnowledgeAuditIssue,
-  type KnowledgeEntry,
-  type KnowledgeRepository,
-  type KnowledgeSearchQuery,
-  type KnowledgeSummary,
-  type PatternRecommendation,
-  type PatternRule,
-  type PatternSearchOptions,
-} from "../../domain/knowledge/knowledge.js";
-import { isEntryCompatibleWithStack } from "../../domain/knowledge/project-stack.js";
-import { parseKnowledgeMarkdown } from "./frontmatter-parser.js";
+import { resolvePlaybookSlugAlias } from "../../domain/knowledge/knowledge.service.js";
+import type {
+  KnowledgeAuditIssue,
+  KnowledgeEntry,
+  KnowledgeSearchQuery,
+  KnowledgeSummary,
+  PatternRecommendation,
+  PatternRule,
+  PatternSearchOptions,
+} from "../../domain/knowledge/knowledge.model.js";
+import type { KnowledgeRepository } from "../../domain/knowledge/knowledge.repository.js";
+import { isEntryCompatibleWithStack } from "../../domain/knowledge/project-stack.service.js";
+import { parseKnowledgeMarkdown } from "./frontmatter-parser.service.js";
 
 interface FileSnapshot {
   readonly filePath: string;

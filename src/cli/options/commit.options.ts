@@ -1,9 +1,6 @@
-import {
-  COMMIT_TYPES,
-  parseHumanCommitInput,
-  type CommitType,
-} from "../../domain/git/git-commit.js";
-import type { CliArgScanner } from "../shared/cli-arg-scanner.js";
+import { COMMIT_TYPES, type CommitType } from "../../domain/git/git-commit.model.js";
+import { parseHumanCommitInput } from "../../domain/git/git-commit.service.js";
+import type { CliArgScanner } from "../shared/cli-arg-scanner.service.js";
 import { BaseCliOptions } from "./base-cli.options.js";
 
 const COMMIT_TYPE_SET: ReadonlySet<string> = new Set(COMMIT_TYPES);

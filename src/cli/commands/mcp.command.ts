@@ -1,5 +1,5 @@
-import type { McpServerStarter } from "../../domain/setup/config.js";
-import type { CliCommand } from "../cli-command.js";
+import type { McpServerStarter } from "../../domain/setup/setup-config.model.js";
+import type { CliCommand } from "../cli-command.model.js";
 import { McpOptions } from "../options/mcp.options.js";
 
 export class McpCommand implements CliCommand {

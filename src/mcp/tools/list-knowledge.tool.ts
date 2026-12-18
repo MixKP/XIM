@@ -3,9 +3,13 @@ import { z } from "zod";
 import {
   KNOWLEDGE_CATEGORIES,
   type KnowledgeCategory,
-  type KnowledgeRepository,
-} from "../../domain/knowledge/knowledge.js";
-import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
+} from "../../domain/knowledge/knowledge.model.js";
+import type { KnowledgeRepository } from "../../domain/knowledge/knowledge.repository.js";
+import {
+  READ_ONLY_TOOL_ANNOTATIONS,
+  type McpTextResponse,
+  type McpTool,
+} from "../mcp-tool.model.js";
 
 const LIST_KNOWLEDGE_INPUT_SCHEMA = {
   query: z

@@ -1,9 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import type { KnowledgeRepositoryFactory } from "../../domain/knowledge/knowledge.js";
-import type { ProjectStackDetector } from "../../domain/knowledge/project-stack.js";
-import type { ConfigLoader } from "../../domain/setup/config.js";
-import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
+import type { KnowledgeRepositoryFactory } from "../../domain/knowledge/knowledge.repository.js";
+import type { ProjectStackDetector } from "../../domain/knowledge/project-stack.service.js";
+import type { ConfigLoader } from "../../domain/setup/setup-config.repository.js";
+import {
+  READ_ONLY_TOOL_ANNOTATIONS,
+  type McpTextResponse,
+  type McpTool,
+} from "../mcp-tool.model.js";
 
 const DOCTOR_INPUT_SCHEMA = {
   cwd: z

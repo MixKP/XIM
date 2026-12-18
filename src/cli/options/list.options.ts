@@ -1,9 +1,9 @@
+import { isKnowledgeCategory } from "../../domain/knowledge/knowledge.service.js";
 import {
-  isKnowledgeCategory,
   KNOWLEDGE_CATEGORIES,
   type KnowledgeCategory,
-} from "../../domain/knowledge/knowledge.js";
-import type { CliArgScanner } from "../shared/cli-arg-scanner.js";
+} from "../../domain/knowledge/knowledge.model.js";
+import type { CliArgScanner } from "../shared/cli-arg-scanner.service.js";
 import { BaseCliOptions } from "./base-cli.options.js";
 
 export class ListOptions extends BaseCliOptions {

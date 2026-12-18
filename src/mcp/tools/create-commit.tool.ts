@@ -1,17 +1,18 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import {
-  COMMIT_TYPES,
-  formatCommitReceipt,
-  type CommitType,
-  type GitCommitGateway,
-} from "../../domain/git/git-commit.js";
+import { COMMIT_TYPES, type CommitType } from "../../domain/git/git-commit.model.js";
+import { formatCommitReceipt } from "../../domain/git/git-commit.service.js";
+import type { GitCommitGateway } from "../../domain/git/git-workflow.repository.js";
 import {
   formatVerificationReceipt,
   hasErrorSeverityViolations,
   type ChangeVerifier,
-} from "../../domain/verification/change-verification.js";
-import { GIT_MUTATION_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
+} from "../../domain/verification/change-verification.service.js";
+import {
+  GIT_MUTATION_TOOL_ANNOTATIONS,
+  type McpTextResponse,
+  type McpTool,
+} from "../mcp-tool.model.js";
 
 const CREATE_COMMIT_INPUT_SCHEMA = {
   type: z.enum(COMMIT_TYPES).describe("Conventional Commit type."),

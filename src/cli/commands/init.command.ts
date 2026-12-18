@@ -1,18 +1,18 @@
+import type { ConfigLoader } from "../../domain/setup/setup-config.repository.js";
 import type {
-  ConfigLoader,
   McpCommandConfig,
   TargetScope,
   XimConfig,
-} from "../../domain/setup/config.js";
+} from "../../domain/setup/setup-config.model.js";
 import {
   formatEnvironmentAuditReport,
   type EnvironmentChecker,
-} from "../../domain/setup/environment-check.js";
-import type { InstallerStrategyResolver } from "../../domain/setup/installer.js";
-import type { CliPrompter, PromptChoice } from "../../domain/setup/interactive-prompt.js";
-import type { CliCommand } from "../cli-command.js";
+} from "../../domain/setup/environment-check.service.js";
+import type { InstallerStrategyResolver } from "../../domain/setup/client-installer.service.js";
+import type { CliPrompter, PromptChoice } from "../../domain/setup/interactive-prompt.service.js";
+import type { CliCommand } from "../cli-command.model.js";
 import { InitOptions, type InitMcpMode } from "../options/init.options.js";
-import { planValidatedTargets } from "../shared/target-install-planner.js";
+import { planValidatedTargets } from "../shared/target-install-planner.service.js";
 
 export interface InitCommandOptions {
   readonly packageRoot: string;

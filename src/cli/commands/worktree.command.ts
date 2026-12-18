@@ -1,9 +1,7 @@
-import {
-  formatWorktreeReceipt,
-  type GitWorkflowGatewayFactory,
-} from "../../domain/git/git-commit.js";
-import type { ConfigLoader } from "../../domain/setup/config.js";
-import type { CliCommand } from "../cli-command.js";
+import { formatWorktreeReceipt } from "../../domain/git/git-commit.service.js";
+import type { GitWorkflowGatewayFactory } from "../../domain/git/git-workflow.repository.js";
+import type { ConfigLoader } from "../../domain/setup/setup-config.repository.js";
+import type { CliCommand } from "../cli-command.model.js";
 import { WorktreeOptions } from "../options/worktree.options.js";
 
 export class WorktreeCommand implements CliCommand {

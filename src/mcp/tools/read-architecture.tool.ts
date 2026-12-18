@@ -1,14 +1,16 @@
 import path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { formatArchitectureSummary } from "../../domain/architecture/architecture-auditor.js";
+import { formatArchitectureSummary } from "../../domain/architecture/architecture-audit.service.js";
+import { DEFAULT_ARCHITECTURE_FILE } from "../../domain/architecture/architecture-diagram.model.js";
+import type { ArchitectureRepository } from "../../domain/architecture/architecture.repository.js";
+import { parseDrawioXml } from "../../domain/architecture/drawio-xml-parser.service.js";
+import { renderDrawioXml } from "../../domain/architecture/drawio-xml-renderer.service.js";
 import {
-  DEFAULT_ARCHITECTURE_FILE,
-  type ArchitectureRepository,
-} from "../../domain/architecture/architecture-types.js";
-import { parseDrawioXml } from "../../domain/architecture/drawio-xml-parser.js";
-import { renderDrawioXml } from "../../domain/architecture/drawio-xml-renderer.js";
-import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
+  READ_ONLY_TOOL_ANNOTATIONS,
+  type McpTextResponse,
+  type McpTool,
+} from "../mcp-tool.model.js";
 
 const READ_ARCHITECTURE_INPUT_SCHEMA = {
   filePath: z

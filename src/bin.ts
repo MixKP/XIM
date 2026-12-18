@@ -1,21 +1,21 @@
 #!/usr/bin/env node
 import os from "node:os";
 import path from "node:path";
-import { HttpArchitectureStudioLauncher } from "./adapters/architecture/http-architecture.studio.js";
+import { HttpArchitectureStudioLauncher } from "./adapters/architecture/http-architecture-studio.adapter.js";
 import { WorkspaceArchitectureRepository } from "./adapters/architecture/workspace-architecture.repository.js";
-import { GitCliGateway } from "./adapters/git/git-cli.gateway.js";
-import { GitDiffVerifier } from "./adapters/git/git-diff.verifier.js";
-import { AntigravityPluginInstallerStrategy } from "./adapters/installers/antigravity-plugin.strategy.js";
-import { ClientInstallerRegistry } from "./adapters/installers/client-installer.registry.js";
-import { McpAndSkillInstallerStrategy } from "./adapters/installers/mcp-and-skill.strategy.js";
-import { ManifestProjectStackDetector } from "./adapters/knowledge/manifest-project-stack.detector.js";
+import { GitCliGateway } from "./adapters/git/git-cli.adapter.js";
+import { GitDiffVerifier } from "./adapters/git/git-diff-verification.adapter.js";
+import { AntigravityPluginInstallerStrategy } from "./adapters/installers/antigravity-plugin-installer.adapter.js";
+import { ClientInstallerRegistry } from "./adapters/installers/client-installer-registry.service.js";
+import { McpAndSkillInstallerStrategy } from "./adapters/installers/mcp-and-skill-installer.adapter.js";
+import { ManifestProjectStackDetector } from "./adapters/knowledge/manifest-project-stack.adapter.js";
 import { MarkdownKnowledgeRepository } from "./adapters/knowledge/markdown-knowledge.repository.js";
-import { CliProjectScaffolder } from "./adapters/scaffolders/cli-project.scaffolder.js";
-import { createDefaultScaffoldPresetRegistry } from "./adapters/scaffolders/scaffold-preset.registry.js";
-import { JsonConfigLoader } from "./adapters/system/json-config.loader.js";
-import { ReadlineCliPrompter } from "./adapters/system/readline-prompter.js";
-import { SystemEnvironmentChecker } from "./adapters/system/system-environment.checker.js";
-import { CliRouter } from "./cli/cli-router.js";
+import { CliProjectScaffolder } from "./adapters/scaffolders/cli-project-scaffold.adapter.js";
+import { createDefaultScaffoldPresetRegistry } from "./adapters/scaffolders/scaffold-preset-registry.service.js";
+import { JsonConfigLoader } from "./adapters/system/json-config.repository.js";
+import { ReadlineCliPrompter } from "./adapters/system/readline-prompt.adapter.js";
+import { SystemEnvironmentChecker } from "./adapters/system/system-environment.adapter.js";
+import { CliRouter } from "./cli/cli.router.js";
 import { ArchCommand } from "./cli/commands/arch.command.js";
 import { CommitCommand } from "./cli/commands/commit.command.js";
 import { DoctorCommand } from "./cli/commands/doctor.command.js";
@@ -28,7 +28,11 @@ import { RecommendCommand } from "./cli/commands/recommend.command.js";
 import { ScaffoldCommand } from "./cli/commands/scaffold.command.js";
 import { VerifyCommand } from "./cli/commands/verify.command.js";
 import { WorktreeCommand } from "./cli/commands/worktree.command.js";
-import type { GitWorkflowConfig, McpServerStarter, XimConfig } from "./domain/setup/config.js";
+import type {
+  GitWorkflowConfig,
+  McpServerStarter,
+  XimConfig,
+} from "./domain/setup/setup-config.model.js";
 import { CreateCommitTool } from "./mcp/tools/create-commit.tool.js";
 import { DesignArchitectureTool } from "./mcp/tools/design-architecture.tool.js";
 import { DoctorTool } from "./mcp/tools/doctor.tool.js";

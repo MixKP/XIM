@@ -1,4 +1,4 @@
-import type { CliArgScanner } from "../shared/cli-arg-scanner.js";
+import type { CliArgScanner } from "../shared/cli-arg-scanner.service.js";
 import { BaseCliOptions } from "./base-cli.options.js";
 
 const MISSING_BRANCH_MESSAGE = "Branch name is required. Example: xim worktree feat/login";

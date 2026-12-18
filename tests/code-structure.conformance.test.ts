@@ -84,6 +84,12 @@ const ALLOWED_KNOWLEDGE_CATEGORY_DIRS: ReadonlySet<string> = new Set([
   "workflow",
 ]);
 
+const FORBIDDEN_TYPES_FILENAME_PATTERN = /(?:-types|\.types)\.ts$/;
+const ALLOWED_DOMAIN_ROLE_SUFFIX_PATTERN = /\.(?:model|repository|service)\.ts$/;
+const ALLOWED_ADAPTER_ROLE_SUFFIX_PATTERN = /\.(?:model|repository|adapter|service)\.ts$/;
+const ALLOWED_CLI_ROLE_SUFFIX_PATTERN = /\.(?:model|router|command|options|service)\.ts$/;
+const ALLOWED_MCP_ROLE_SUFFIX_PATTERN = /\.(?:model|server|tool|service)\.ts$/;
+
 const TOP_LEVEL_FUNCTION_DECLARATION_PATTERN = /^(?:export\s+)?(?:async\s+)?function\s+/m;
 const FORBIDDEN_DOMAIN_IMPORT_PATTERN =
   /from\s+["'](?:node:|@modelcontextprotocol\/|[^"']*(?:adapters|cli|mcp)\/|[^"']*\/(?:bin|index)\.js["'])/;
@@ -121,7 +127,7 @@ void describe("Architectural & file organization conformance (Option A)", () => 
       if (entry.isFile()) {
         assert.equal(
           entry.name,
-          "version.ts",
+          "version.model.ts",
           `Unexpected loose file in src/domain/: ${entry.name}`,
         );
       } else if (entry.isDirectory()) {
@@ -227,6 +233,43 @@ void describe("Architectural & file organization conformance (Option A)", () => 
         false,
         `${relPath} must use modern const arrow functions instead of top-level function declarations`,
       );
+    }
+  });
+
+  void it("enforces Java-style role suffixes (.model, .repository, .service, .adapter, .command, .options, .router, .tool, .server) and forbids -types.ts across src/", async () => {
+    const allSourceFiles = await collectFilesRecursively(SRC_ROOT, ".ts");
+    for (const filePath of allSourceFiles) {
+      const baseName = path.basename(filePath);
+      const relPath = path.relative(PACKAGE_ROOT, filePath);
+      assert.equal(
+        FORBIDDEN_TYPES_FILENAME_PATTERN.test(baseName),
+        false,
+        `${relPath} must not use vague '-types.ts' naming; use '.model.ts' or '.repository.ts'`,
+      );
+    }
+
+    const layerSuffixRules: ReadonlyArray<{
+      readonly dir: string;
+      readonly pattern: RegExp;
+      readonly label: string;
+    }> = [
+      { dir: DOMAIN_ROOT, pattern: ALLOWED_DOMAIN_ROLE_SUFFIX_PATTERN, label: "src/domain" },
+      { dir: ADAPTERS_ROOT, pattern: ALLOWED_ADAPTER_ROLE_SUFFIX_PATTERN, label: "src/adapters" },
+      { dir: CLI_ROOT, pattern: ALLOWED_CLI_ROLE_SUFFIX_PATTERN, label: "src/cli" },
+      { dir: MCP_ROOT, pattern: ALLOWED_MCP_ROLE_SUFFIX_PATTERN, label: "src/mcp" },
+    ];
+
+    for (const rule of layerSuffixRules) {
+      const files = await collectFilesRecursively(rule.dir, ".ts");
+      for (const filePath of files) {
+        const baseName = path.basename(filePath);
+        const relPath = path.relative(PACKAGE_ROOT, filePath);
+        assert.equal(
+          rule.pattern.test(baseName),
+          true,
+          `${relPath} in ${rule.label} must use an explicit role suffix matching ${rule.pattern.source}`,
+        );
+      }
     }
   });
 

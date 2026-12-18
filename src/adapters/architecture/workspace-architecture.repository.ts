@@ -1,18 +1,18 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { ArchitectureTechSlug } from "../../domain/architecture/architecture-tech-icons.js";
+import type { ArchitectureTechSlug } from "../../domain/architecture/architecture-tech.model.js";
 import type {
   ArchitectureDiagramSpec,
   ArchitectureEdgeSpec,
   ArchitectureLayerSpec,
-  ArchitectureRepository,
-} from "../../domain/architecture/architecture-types.js";
-import { pathExists } from "../system/filesystem-path.js";
-import { detectDirectoryTech } from "./directory-tech.detector.js";
-import { appendDockerInfraLayer } from "./docker-compose.scanner.js";
-import { scanGoWorkspace } from "./go-workspace.scanner.js";
-import { scanLayeredSrcWorkspace } from "./layered-source.scanner.js";
-import { scanMonorepoWorkspace } from "./monorepo-workspace.scanner.js";
+} from "../../domain/architecture/architecture-diagram.model.js";
+import type { ArchitectureRepository } from "../../domain/architecture/architecture.repository.js";
+import { pathExists } from "../system/filesystem-path.service.js";
+import { detectDirectoryTech } from "./directory-tech.service.js";
+import { appendDockerInfraLayer } from "./docker-compose-scanner.service.js";
+import { scanGoWorkspace } from "./go-workspace-scanner.service.js";
+import { scanLayeredSrcWorkspace } from "./layered-source-scanner.service.js";
+import { scanMonorepoWorkspace } from "./monorepo-workspace-scanner.service.js";
 
 const STARTER_CLEAN_LAYERS: readonly ArchitectureLayerSpec[] = [
   { id: "presentation", label: "Presentation / Entrypoints", kind: "frontend" },

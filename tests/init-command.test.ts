@@ -3,11 +3,14 @@ import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promise
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { AntigravityPluginInstallerStrategy } from "../src/adapters/installers/antigravity-plugin.strategy.js";
-import { ClientInstallerRegistry } from "../src/adapters/installers/client-installer.registry.js";
-import { McpAndSkillInstallerStrategy } from "../src/adapters/installers/mcp-and-skill.strategy.js";
-import { isPlainRecord, readValidatedJsonObject } from "../src/adapters/system/filesystem-path.js";
-import { JsonConfigLoader } from "../src/adapters/system/json-config.loader.js";
+import { AntigravityPluginInstallerStrategy } from "../src/adapters/installers/antigravity-plugin-installer.adapter.js";
+import { ClientInstallerRegistry } from "../src/adapters/installers/client-installer-registry.service.js";
+import { McpAndSkillInstallerStrategy } from "../src/adapters/installers/mcp-and-skill-installer.adapter.js";
+import {
+  isPlainRecord,
+  readValidatedJsonObject,
+} from "../src/adapters/system/filesystem-path.service.js";
+import { JsonConfigLoader } from "../src/adapters/system/json-config.repository.js";
 import { InitCommand } from "../src/cli/commands/init.command.js";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");

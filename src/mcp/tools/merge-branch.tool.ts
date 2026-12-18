@@ -1,7 +1,12 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { formatMergeReceipt, type GitMergeGateway } from "../../domain/git/git-commit.js";
-import { GIT_MUTATION_TOOL_ANNOTATIONS, type McpTextResponse, type McpTool } from "../mcp-tool.js";
+import { formatMergeReceipt } from "../../domain/git/git-commit.service.js";
+import type { GitMergeGateway } from "../../domain/git/git-workflow.repository.js";
+import {
+  GIT_MUTATION_TOOL_ANNOTATIONS,
+  type McpTextResponse,
+  type McpTool,
+} from "../mcp-tool.model.js";
 
 const MERGE_BRANCH_INPUT_SCHEMA = {
   branch: z

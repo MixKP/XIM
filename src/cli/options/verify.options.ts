@@ -1,4 +1,4 @@
-import type { CliArgScanner } from "../shared/cli-arg-scanner.js";
+import type { CliArgScanner } from "../shared/cli-arg-scanner.service.js";
 import { BaseCliOptions } from "./base-cli.options.js";
 
 export class VerifyOptions extends BaseCliOptions {
