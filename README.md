@@ -11,8 +11,10 @@ Instead of letting AI generate ad-hoc code, `xim` guides agents through a real s
 ## Install
 
 ```bash
-npm install -g xim
-# or directly from GitHub before npm publish:
+npm install -g @mixkp/xim
+# or run directly via npx without global install:
+npx -y @mixkp/xim setup --portable
+# or install directly from GitHub:
 npm install -g github:MixKP/XIM
 ```
 

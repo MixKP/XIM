@@ -9,6 +9,7 @@ import type { EnvironmentChecker } from "../../../domain/interface/environment-c
 import type { InstallerStrategyResolver } from "../../../domain/interface/client-installer-strategy.js";
 import type { CliPrompter } from "../../../domain/interface/cli-prompter.js";
 import type { PromptChoice } from "../../../domain/model/interactive-prompt.js";
+import { XIM_PACKAGE_NAME } from "../../../domain/model/version.js";
 import type { CliCommand } from "../../interface/cli-command.js";
 import { InitOptions, type InitMcpMode } from "../options/init-options.js";
 import { targetInstallPlannerService } from "../target-install-planner-service.js";
@@ -53,7 +54,10 @@ export class InitCommand implements CliCommand {
       flags: "--global, --project",
       description: "Install globally for all projects or in current project",
     },
-    { flags: "--portable", description: "Use portable 'npx -y xim mcp' (same as --mode npx)" },
+    {
+      flags: "--portable",
+      description: `Use portable 'npx -y ${XIM_PACKAGE_NAME} mcp' (same as --mode npx)`,
+    },
     { flags: "--mode <mode>", description: "MCP command mode: local-node, global-bin, or npx" },
     { flags: "--dry-run", description: "Preview files without writing to disk" },
     { flags: "--init-config", description: "Create a local xim.config.json in workspace root" },

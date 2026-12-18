@@ -149,7 +149,7 @@ void describe("InitCommand", () => {
       const ximEntry = claudeServers["xim"];
       assert.ok(filesystemPathService.isPlainRecord(ximEntry));
       assert.equal(ximEntry["command"], "npx");
-      assert.deepEqual(ximEntry["args"], ["-y", "xim", "mcp"]);
+      assert.deepEqual(ximEntry["args"], ["-y", "@mixkp/xim", "mcp"]);
 
       const windsurfMcpPath = path.join(tempWorkspace, ".windsurf", "mcp_config.json");
       const windsurfSkillPath = path.join(tempWorkspace, ".windsurf", "skills", "xim", "SKILL.md");

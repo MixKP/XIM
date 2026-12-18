@@ -547,6 +547,14 @@ void describe("Architectural & role-folder conformance (Hexagonal + model/reposi
     const rawPackageJson = await readFile(path.join(PACKAGE_ROOT, "package.json"), "utf8");
     const parsed: unknown = JSON.parse(rawPackageJson);
     assert.ok(typeof parsed === "object" && parsed !== null && "scripts" in parsed);
+    assert.ok("name" in parsed && parsed.name === "@mixkp/xim");
+    assert.ok(
+      "publishConfig" in parsed &&
+        typeof parsed.publishConfig === "object" &&
+        parsed.publishConfig !== null &&
+        "access" in parsed.publishConfig &&
+        parsed.publishConfig.access === "public",
+    );
     const scriptsCandidate: unknown = parsed.scripts;
     assert.ok(typeof scriptsCandidate === "object" && scriptsCandidate !== null);
 

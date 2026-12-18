@@ -140,7 +140,7 @@ export type {
   VerifyChangesOutcome,
   VerifyChangesRequest,
 } from "./domain/model/change-verification.js";
-export { XIM_VERSION } from "./domain/model/version.js";
+export { XIM_PACKAGE_NAME, XIM_VERSION } from "./domain/model/version.js";
 export { HttpArchitectureStudioLauncher } from "./adapters/class/http-architecture-studio-launcher.js";
 export { WorkspaceArchitectureRepository } from "./adapters/repository/workspace-architecture-repository.js";
 export { GitCliGateway } from "./adapters/class/git-cli-gateway.js";
