@@ -1,12 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { COMMIT_TYPES, type CommitType } from "../../../domain/model/git-commit.js";
-import { formatCommitReceipt } from "../../../domain/class/git-commit-service.js";
+import { gitCommitService } from "../../../domain/class/git-commit-service.js";
 import type { GitCommitGateway } from "../../../domain/repository/git-workflow-gateway.js";
-import {
-  formatVerificationReceipt,
-  hasErrorSeverityViolations,
-} from "../../../domain/class/change-verification-service.js";
+import { changeVerificationService } from "../../../domain/class/change-verification-service.js";
 import type { ChangeVerifier } from "../../../domain/interface/change-verifier.js";
 import {
   GIT_MUTATION_TOOL_ANNOTATIONS,
@@ -89,10 +86,15 @@ export class CreateCommitTool implements McpTool {
           repoPath,
           shouldCheckStagedOnly: false,
         });
-        if (hasErrorSeverityViolations(verificationOutcome)) {
+        if (changeVerificationService.hasErrorSeverityViolations(verificationOutcome)) {
           return {
             isError: true,
-            content: [{ type: "text", text: formatVerificationReceipt(verificationOutcome) }],
+            content: [
+              {
+                type: "text",
+                text: changeVerificationService.formatVerificationReceipt(verificationOutcome),
+              },
+            ],
           };
         }
       }
@@ -110,7 +112,7 @@ export class CreateCommitTool implements McpTool {
       });
 
       return {
-        content: [{ type: "text", text: formatCommitReceipt(outcome) }],
+        content: [{ type: "text", text: gitCommitService.formatCommitReceipt(outcome) }],
       };
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);

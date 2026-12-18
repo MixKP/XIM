@@ -2,10 +2,7 @@ import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import {
-  analyzeAddedCodeLine,
-  analyzeChangedFilePath,
-} from "../../domain/class/change-verification-service.js";
+import { changeVerificationService } from "../../domain/class/change-verification-service.js";
 import type { ChangeVerifier } from "../../domain/interface/change-verifier.js";
 import type {
   ChangeViolation,
@@ -29,7 +26,7 @@ const parseUnifiedDiffViolations = (
     if (line.startsWith("+++ b/")) {
       currentFilePath = line.slice("+++ b/".length).trim();
       inspectedFiles.add(currentFilePath);
-      violations.push(...analyzeChangedFilePath(currentFilePath));
+      violations.push(...changeVerificationService.analyzeChangedFilePath(currentFilePath));
       currentLineNumber = 0;
       continue;
     }
@@ -48,7 +45,13 @@ const parseUnifiedDiffViolations = (
 
     if (currentFilePath !== null && line.startsWith("+") && !line.startsWith("+++")) {
       const addedContent = line.slice(1);
-      violations.push(...analyzeAddedCodeLine(currentFilePath, currentLineNumber, addedContent));
+      violations.push(
+        ...changeVerificationService.analyzeAddedCodeLine(
+          currentFilePath,
+          currentLineNumber,
+          addedContent,
+        ),
+      );
       currentLineNumber += 1;
     }
   }
@@ -89,7 +92,7 @@ export class GitDiffVerifier implements ChangeVerifier {
       const untrackedFiles = await this.listUntrackedFiles(repoPath);
       for (const relativeFilePath of untrackedFiles) {
         inspectedFiles.add(relativeFilePath);
-        rawViolations.push(...analyzeChangedFilePath(relativeFilePath));
+        rawViolations.push(...changeVerificationService.analyzeChangedFilePath(relativeFilePath));
         const fileViolations = await this.scanUntrackedFileContent(repoPath, relativeFilePath);
         rawViolations.push(...fileViolations);
       }
@@ -138,7 +141,9 @@ export class GitDiffVerifier implements ChangeVerifier {
     const lines = content.split(/\r?\n/);
     for (let index = 0; index < lines.length; index += 1) {
       const lineContent = lines[index] ?? "";
-      violations.push(...analyzeAddedCodeLine(relativeFilePath, index + 1, lineContent));
+      violations.push(
+        ...changeVerificationService.analyzeAddedCodeLine(relativeFilePath, index + 1, lineContent),
+      );
     }
     return violations;
   }

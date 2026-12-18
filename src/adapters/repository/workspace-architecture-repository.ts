@@ -7,12 +7,12 @@ import type {
   ArchitectureLayerSpec,
 } from "../../domain/model/architecture-diagram.js";
 import type { ArchitectureRepository } from "../../domain/repository/architecture-repository.js";
-import { pathExists } from "../class/filesystem-path-service.js";
-import { detectDirectoryTech } from "../class/directory-tech-service.js";
-import { appendDockerInfraLayer } from "../class/docker-compose-scanner-service.js";
-import { scanGoWorkspace } from "../class/go-workspace-scanner-service.js";
-import { scanLayeredSrcWorkspace } from "../class/layered-source-scanner-service.js";
-import { scanMonorepoWorkspace } from "../class/monorepo-workspace-scanner-service.js";
+import { filesystemPathService } from "../class/filesystem-path-service.js";
+import { directoryTechService } from "../class/directory-tech-service.js";
+import { dockerComposeScannerService } from "../class/docker-compose-scanner-service.js";
+import { goWorkspaceScannerService } from "../class/go-workspace-scanner-service.js";
+import { layeredSourceScannerService } from "../class/layered-source-scanner-service.js";
+import { monorepoWorkspaceScannerService } from "../class/monorepo-workspace-scanner-service.js";
 
 const STARTER_CLEAN_LAYERS: readonly ArchitectureLayerSpec[] = [
   { id: "presentation", label: "Presentation / Entrypoints", kind: "frontend" },
@@ -73,7 +73,7 @@ export class WorkspaceArchitectureRepository implements ArchitectureRepository {
   }
 
   public async readDiagramXml(filePath: string): Promise<string | null> {
-    if (!(await pathExists(filePath))) {
+    if (!(await filesystemPathService.pathExists(filePath))) {
       return null;
     }
     return readFile(filePath, "utf8");
@@ -82,14 +82,18 @@ export class WorkspaceArchitectureRepository implements ArchitectureRepository {
   public async scanWorkspaceArchitecture(workspaceRoot: string): Promise<ArchitectureDiagramSpec> {
     const resolvedRoot = path.resolve(workspaceRoot);
     const projectName = path.basename(resolvedRoot) || "Project";
-    const rootTech = await detectDirectoryTech(resolvedRoot);
+    const rootTech = await directoryTechService.detectDirectoryTech(resolvedRoot);
 
     const baseSpec =
-      (await scanMonorepoWorkspace(resolvedRoot, projectName)) ??
-      (await scanGoWorkspace(resolvedRoot, projectName)) ??
-      (await scanLayeredSrcWorkspace(resolvedRoot, projectName, rootTech)) ??
+      (await monorepoWorkspaceScannerService.scanMonorepoWorkspace(resolvedRoot, projectName)) ??
+      (await goWorkspaceScannerService.scanGoWorkspace(resolvedRoot, projectName)) ??
+      (await layeredSourceScannerService.scanLayeredSrcWorkspace(
+        resolvedRoot,
+        projectName,
+        rootTech,
+      )) ??
       buildStarterCleanArchitecture(projectName, rootTech);
 
-    return appendDockerInfraLayer(resolvedRoot, projectName, baseSpec);
+    return dockerComposeScannerService.appendDockerInfraLayer(resolvedRoot, projectName, baseSpec);
   }
 }

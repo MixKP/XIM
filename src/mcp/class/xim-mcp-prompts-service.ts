@@ -94,7 +94,7 @@ const buildArchitectureReviewPrompt = (scopeOrSmell: string, cwd?: string): stri
   ].join("\n");
 };
 
-export const registerXimPrompts = (server: McpServer): void => {
+const registerXimPrompts = (server: McpServer): void => {
   server.registerPrompt(
     "xim-plan-requirements",
     {
@@ -140,7 +140,7 @@ export const registerXimPrompts = (server: McpServer): void => {
   );
 };
 
-export class XimMcpPromptsService {
+class XimMcpPromptsService {
   public registerXimPrompts(server: McpServer): void {
     registerXimPrompts(server);
   }

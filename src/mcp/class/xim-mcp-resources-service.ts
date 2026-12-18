@@ -8,7 +8,7 @@ const extractVariableValue = (rawValue: string | string[] | undefined): string =
   return rawValue ?? "";
 };
 
-export const registerXimResources = (server: McpServer, repository: KnowledgeRepository): void => {
+const registerXimResources = (server: McpServer, repository: KnowledgeRepository): void => {
   server.registerResource(
     "xim-core-playbooks",
     "xim://playbooks/core",
@@ -89,7 +89,7 @@ export const registerXimResources = (server: McpServer, repository: KnowledgeRep
   );
 };
 
-export class XimMcpResourcesService {
+class XimMcpResourcesService {
   public registerXimResources(server: McpServer, repository: KnowledgeRepository): void {
     registerXimResources(server, repository);
   }

@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { formatWorktreeReceipt } from "../../../domain/class/git-commit-service.js";
+import { gitCommitService } from "../../../domain/class/git-commit-service.js";
 import type { GitWorktreeGateway } from "../../../domain/repository/git-workflow-gateway.js";
 import {
   GIT_MUTATION_TOOL_ANNOTATIONS,
@@ -63,7 +63,7 @@ export class PrepareWorktreeTool implements McpTool {
       });
 
       return {
-        content: [{ type: "text", text: formatWorktreeReceipt(outcome) }],
+        content: [{ type: "text", text: gitCommitService.formatWorktreeReceipt(outcome) }],
       };
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);

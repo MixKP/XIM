@@ -3,12 +3,7 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import type { DetectedStack } from "../../domain/model/project-stack.js";
 import type { ProjectStackDetector } from "../../domain/interface/project-stack-detector.js";
-import {
-  isPlainRecord,
-  parseJsonObjectSafely,
-  pathExists,
-  readTextFileIfPresent,
-} from "./filesystem-path-service.js";
+import { filesystemPathService } from "./filesystem-path-service.js";
 
 const IGNORED_DIRECTORY_NAMES: ReadonlySet<string> = new Set([
   ".git",
@@ -89,7 +84,7 @@ const collectDependencyNames = (pkgJson: Record<string, unknown>): ReadonlySet<s
 
   for (const sectionName of PACKAGE_DEPENDENCY_SECTIONS) {
     const section = pkgJson[sectionName];
-    if (isPlainRecord(section)) {
+    if (filesystemPathService.isPlainRecord(section)) {
       for (const packageName of Object.keys(section)) {
         names.add(packageName);
       }
@@ -117,7 +112,7 @@ const listChildDirectories = async (parentDir: string): Promise<readonly string[
 
 const hasAnyManifest = async (dirPath: string): Promise<boolean> => {
   for (const fileName of ROOT_MANIFEST_FILES) {
-    if (await pathExists(path.join(dirPath, fileName))) {
+    if (await filesystemPathService.pathExists(path.join(dirPath, fileName))) {
       return true;
     }
   }
@@ -126,21 +121,25 @@ const hasAnyManifest = async (dirPath: string): Promise<boolean> => {
 
 const hasWorkspaceMarker = async (dirPath: string): Promise<boolean> => {
   if (
-    (await pathExists(path.join(dirPath, "pnpm-workspace.yaml"))) ||
-    (await pathExists(path.join(dirPath, "go.work")))
+    (await filesystemPathService.pathExists(path.join(dirPath, "pnpm-workspace.yaml"))) ||
+    (await filesystemPathService.pathExists(path.join(dirPath, "go.work")))
   ) {
     return true;
   }
 
-  const rawPkg = await readTextFileIfPresent(path.join(dirPath, "package.json"));
+  const rawPkg = await filesystemPathService.readTextFileIfPresent(
+    path.join(dirPath, "package.json"),
+  );
   if (rawPkg !== null) {
-    const parsed = parseJsonObjectSafely(rawPkg);
+    const parsed = filesystemPathService.parseJsonObjectSafely(rawPkg);
     if (parsed !== null && parsed["workspaces"] !== undefined) {
       return true;
     }
   }
 
-  const rawCargo = await readTextFileIfPresent(path.join(dirPath, "Cargo.toml"));
+  const rawCargo = await filesystemPathService.readTextFileIfPresent(
+    path.join(dirPath, "Cargo.toml"),
+  );
   if (rawCargo !== null && rawCargo.includes("[workspace]")) {
     return true;
   }
@@ -194,7 +193,7 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
 
       const isParentManifestDir = await hasAnyManifest(parentDir);
       const isParentWorkspace = await hasWorkspaceMarker(parentDir);
-      const isParentGitRoot = await pathExists(path.join(parentDir, ".git"));
+      const isParentGitRoot = await filesystemPathService.pathExists(path.join(parentDir, ".git"));
 
       if ((!hasLocalManifest && isParentManifestDir) || isParentWorkspace) {
         appendUniqueDir(orderedDirs, seen, parentDir);
@@ -224,7 +223,7 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
       }
 
       const isMultiRepoMember =
-        !hasLocalManifest && (await pathExists(path.join(childDir, ".git")));
+        !hasLocalManifest && (await filesystemPathService.pathExists(path.join(childDir, ".git")));
       if (isWorkspaceRoot || isMultiRepoMember) {
         appendUniqueDir(orderedDirs, seen, childDir);
       }
@@ -240,17 +239,19 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
     frameworks: Set<string>,
     signals: string[],
   ): Promise<void> {
-    if (await pathExists(path.join(scanDir, "tsconfig.json"))) {
+    if (await filesystemPathService.pathExists(path.join(scanDir, "tsconfig.json"))) {
       languages.add("typescript-best-practices");
       signals.push(formatSignalLabel(workspaceRoot, scanDir, "tsconfig.json"));
     }
 
-    const rawPackageJson = await readTextFileIfPresent(path.join(scanDir, "package.json"));
+    const rawPackageJson = await filesystemPathService.readTextFileIfPresent(
+      path.join(scanDir, "package.json"),
+    );
     if (rawPackageJson === null) {
       return;
     }
 
-    const parsedPackageJson = parseJsonObjectSafely(rawPackageJson);
+    const parsedPackageJson = filesystemPathService.parseJsonObjectSafely(rawPackageJson);
     if (parsedPackageJson === null) {
       return;
     }
@@ -325,7 +326,9 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
     signals: string[],
   ): Promise<void> {
     for (const fileName of JAVA_MANIFEST_FILES) {
-      const content = await readTextFileIfPresent(path.join(scanDir, fileName));
+      const content = await filesystemPathService.readTextFileIfPresent(
+        path.join(scanDir, fileName),
+      );
       if (content === null) {
         continue;
       }
@@ -349,7 +352,9 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
     signals: string[],
   ): Promise<void> {
     for (const fileName of PYTHON_MANIFEST_FILES) {
-      const content = await readTextFileIfPresent(path.join(scanDir, fileName));
+      const content = await filesystemPathService.readTextFileIfPresent(
+        path.join(scanDir, fileName),
+      );
       if (content === null) {
         continue;
       }
@@ -370,7 +375,7 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
     frameworks: Set<string>,
     signals: string[],
   ): Promise<void> {
-    const content = await readTextFileIfPresent(path.join(scanDir, "go.mod"));
+    const content = await filesystemPathService.readTextFileIfPresent(path.join(scanDir, "go.mod"));
     if (content === null) {
       return;
     }
@@ -390,7 +395,7 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
     languages: Set<string>,
     signals: string[],
   ): Promise<void> {
-    if (await pathExists(path.join(scanDir, "Cargo.toml"))) {
+    if (await filesystemPathService.pathExists(path.join(scanDir, "Cargo.toml"))) {
       languages.add("rust-best-practices");
       signals.push(formatSignalLabel(workspaceRoot, scanDir, "Cargo.toml"));
     }

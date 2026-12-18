@@ -1,5 +1,5 @@
 import { COMMIT_TYPES } from "../../../domain/model/git-commit.js";
-import { formatCommitReceipt } from "../../../domain/class/git-commit-service.js";
+import { gitCommitService } from "../../../domain/class/git-commit-service.js";
 import type { GitCommitGatewayFactory } from "../../../domain/repository/git-workflow-gateway.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
 import type { CliCommand } from "../../interface/cli-command.js";
@@ -59,7 +59,7 @@ export class CommitCommand implements CliCommand {
         files: selectedFiles.length > 0 ? selectedFiles : undefined,
       });
 
-      process.stdout.write(`${formatCommitReceipt(outcome)}\n`);
+      process.stdout.write(`${gitCommitService.formatCommitReceipt(outcome)}\n`);
       return 0;
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);

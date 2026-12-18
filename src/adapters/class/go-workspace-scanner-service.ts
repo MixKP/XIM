@@ -6,15 +6,9 @@ import type {
   ArchitectureNodeKind,
   ArchitectureNodeSpec,
 } from "../../domain/model/architecture-diagram.js";
-import { pathExists } from "./filesystem-path-service.js";
-import {
-  classifyDirectoryKind,
-  collectSourceFiles,
-  IGNORED_SCAN_DIRS,
-  listEntriesSafely,
-  MAX_NODES_PER_LAYER,
-  readTextIfExists,
-} from "./directory-tech-service.js";
+import { filesystemPathService } from "./filesystem-path-service.js";
+import { IGNORED_SCAN_DIRS, MAX_NODES_PER_LAYER } from "../model/directory-scan.js";
+import { directoryTechService } from "./directory-tech-service.js";
 
 interface GoWorkspaceRootDef {
   readonly dirName: string;
@@ -31,11 +25,13 @@ const GO_WORKSPACE_ROOTS: readonly GoWorkspaceRootDef[] = [
   { dirName: "pkg", label: "Shared Packages (pkg)", kind: "module" },
 ];
 
-export const scanGoWorkspace = async (
+const scanGoWorkspace = async (
   workspaceRoot: string,
   projectName: string,
 ): Promise<ArchitectureDiagramSpec | null> => {
-  const goModContent = await readTextIfExists(path.join(workspaceRoot, "go.mod"));
+  const goModContent = await directoryTechService.readTextIfExists(
+    path.join(workspaceRoot, "go.mod"),
+  );
   if (goModContent === null) {
     return null;
   }
@@ -50,10 +46,10 @@ export const scanGoWorkspace = async (
 
   for (const rootDef of GO_WORKSPACE_ROOTS) {
     const rootDirPath = path.join(workspaceRoot, rootDef.dirName);
-    if (!(await pathExists(rootDirPath))) {
+    if (!(await filesystemPathService.pathExists(rootDirPath))) {
       continue;
     }
-    const subDirs = (await listEntriesSafely(rootDirPath))
+    const subDirs = (await directoryTechService.listEntriesSafely(rootDirPath))
       .filter((entry) => entry.isDirectory() && !IGNORED_SCAN_DIRS.has(entry.name))
       .slice(0, MAX_NODES_PER_LAYER);
 
@@ -66,7 +62,8 @@ export const scanGoWorkspace = async (
     for (const subDir of subDirs) {
       const subDirPath = path.join(rootDirPath, subDir.name);
       const nodeId = `${rootDef.dirName}-${subDir.name}`;
-      const inferredKind = rootDef.dirName === "cmd" ? "api" : classifyDirectoryKind(subDir.name);
+      const inferredKind =
+        rootDef.dirName === "cmd" ? "api" : directoryTechService.classifyDirectoryKind(subDir.name);
 
       nodes.push({
         id: nodeId,
@@ -76,8 +73,8 @@ export const scanGoWorkspace = async (
         tech: "go",
       });
 
-      const goFiles = (await collectSourceFiles(subDirPath, 2)).filter((file) =>
-        file.endsWith(".go"),
+      const goFiles = (await directoryTechService.collectSourceFiles(subDirPath, 2)).filter(
+        (file) => file.endsWith(".go"),
       );
       nodeFilesMap.set(nodeId, goFiles);
 
@@ -97,7 +94,7 @@ export const scanGoWorkspace = async (
   const seenEdges = new Set<string>();
   for (const [fromNodeId, files] of nodeFilesMap.entries()) {
     for (const filePath of files) {
-      const content = await readTextIfExists(filePath);
+      const content = await directoryTechService.readTextIfExists(filePath);
       if (content === null) {
         continue;
       }
@@ -129,3 +126,14 @@ export const scanGoWorkspace = async (
     edges,
   };
 };
+
+class GoWorkspaceScannerService {
+  public scanGoWorkspace(
+    workspaceRoot: string,
+    projectName: string,
+  ): Promise<ArchitectureDiagramSpec | null> {
+    return scanGoWorkspace(workspaceRoot, projectName);
+  }
+}
+
+export const goWorkspaceScannerService = new GoWorkspaceScannerService();

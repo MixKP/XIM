@@ -36,7 +36,7 @@ const FRAMEWORK_ALIASES: Readonly<Record<string, string>> = {
   "go-http": "go-http-frameworks-best-practices",
 };
 
-export class ProjectStackService {
+class ProjectStackService {
   public normalizeLanguageSlug(rawInput: string): string {
     const normalized = rawInput.trim().toLowerCase();
     const mapped = LANGUAGE_ALIASES[normalized];
@@ -71,16 +71,3 @@ export class ProjectStackService {
 }
 
 export const projectStackService = new ProjectStackService();
-
-export const normalizeLanguageSlug = (rawInput: string): string =>
-  projectStackService.normalizeLanguageSlug(rawInput);
-
-export const normalizeFrameworkSlug = (rawInput: string): string =>
-  projectStackService.normalizeFrameworkSlug(rawInput);
-
-export const isEntryCompatibleWithStack = (
-  entry: { readonly slug: string; readonly category: KnowledgeCategory },
-  activeLanguageSlugs: ReadonlySet<string>,
-  activeFrameworkSlugs: ReadonlySet<string>,
-): boolean =>
-  projectStackService.isEntryCompatibleWithStack(entry, activeLanguageSlugs, activeFrameworkSlugs);

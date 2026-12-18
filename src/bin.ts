@@ -11,7 +11,7 @@ import { McpAndSkillInstallerStrategy } from "./adapters/class/mcp-and-skill-ins
 import { ManifestProjectStackDetector } from "./adapters/class/manifest-project-stack-detector.js";
 import { MarkdownKnowledgeRepository } from "./adapters/repository/markdown-knowledge-repository.js";
 import { CliProjectScaffolder } from "./adapters/class/cli-project-scaffolder.js";
-import { createDefaultScaffoldPresetRegistry } from "./adapters/class/scaffold-preset-registry.js";
+import { ScaffoldPresetRegistry } from "./adapters/class/scaffold-preset-registry.js";
 import { JsonConfigLoader } from "./adapters/repository/json-config-loader.js";
 import { ReadlineCliPrompter } from "./adapters/class/readline-cli-prompter.js";
 import { SystemEnvironmentChecker } from "./adapters/class/system-environment-checker.js";
@@ -44,10 +44,10 @@ import { ReadArchitectureTool } from "./mcp/class/tools/read-architecture-tool.j
 import { RecommendPatternTool } from "./mcp/class/tools/recommend-pattern-tool.js";
 import { ScaffoldProjectTool } from "./mcp/class/tools/scaffold-project-tool.js";
 import { VerifyChangesTool } from "./mcp/class/tools/verify-changes-tool.js";
-import { createXimMcpServer, startStdioMcpServer } from "./mcp/class/xim-mcp-server.js";
+import { ximMcpServerService } from "./mcp/class/xim-mcp-server.js";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
-const SCAFFOLD_PRESET_REGISTRY = createDefaultScaffoldPresetRegistry();
+const SCAFFOLD_PRESET_REGISTRY = ScaffoldPresetRegistry.createDefault();
 
 const createKnowledgeRepository = (config: XimConfig): MarkdownKnowledgeRepository =>
   new MarkdownKnowledgeRepository(config.knowledgeDirs, config.antiSlop.corePlaybooks);
@@ -88,8 +88,8 @@ const runCli = async (): Promise<void> => {
       new ReadArchitectureTool(architectureRepository),
       new ScaffoldProjectTool(createProjectScaffolder(config.gitWorkflow)),
     ];
-    const server = createXimMcpServer(config, tools, { repository });
-    await startStdioMcpServer(server);
+    const server = ximMcpServerService.createXimMcpServer(config, tools, { repository });
+    await ximMcpServerService.startStdioMcpServer(server);
   };
 
   const router = new CliRouter([

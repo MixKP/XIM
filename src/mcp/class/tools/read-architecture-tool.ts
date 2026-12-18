@@ -1,11 +1,11 @@
 import path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { formatArchitectureSummary } from "../../../domain/class/architecture-audit-service.js";
+import { architectureAuditService } from "../../../domain/class/architecture-audit-service.js";
 import { DEFAULT_ARCHITECTURE_FILE } from "../../../domain/model/architecture-diagram.js";
 import type { ArchitectureRepository } from "../../../domain/repository/architecture-repository.js";
-import { parseDrawioXml } from "../../../domain/class/drawio-xml-parser-service.js";
-import { renderDrawioXml } from "../../../domain/class/drawio-xml-renderer-service.js";
+import { drawioXmlParserService } from "../../../domain/class/drawio-xml-parser-service.js";
+import { drawioXmlRendererService } from "../../../domain/class/drawio-xml-renderer-service.js";
 import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";
 
@@ -67,7 +67,7 @@ export class ReadArchitectureTool implements McpTool {
       if (rawXml === null) {
         if (input.shouldAutoImportIfMissing === true) {
           const scanned = await this.repository.scanWorkspaceArchitecture(workspaceRoot);
-          rawXml = renderDrawioXml(scanned);
+          rawXml = drawioXmlRendererService.renderDrawioXml(scanned);
           await this.repository.saveDiagramXml(diagramFilePath, rawXml);
         } else {
           return {
@@ -82,9 +82,14 @@ export class ReadArchitectureTool implements McpTool {
         }
       }
 
-      const parsed = parseDrawioXml(rawXml);
+      const parsed = drawioXmlParserService.parseDrawioXml(rawXml);
       return {
-        content: [{ type: "text", text: formatArchitectureSummary(parsed, diagramFilePath) }],
+        content: [
+          {
+            type: "text",
+            text: architectureAuditService.formatArchitectureSummary(parsed, diagramFilePath),
+          },
+        ],
       };
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);

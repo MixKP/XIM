@@ -7,11 +7,8 @@ import { AntigravityPluginInstallerStrategy } from "../src/adapters/class/antigr
 import { ClientInstallerRegistry } from "../src/adapters/class/client-installer-registry.js";
 import { McpAndSkillInstallerStrategy } from "../src/adapters/class/mcp-and-skill-installer-strategy.js";
 import { CliProjectScaffolder } from "../src/adapters/class/cli-project-scaffolder.js";
-import { createDefaultScaffoldPresetRegistry } from "../src/adapters/class/scaffold-preset-registry.js";
-import {
-  isPlainRecord,
-  readValidatedJsonObject,
-} from "../src/adapters/class/filesystem-path-service.js";
+import { ScaffoldPresetRegistry } from "../src/adapters/class/scaffold-preset-registry.js";
+import { filesystemPathService } from "../src/adapters/class/filesystem-path-service.js";
 import { JsonConfigLoader } from "../src/adapters/repository/json-config-loader.js";
 import { CliRouter } from "../src/cli/class/cli-router.js";
 import { InitCommand } from "../src/cli/class/commands/init-command.js";
@@ -222,13 +219,13 @@ void describe("God commands: xim setup pre-flight + wizard & xim create full-sta
       const exitCode = await initCommand.execute([]);
       assert.equal(exitCode, 0);
 
-      const cursorMcp = await readValidatedJsonObject(
+      const cursorMcp = await filesystemPathService.readValidatedJsonObject(
         path.join(tempWorkspace, ".cursor", "mcp.json"),
       );
       const cursorServers = cursorMcp["mcpServers"];
-      assert.ok(isPlainRecord(cursorServers));
+      assert.ok(filesystemPathService.isPlainRecord(cursorServers));
       const cursorXim = cursorServers["xim"];
-      assert.ok(isPlainRecord(cursorXim));
+      assert.ok(filesystemPathService.isPlainRecord(cursorXim));
       assert.equal(cursorXim["command"], "npx");
 
       assert.equal(
@@ -245,7 +242,7 @@ void describe("God commands: xim setup pre-flight + wizard & xim create full-sta
     const tempDir = await mkdtemp(path.join(os.tmpdir(), "xim-god-create-interactive-"));
     try {
       const configLoader = new JsonConfigLoader(PACKAGE_ROOT, tempDir);
-      const presetRegistry = createDefaultScaffoldPresetRegistry();
+      const presetRegistry = ScaffoldPresetRegistry.createDefault();
       const createScaffolder = (workflowConfig: GitWorkflowConfig): CliProjectScaffolder =>
         new CliProjectScaffolder(workflowConfig, presetRegistry);
 
@@ -275,7 +272,7 @@ void describe("God commands: xim setup pre-flight + wizard & xim create full-sta
     const tempDir = await mkdtemp(path.join(os.tmpdir(), "xim-god-create-cli-"));
     try {
       const configLoader = new JsonConfigLoader(PACKAGE_ROOT, tempDir);
-      const presetRegistry = createDefaultScaffoldPresetRegistry();
+      const presetRegistry = ScaffoldPresetRegistry.createDefault();
       const createScaffolder = (workflowConfig: GitWorkflowConfig): CliProjectScaffolder =>
         new CliProjectScaffolder(workflowConfig, presetRegistry);
 

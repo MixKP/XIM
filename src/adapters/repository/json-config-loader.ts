@@ -10,7 +10,7 @@ import type {
   XimConfig,
 } from "../../domain/model/setup-config.js";
 import type { ResolvedMcpServerEntry } from "../../domain/model/client-installer.js";
-import { pathExists, resolveUserPath } from "../class/filesystem-path-service.js";
+import { filesystemPathService } from "../class/filesystem-path-service.js";
 
 const scopedTargetConfigSchema = z.discriminatedUnion("mode", [
   z.object({
@@ -67,113 +67,6 @@ const ximConfigFileSchema = z.object({
 
 export type { LoadedConfigResult };
 
-export const createDefaultXimConfig = (packageRoot: string): XimConfig => {
-  return {
-    serverName: "xim",
-    knowledgeDirs: [path.join(packageRoot, "knowledge")],
-    defaultScope: "project",
-    defaultTargets: ["antigravity"],
-    mcpCommand: {
-      mode: "local-node",
-    },
-    antiSlop: {
-      corePlaybooks: [
-        "requirements-and-sdlc",
-        "anti-slop-guardrails",
-        "engineering-principles",
-        "design-pattern-selector",
-        "clean-code-architecture",
-        "naming-conventions",
-        "tdd-and-testing",
-        "git-workflow",
-      ],
-    },
-    gitWorkflow: {
-      mainBranch: "main",
-      devBranch: "dev",
-      branchPrefixes: ["feat", "fix", "refactor", "docs", "test", "chore", "perf", "build", "ci"],
-      blockDirectCommitOnProtectedBranches: true,
-      useCommitizenCheck: true,
-    },
-    targets: {
-      antigravity: {
-        enabled: true,
-        project: {
-          mode: "antigravity-plugin",
-          pluginDir: ".agents/plugins/xim",
-        },
-        global: {
-          mode: "mcp-and-skill",
-          mcpConfigPath: "~/.gemini/config/mcp_config.json",
-          skillDir: "~/.gemini/config/skills",
-        },
-      },
-      "claude-code": {
-        enabled: true,
-        project: {
-          mode: "mcp-and-skill",
-          mcpConfigPath: ".mcp.json",
-          skillDir: ".claude/skills",
-        },
-        global: {
-          mode: "mcp-and-skill",
-          mcpConfigPath: "~/.claude/mcp.json",
-          skillDir: "~/.claude/skills",
-        },
-      },
-      cursor: {
-        enabled: true,
-        project: {
-          mode: "mcp-and-skill",
-          mcpConfigPath: ".cursor/mcp.json",
-          skillDir: ".cursor/skills",
-        },
-        global: {
-          mode: "mcp-and-skill",
-          mcpConfigPath: "~/.cursor/mcp.json",
-          skillDir: "~/.cursor/skills",
-        },
-      },
-      windsurf: {
-        enabled: true,
-        project: {
-          mode: "mcp-and-skill",
-          mcpConfigPath: ".windsurf/mcp_config.json",
-          skillDir: ".windsurf/skills",
-        },
-        global: {
-          mode: "mcp-and-skill",
-          mcpConfigPath: "~/.codeium/windsurf/mcp_config.json",
-          skillDir: "~/.codeium/windsurf/skills",
-        },
-      },
-    },
-  };
-};
-
-export const resolveMcpServerEntry = (
-  config: XimConfig,
-  packageRoot: string,
-): ResolvedMcpServerEntry => {
-  const { mcpCommand } = config;
-  switch (mcpCommand.mode) {
-    case "global-bin":
-      return { command: "xim", args: ["mcp"] };
-    case "npx":
-      return { command: "npx", args: ["-y", "xim", "mcp"] };
-    case "custom":
-      return {
-        command: mcpCommand.command,
-        args: mcpCommand.args ?? ["mcp"],
-      };
-    case "local-node":
-      return {
-        command: "node",
-        args: [path.join(packageRoot, "dist", "bin.js"), "mcp"],
-      };
-  }
-};
-
 export class JsonConfigLoader implements ConfigLoader {
   private readonly packageRoot: string;
   private readonly homeDir: string;
@@ -183,15 +76,119 @@ export class JsonConfigLoader implements ConfigLoader {
     this.homeDir = homeDir;
   }
 
+  public static createDefaultConfig(packageRoot: string): XimConfig {
+    return {
+      serverName: "xim",
+      knowledgeDirs: [path.join(packageRoot, "knowledge")],
+      defaultScope: "project",
+      defaultTargets: ["antigravity"],
+      mcpCommand: {
+        mode: "local-node",
+      },
+      antiSlop: {
+        corePlaybooks: [
+          "requirements-and-sdlc",
+          "anti-slop-guardrails",
+          "engineering-principles",
+          "design-pattern-selector",
+          "clean-code-architecture",
+          "naming-conventions",
+          "tdd-and-testing",
+          "git-workflow",
+        ],
+      },
+      gitWorkflow: {
+        mainBranch: "main",
+        devBranch: "dev",
+        branchPrefixes: ["feat", "fix", "refactor", "docs", "test", "chore", "perf", "build", "ci"],
+        blockDirectCommitOnProtectedBranches: true,
+        useCommitizenCheck: true,
+      },
+      targets: {
+        antigravity: {
+          enabled: true,
+          project: {
+            mode: "antigravity-plugin",
+            pluginDir: ".agents/plugins/xim",
+          },
+          global: {
+            mode: "mcp-and-skill",
+            mcpConfigPath: "~/.gemini/config/mcp_config.json",
+            skillDir: "~/.gemini/config/skills",
+          },
+        },
+        "claude-code": {
+          enabled: true,
+          project: {
+            mode: "mcp-and-skill",
+            mcpConfigPath: ".mcp.json",
+            skillDir: ".claude/skills",
+          },
+          global: {
+            mode: "mcp-and-skill",
+            mcpConfigPath: "~/.claude/mcp.json",
+            skillDir: "~/.claude/skills",
+          },
+        },
+        cursor: {
+          enabled: true,
+          project: {
+            mode: "mcp-and-skill",
+            mcpConfigPath: ".cursor/mcp.json",
+            skillDir: ".cursor/skills",
+          },
+          global: {
+            mode: "mcp-and-skill",
+            mcpConfigPath: "~/.cursor/mcp.json",
+            skillDir: "~/.cursor/skills",
+          },
+        },
+        windsurf: {
+          enabled: true,
+          project: {
+            mode: "mcp-and-skill",
+            mcpConfigPath: ".windsurf/mcp_config.json",
+            skillDir: ".windsurf/skills",
+          },
+          global: {
+            mode: "mcp-and-skill",
+            mcpConfigPath: "~/.codeium/windsurf/mcp_config.json",
+            skillDir: "~/.codeium/windsurf/skills",
+          },
+        },
+      },
+    };
+  }
+
+  public static resolveServerEntry(config: XimConfig, packageRoot: string): ResolvedMcpServerEntry {
+    const { mcpCommand } = config;
+    switch (mcpCommand.mode) {
+      case "global-bin":
+        return { command: "xim", args: ["mcp"] };
+      case "npx":
+        return { command: "npx", args: ["-y", "xim", "mcp"] };
+      case "custom":
+        return {
+          command: mcpCommand.command,
+          args: mcpCommand.args ?? ["mcp"],
+        };
+      case "local-node":
+        return {
+          command: "node",
+          args: [path.join(packageRoot, "dist", "bin.js"), "mcp"],
+        };
+    }
+  }
+
   public resolveMcpServerEntry(config: XimConfig): ResolvedMcpServerEntry {
-    return resolveMcpServerEntry(config, this.packageRoot);
+    return JsonConfigLoader.resolveServerEntry(config, this.packageRoot);
   }
 
   public async readPackageTemplates(): Promise<PackageTemplateBundle> {
     const skillTemplatePath = path.join(this.packageRoot, "skills", "xim", "SKILL.md");
     const ruleTemplatePath = path.join(this.packageRoot, "skills", "xim", "AGENTS.md");
     const skillMarkdownContent = await readFile(skillTemplatePath, "utf8");
-    const hasRuleTemplate = await pathExists(ruleTemplatePath);
+    const hasRuleTemplate = await filesystemPathService.pathExists(ruleTemplatePath);
     const routerRuleMarkdownContent = hasRuleTemplate
       ? await readFile(ruleTemplatePath, "utf8")
       : undefined;
@@ -217,9 +214,9 @@ export class JsonConfigLoader implements ConfigLoader {
     const rulesTemplatePath = path.join(this.packageRoot, "skills", "xim", "AGENTS.md");
     const distBinPath = path.join(this.packageRoot, "dist", "bin.js");
     const [hasSkillTemplate, hasRulesTemplate, hasDistBin] = await Promise.all([
-      pathExists(skillTemplatePath),
-      pathExists(rulesTemplatePath),
-      pathExists(distBinPath),
+      filesystemPathService.pathExists(skillTemplatePath),
+      filesystemPathService.pathExists(rulesTemplatePath),
+      filesystemPathService.pathExists(distBinPath),
     ]);
 
     return {
@@ -236,7 +233,7 @@ export class JsonConfigLoader implements ConfigLoader {
     explicitConfigPath?: string,
     workspaceRoot: string = process.cwd(),
   ): Promise<LoadedConfigResult> {
-    const defaults = createDefaultXimConfig(this.packageRoot);
+    const defaults = JsonConfigLoader.createDefaultConfig(this.packageRoot);
     const resolvedConfigPath = await this.findConfigPath(explicitConfigPath, workspaceRoot);
 
     if (resolvedConfigPath === null) {
@@ -250,7 +247,7 @@ export class JsonConfigLoader implements ConfigLoader {
     const configDir = path.dirname(resolvedConfigPath);
     const builtInKnowledgeDir = path.join(this.packageRoot, "knowledge");
     const configuredKnowledgeDirs = (parsed.knowledgeDirs ?? []).map((dir) =>
-      resolveUserPath(dir, configDir, this.homeDir),
+      filesystemPathService.resolveUserPath(dir, configDir, this.homeDir),
     );
 
     const config: XimConfig = {
@@ -286,16 +283,16 @@ export class JsonConfigLoader implements ConfigLoader {
     workspaceRoot: string,
   ): Promise<string | null> {
     if (explicitConfigPath !== undefined) {
-      return resolveUserPath(explicitConfigPath, workspaceRoot, this.homeDir);
+      return filesystemPathService.resolveUserPath(explicitConfigPath, workspaceRoot, this.homeDir);
     }
 
     const workspaceConfig = path.join(workspaceRoot, "xim.config.json");
-    if (await pathExists(workspaceConfig)) {
+    if (await filesystemPathService.pathExists(workspaceConfig)) {
       return workspaceConfig;
     }
 
     const packageConfig = path.join(this.packageRoot, "xim.config.json");
-    if (await pathExists(packageConfig)) {
+    if (await filesystemPathService.pathExists(packageConfig)) {
       return packageConfig;
     }
 

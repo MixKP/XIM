@@ -10,8 +10,8 @@ import type {
   ScaffoldRequest,
 } from "../../domain/model/project-scaffold.js";
 import type { ProjectScaffolder } from "../../domain/interface/project-scaffolder.js";
-import { formatProcessOutputError } from "./process-error-service.js";
-import { pathExists } from "./filesystem-path-service.js";
+import { processErrorService } from "./process-error-service.js";
+import { filesystemPathService } from "./filesystem-path-service.js";
 import type { GeneratedFileSpec, PresetExecutionPlan } from "../model/scaffold-preset.js";
 import type { ScaffoldPresetResolver } from "../interface/scaffold-preset-strategy.js";
 
@@ -78,7 +78,7 @@ const runNonInteractiveProcess = (
         if (error !== null) {
           reject(
             new Error(
-              formatProcessOutputError(
+              processErrorService.formatProcessOutputError(
                 { message: error.message, stdout, stderr },
                 { maxLines: 15 },
               ),
@@ -316,7 +316,7 @@ export class CliProjectScaffolder implements ProjectScaffolder {
   }
 
   private async assertDirectoryAvailable(targetDir: string): Promise<void> {
-    if (!(await pathExists(targetDir))) {
+    if (!(await filesystemPathService.pathExists(targetDir))) {
       return;
     }
     const entries = await readdir(targetDir);

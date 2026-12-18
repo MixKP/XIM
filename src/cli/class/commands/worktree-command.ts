@@ -1,4 +1,4 @@
-import { formatWorktreeReceipt } from "../../../domain/class/git-commit-service.js";
+import { gitCommitService } from "../../../domain/class/git-commit-service.js";
 import type { GitWorkflowGatewayFactory } from "../../../domain/repository/git-workflow-gateway.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
 import type { CliCommand } from "../../interface/cli-command.js";
@@ -41,7 +41,7 @@ export class WorktreeCommand implements CliCommand {
         worktreePath: flags.getWorktreePath(),
       });
 
-      process.stdout.write(`${formatWorktreeReceipt(outcome)}\n`);
+      process.stdout.write(`${gitCommitService.formatWorktreeReceipt(outcome)}\n`);
       return 0;
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);

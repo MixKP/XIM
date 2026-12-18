@@ -1,13 +1,9 @@
+import type { FormatProcessOutputErrorOptions } from "../model/process-error-options.js";
 import { filesystemPathService } from "./filesystem-path-service.js";
-
-export interface FormatProcessOutputErrorOptions {
-  readonly maxLines?: number;
-  readonly noiseLinePattern?: RegExp;
-}
 
 const DEFAULT_MAX_ERROR_LINES = 20;
 
-export class ProcessErrorService {
+class ProcessErrorService {
   public formatProcessOutputError(
     error: unknown,
     options: FormatProcessOutputErrorOptions = {},
@@ -39,8 +35,3 @@ export class ProcessErrorService {
 }
 
 export const processErrorService = new ProcessErrorService();
-
-export const formatProcessOutputError = (
-  error: unknown,
-  options: FormatProcessOutputErrorOptions = {},
-): string => processErrorService.formatProcessOutputError(error, options);

@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { ClientInstallerStrategy } from "../../domain/interface/client-installer-strategy.js";
 import type { InstallContext, InstallResult } from "../../domain/model/client-installer.js";
-import { resolveUserPath } from "./filesystem-path-service.js";
+import { filesystemPathService } from "./filesystem-path-service.js";
 
 export class AntigravityPluginInstallerStrategy implements ClientInstallerStrategy {
   public readonly mode = "antigravity-plugin" as const;
@@ -15,7 +15,7 @@ export class AntigravityPluginInstallerStrategy implements ClientInstallerStrate
       );
     }
 
-    const pluginRoot = resolveUserPath(
+    const pluginRoot = filesystemPathService.resolveUserPath(
       scopedConfig.pluginDir,
       context.workspaceRoot,
       context.homeDir,

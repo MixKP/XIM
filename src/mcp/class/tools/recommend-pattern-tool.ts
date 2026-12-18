@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { KnowledgeRepository } from "../../../domain/repository/knowledge-repository.js";
-import { buildPatternRecommendationReport } from "../../../domain/class/pattern-recommendation-service.js";
+import { patternRecommendationService } from "../../../domain/class/pattern-recommendation-service.js";
 import type { RecommendPatternRequest } from "../../../domain/model/pattern-recommendation.js";
 import type { ProjectStackDetector } from "../../../domain/interface/project-stack-detector.js";
 import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse } from "../../model/mcp-tool-response.js";
@@ -72,7 +72,7 @@ export class RecommendPatternTool implements McpTool {
   }
 
   public async execute(input: RecommendPatternInput): Promise<McpTextResponse> {
-    const reportText = await buildPatternRecommendationReport(
+    const reportText = await patternRecommendationService.buildPatternRecommendationReport(
       input,
       this.repository,
       this.stackDetector,

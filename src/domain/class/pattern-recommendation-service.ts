@@ -7,7 +7,7 @@ import { projectStackService } from "./project-stack-service.js";
 const COMPACT_PLAYBOOK_MAX_LINES = 45;
 const DEFAULT_RECOMMENDATION_LIMIT = 4;
 
-export class PatternRecommendationService {
+class PatternRecommendationService {
   public async buildPatternRecommendationReport(
     request: RecommendPatternRequest,
     repository: KnowledgeRepository,
@@ -162,10 +162,3 @@ export class PatternRecommendationService {
 }
 
 export const patternRecommendationService = new PatternRecommendationService();
-
-export const buildPatternRecommendationReport = (
-  request: RecommendPatternRequest,
-  repository: KnowledgeRepository,
-  stackDetector?: ProjectStackDetector,
-): Promise<string> =>
-  patternRecommendationService.buildPatternRecommendationReport(request, repository, stackDetector);

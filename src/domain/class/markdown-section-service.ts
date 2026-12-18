@@ -9,7 +9,7 @@ const HEADING_PATTERN = /^#{2,3}\s+(.+)$/;
 const FENCE_PATTERN = /^(?:```|~~~)/;
 const BOLD_LIST_ITEM_PATTERN = /^\s*(?:\d+\.|-)\s+\*\*([^*]+)\*\*/;
 
-export class MarkdownSectionService {
+class MarkdownSectionService {
   public extractMarkdownSections(
     markdownBody: string,
     sectionQueries: readonly string[],
@@ -156,9 +156,3 @@ export class MarkdownSectionService {
 }
 
 export const markdownSectionService = new MarkdownSectionService();
-
-export const extractMarkdownSections = (
-  markdownBody: string,
-  sectionQueries: readonly string[],
-): ExtractedMarkdownSections =>
-  markdownSectionService.extractMarkdownSections(markdownBody, sectionQueries);

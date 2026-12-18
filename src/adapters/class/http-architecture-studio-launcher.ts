@@ -1,26 +1,18 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import path from "node:path";
-import { auditArchitectureBoundaries } from "../../domain/class/architecture-audit-service.js";
-import { normalizeTechSlug } from "../../domain/class/architecture-tech-service.js";
+import { architectureAuditService } from "../../domain/class/architecture-audit-service.js";
+import { architectureTechService } from "../../domain/class/architecture-tech-service.js";
 import type { ArchitectureRepository } from "../../domain/repository/architecture-repository.js";
 import type { ArchitectureStudioLauncher } from "../../domain/interface/architecture-studio-launcher.js";
 import type {
   ArchitectureStudioSessionOutcome,
   LaunchArchitectureStudioRequest,
 } from "../../domain/model/architecture-diagram.js";
-import { parseDrawioXml } from "../../domain/class/drawio-xml-parser-service.js";
-import {
-  appendTechNodeToDiagram,
-  renderDrawioCustomLibraryXml,
-  renderDrawioXml,
-} from "../../domain/class/drawio-xml-renderer-service.js";
-import {
-  openUrlInDefaultBrowser,
-  readJsonRequestBody,
-  sendJsonResponse,
-} from "./http-json-service.js";
-import { isPlainRecord } from "./filesystem-path-service.js";
-import { buildStudioHtmlPage } from "./architecture-studio-page-service.js";
+import { drawioXmlParserService } from "../../domain/class/drawio-xml-parser-service.js";
+import { drawioXmlRendererService } from "../../domain/class/drawio-xml-renderer-service.js";
+import { httpJsonService } from "./http-json-service.js";
+import { filesystemPathService } from "./filesystem-path-service.js";
+import { architectureStudioPageService } from "./architecture-studio-page-service.js";
 
 const LOOPBACK_HOST = "127.0.0.1";
 
@@ -46,7 +38,7 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
 
     if (existingXml === null) {
       const scannedSpec = await this.repository.scanWorkspaceArchitecture(request.workspaceRoot);
-      existingXml = renderDrawioXml(scannedSpec);
+      existingXml = drawioXmlRendererService.renderDrawioXml(scannedSpec);
       await this.repository.saveDiagramXml(diagramFilePath, existingXml);
       didAutoImportFromWorkspace = true;
     }
@@ -56,7 +48,7 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
       relativeLabel.length > 0 && !relativeLabel.startsWith("..")
         ? relativeLabel
         : path.basename(diagramFilePath);
-    const htmlPage = buildStudioHtmlPage(displayLabel);
+    const htmlPage = architectureStudioPageService.buildStudioHtmlPage(displayLabel);
 
     let resolveClosed: (() => void) | null = null;
     const closedPromise = new Promise<void>((resolve) => {
@@ -105,7 +97,7 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
     this.activeCloseHandler = closeServer;
 
     if (request.shouldOpenBrowser) {
-      openUrlInDefaultBrowser(studioUrl);
+      httpJsonService.openUrlInDefaultBrowser(studioUrl);
     }
 
     return {
@@ -146,13 +138,13 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
         "Cache-Control": "no-store",
         "Access-Control-Allow-Origin": "*",
       });
-      response.end(renderDrawioCustomLibraryXml());
+      response.end(drawioXmlRendererService.renderDrawioCustomLibraryXml());
       return;
     }
 
     if (method === "GET" && requestUrl === "/api/diagram") {
       const xml = (await this.repository.readDiagramXml(diagramFilePath)) ?? "";
-      sendJsonResponse(response, 200, {
+      httpJsonService.sendJsonResponse(response, 200, {
         xml,
         title: path.basename(diagramFilePath),
         filePath: diagramFilePath,
@@ -171,14 +163,14 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
     }
 
     if (method === "POST" && requestUrl === "/api/close") {
-      sendJsonResponse(response, 200, { ok: true });
+      httpJsonService.sendJsonResponse(response, 200, { ok: true });
       setImmediate(() => {
         void closeServer();
       });
       return;
     }
 
-    sendJsonResponse(response, 404, { error: "Not found" });
+    httpJsonService.sendJsonResponse(response, 404, { error: "Not found" });
   }
 
   private async handleSaveDiagram(
@@ -187,16 +179,18 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
     diagramFilePath: string,
   ): Promise<void> {
     try {
-      const body = await readJsonRequestBody(request);
-      if (!isPlainRecord(body) || typeof body["xml"] !== "string") {
-        sendJsonResponse(response, 400, { error: "Expected JSON body with string 'xml'." });
+      const body = await httpJsonService.readJsonRequestBody(request);
+      if (!filesystemPathService.isPlainRecord(body) || typeof body["xml"] !== "string") {
+        httpJsonService.sendJsonResponse(response, 400, {
+          error: "Expected JSON body with string 'xml'.",
+        });
         return;
       }
       const xml = body["xml"];
-      const parsedSpec = parseDrawioXml(xml);
-      const warnings = auditArchitectureBoundaries(parsedSpec);
+      const parsedSpec = drawioXmlParserService.parseDrawioXml(xml);
+      const warnings = architectureAuditService.auditArchitectureBoundaries(parsedSpec);
       await this.repository.saveDiagramXml(diagramFilePath, xml);
-      sendJsonResponse(response, 200, {
+      httpJsonService.sendJsonResponse(response, 200, {
         ok: true,
         nodeCount: parsedSpec.nodes.length,
         edgeCount: parsedSpec.edges.length,
@@ -204,7 +198,7 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
       });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
-      sendJsonResponse(response, 400, { error: message });
+      httpJsonService.sendJsonResponse(response, 400, { error: message });
     }
   }
 
@@ -214,28 +208,36 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
     diagramFilePath: string,
   ): Promise<void> {
     try {
-      const body = await readJsonRequestBody(request);
-      if (!isPlainRecord(body) || typeof body["tech"] !== "string") {
-        sendJsonResponse(response, 400, { error: "Expected JSON body with string 'tech'." });
+      const body = await httpJsonService.readJsonRequestBody(request);
+      if (!filesystemPathService.isPlainRecord(body) || typeof body["tech"] !== "string") {
+        httpJsonService.sendJsonResponse(response, 400, {
+          error: "Expected JSON body with string 'tech'.",
+        });
         return;
       }
-      const techSlug = normalizeTechSlug(body["tech"]);
+      const techSlug = architectureTechService.normalizeTechSlug(body["tech"]);
       if (techSlug === undefined) {
-        sendJsonResponse(response, 400, { error: `Unknown tech slug '${body["tech"]}'.` });
+        httpJsonService.sendJsonResponse(response, 400, {
+          error: `Unknown tech slug '${body["tech"]}'.`,
+        });
         return;
       }
       const customLabel = typeof body["label"] === "string" ? body["label"] : undefined;
       const currentXml = await this.repository.readDiagramXml(diagramFilePath);
       if (currentXml === null) {
-        sendJsonResponse(response, 404, { error: "Diagram file not found." });
+        httpJsonService.sendJsonResponse(response, 404, { error: "Diagram file not found." });
         return;
       }
-      const currentSpec = parseDrawioXml(currentXml);
-      const updatedSpec = appendTechNodeToDiagram(currentSpec, techSlug, customLabel);
-      const updatedXml = renderDrawioXml(updatedSpec);
-      const warnings = auditArchitectureBoundaries(updatedSpec);
+      const currentSpec = drawioXmlParserService.parseDrawioXml(currentXml);
+      const updatedSpec = drawioXmlRendererService.appendTechNodeToDiagram(
+        currentSpec,
+        techSlug,
+        customLabel,
+      );
+      const updatedXml = drawioXmlRendererService.renderDrawioXml(updatedSpec);
+      const warnings = architectureAuditService.auditArchitectureBoundaries(updatedSpec);
       await this.repository.saveDiagramXml(diagramFilePath, updatedXml);
-      sendJsonResponse(response, 200, {
+      httpJsonService.sendJsonResponse(response, 200, {
         ok: true,
         xml: updatedXml,
         nodeCount: updatedSpec.nodes.length,
@@ -244,7 +246,7 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
       });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
-      sendJsonResponse(response, 400, { error: message });
+      httpJsonService.sendJsonResponse(response, 400, { error: message });
     }
   }
 }

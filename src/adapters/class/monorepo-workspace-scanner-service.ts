@@ -6,15 +6,9 @@ import type {
   ArchitectureNodeKind,
   ArchitectureNodeSpec,
 } from "../../domain/model/architecture-diagram.js";
-import { pathExists } from "./filesystem-path-service.js";
-import {
-  classifyDirectoryKind,
-  detectDirectoryTech,
-  IGNORED_SCAN_DIRS,
-  listEntriesSafely,
-  MAX_NODES_PER_LAYER,
-  readPackageDeps,
-} from "./directory-tech-service.js";
+import { filesystemPathService } from "./filesystem-path-service.js";
+import { IGNORED_SCAN_DIRS, MAX_NODES_PER_LAYER } from "../model/directory-scan.js";
+import { directoryTechService } from "./directory-tech-service.js";
 
 interface MonorepoContainerDef {
   readonly dirName: string;
@@ -29,7 +23,7 @@ const MONOREPO_CONTAINER_DEFS: readonly MonorepoContainerDef[] = [
   { dirName: "libs", label: "Shared Libraries", kind: "domain" },
 ];
 
-export const scanMonorepoWorkspace = async (
+const scanMonorepoWorkspace = async (
   workspaceRoot: string,
   projectName: string,
 ): Promise<ArchitectureDiagramSpec | null> => {
@@ -40,10 +34,10 @@ export const scanMonorepoWorkspace = async (
 
   for (const container of MONOREPO_CONTAINER_DEFS) {
     const containerPath = path.join(workspaceRoot, container.dirName);
-    if (!(await pathExists(containerPath))) {
+    if (!(await filesystemPathService.pathExists(containerPath))) {
       continue;
     }
-    const memberEntries = (await listEntriesSafely(containerPath)).filter(
+    const memberEntries = (await directoryTechService.listEntriesSafely(containerPath)).filter(
       (entry) => entry.isDirectory() && !IGNORED_SCAN_DIRS.has(entry.name),
     );
     if (memberEntries.length === 0) {
@@ -56,9 +50,13 @@ export const scanMonorepoWorkspace = async (
       const memberDir = path.join(containerPath, member.name);
       const nodeId = `${container.dirName}-${member.name}`;
       const inferredKind =
-        container.dirName === "apps" ? classifyDirectoryKind(member.name) : container.kind;
-      const memberTech = await detectDirectoryTech(memberDir);
-      const hasMemberDockerfile = await pathExists(path.join(memberDir, "Dockerfile"));
+        container.dirName === "apps"
+          ? directoryTechService.classifyDirectoryKind(member.name)
+          : container.kind;
+      const memberTech = await directoryTechService.detectDirectoryTech(memberDir);
+      const hasMemberDockerfile = await filesystemPathService.pathExists(
+        path.join(memberDir, "Dockerfile"),
+      );
 
       nodes.push({
         id: nodeId,
@@ -69,7 +67,7 @@ export const scanMonorepoWorkspace = async (
         subtitle: hasMemberDockerfile ? "Docker" : undefined,
       });
 
-      const pkgInfo = await readPackageDeps(memberDir);
+      const pkgInfo = await directoryTechService.readPackageDeps(memberDir);
       if (pkgInfo !== null) {
         if (pkgInfo.packageName !== null) {
           packageNameToNodeId.set(pkgInfo.packageName, nodeId);
@@ -105,3 +103,14 @@ export const scanMonorepoWorkspace = async (
     edges,
   };
 };
+
+class MonorepoWorkspaceScannerService {
+  public scanMonorepoWorkspace(
+    workspaceRoot: string,
+    projectName: string,
+  ): Promise<ArchitectureDiagramSpec | null> {
+    return scanMonorepoWorkspace(workspaceRoot, projectName);
+  }
+}
+
+export const monorepoWorkspaceScannerService = new MonorepoWorkspaceScannerService();

@@ -62,6 +62,11 @@ const EXPECTED_CLI_OPTIONS_FILES: readonly string[] = [
 const PURE_KEBAB_FILENAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*\.ts$/;
 const FORBIDDEN_TYPES_FILENAME_PATTERN = /-types\.ts$/;
 const RUNTIME_CLASS_DECLARATION_PATTERN = /^\s*(?:export\s+)?(?:abstract\s+)?class\s+/m;
+const PRIVATE_SERVICE_CLASS_PATTERN = /^class\s+[A-Z][A-Za-z0-9]*Service\b/m;
+const EXPORTED_CLASS_PATTERN = /^export\s+(?:abstract\s+)?class\b/m;
+const SINGLETON_SERVICE_EXPORT_PATTERN =
+  /^export\s+const\s+[a-z][A-Za-z0-9]*Service\s*=\s*new\s+[A-Z][A-Za-z0-9]*Service\(\);$/m;
+const ANY_EXPORT_STATEMENT_PATTERN = /^export\s+/gm;
 const STANDALONE_FUNCTION_PATTERN = /^function\s+/m;
 const MANUAL_INDEX_LOOP_PATTERN = /for\s*\(\s*let\s+index\b/;
 const ABSTRACT_BASE_OPTIONS_PATTERN = /export\s+abstract\s+class\s+BaseCliOptions\b/;
@@ -359,6 +364,46 @@ void describe("Architectural & role-folder conformance (Hexagonal + model/reposi
         JS_HASH_PRIVATE_PATTERN.test(content),
         false,
         `${relPath} must use TypeScript private/protected modifiers instead of JS #private syntax`,
+      );
+    }
+  });
+
+  void it("hides stateless *-service.ts classes privately and exports only one singleton service object", async () => {
+    const allSourceFiles = await collectFilesRecursively(SRC_ROOT, ".ts");
+    const statelessServiceFiles = allSourceFiles.filter((filePath) => {
+      const baseName = path.basename(filePath);
+      return baseName.endsWith("-service.ts") || baseName === "xim-mcp-server.ts";
+    });
+    assert.ok(
+      statelessServiceFiles.length >= 29,
+      `Expected at least 29 stateless service files, found ${statelessServiceFiles.length}`,
+    );
+
+    for (const filePath of statelessServiceFiles) {
+      const content = await readFile(filePath, "utf8");
+      const relPath = path.relative(PACKAGE_ROOT, filePath);
+
+      assert.equal(
+        PRIVATE_SERVICE_CLASS_PATTERN.test(content),
+        true,
+        `${relPath} must define a private (non-exported) class <Name>Service`,
+      );
+      assert.equal(
+        EXPORTED_CLASS_PATTERN.test(content),
+        false,
+        `${relPath} must not export class directly; export only its singleton service object`,
+      );
+      assert.equal(
+        SINGLETON_SERVICE_EXPORT_PATTERN.test(content),
+        true,
+        `${relPath} must export 'export const <name>Service = new <Name>Service();'`,
+      );
+
+      const exportMatches = content.match(ANY_EXPORT_STATEMENT_PATTERN) ?? [];
+      assert.equal(
+        exportMatches.length,
+        1,
+        `${relPath} must have strictly 1 export statement (its singleton service object), found ${exportMatches.length}`,
       );
     }
   });

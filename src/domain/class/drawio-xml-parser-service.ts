@@ -1,4 +1,4 @@
-import { stripHtmlTagsToText, unescapeXmlAndHtml, unescapeXmlOnce } from "./xml-text-service.js";
+import { xmlTextService } from "./xml-text-service.js";
 import type {
   ArchitectureDiagramSpec,
   ArchitectureEdgeSpec,
@@ -6,8 +6,8 @@ import type {
   ArchitectureNodeKind,
   ArchitectureNodeSpec,
 } from "../model/architecture-diagram.js";
-import { parseNodeKind } from "./architecture-palette-service.js";
-import { inferTechSlugFromText, normalizeTechSlug } from "./architecture-tech-service.js";
+import { architecturePaletteService } from "./architecture-palette-service.js";
+import { architectureTechService } from "./architecture-tech-service.js";
 
 interface RawMxCell {
   readonly id: string;
@@ -79,15 +79,15 @@ const parseCellLabelAndSubtitle = (
   readonly label: string;
   readonly subtitle?: string;
 } => {
-  const decodedHtml = unescapeXmlOnce(rawXmlAttrValue);
+  const decodedHtml = xmlTextService.unescapeXmlOnce(rawXmlAttrValue);
   const subMatch = SUBTITLE_DIV_PATTERN.exec(decodedHtml);
   if (subMatch === null) {
-    return { label: stripHtmlTagsToText(decodedHtml) };
+    return { label: xmlTextService.stripHtmlTagsToText(decodedHtml) };
   }
 
-  const subtitleText = stripHtmlTagsToText(subMatch[1] ?? "");
+  const subtitleText = xmlTextService.stripHtmlTagsToText(subMatch[1] ?? "");
   const labelHtml = decodedHtml.replace(SUBTITLE_DIV_PATTERN, "");
-  const labelText = stripHtmlTagsToText(labelHtml);
+  const labelText = xmlTextService.stripHtmlTagsToText(labelHtml);
   return {
     label: labelText,
     subtitle: subtitleText.length > 0 ? subtitleText : undefined,
@@ -134,7 +134,7 @@ const parseRawMxCells = (rawXml: string): readonly RawMxCell[] => {
       cells.push({
         id,
         rawValue,
-        value: unescapeXmlAndHtml(rawValue),
+        value: xmlTextService.unescapeXmlAndHtml(rawValue),
         style: readXmlAttribute(attrs, "style"),
         parent: readXmlAttribute(attrs, "parent"),
         source: readXmlAttribute(attrs, "source"),
@@ -150,7 +150,7 @@ const parseRawMxCells = (rawXml: string): readonly RawMxCell[] => {
   return cells;
 };
 
-export const parseDrawioXml = (rawXml: string): ArchitectureDiagramSpec => {
+const parseDrawioXml = (rawXml: string): ArchitectureDiagramSpec => {
   if (!rawXml.includes("<mxfile") && !rawXml.includes("<mxGraphModel")) {
     throw new Error("Invalid draw.io XML: expected '<mxfile' or '<mxGraphModel'.");
   }
@@ -158,7 +158,8 @@ export const parseDrawioXml = (rawXml: string): ArchitectureDiagramSpec => {
   const diagramTagMatch = DIAGRAM_TAG_PATTERN.exec(rawXml);
   const titleAttr =
     diagramTagMatch !== null ? readXmlAttribute(diagramTagMatch[1] ?? "", "name") : "";
-  const title = titleAttr.length > 0 ? unescapeXmlAndHtml(titleAttr) : "Architecture";
+  const title =
+    titleAttr.length > 0 ? xmlTextService.unescapeXmlAndHtml(titleAttr) : "Architecture";
 
   const rawCells = parseRawMxCells(rawXml);
   const edgeIds = new Set(rawCells.filter((cell) => cell.isEdge).map((cell) => cell.id));
@@ -196,7 +197,9 @@ export const parseDrawioXml = (rawXml: string): ArchitectureDiagramSpec => {
     if (isSwimlane) {
       layerIds.add(cell.id);
       const label = cell.value.length > 0 ? cell.value : cell.id;
-      const explicitKind = parseNodeKind(readStyleProperty(cell.style, "ximKind"));
+      const explicitKind = architecturePaletteService.parseNodeKind(
+        readStyleProperty(cell.style, "ximKind"),
+      );
       layers.push({
         id: cell.id,
         label,
@@ -214,10 +217,16 @@ export const parseDrawioXml = (rawXml: string): ArchitectureDiagramSpec => {
     const { label: parsedLabel, subtitle } = parseCellLabelAndSubtitle(cell.rawValue);
     const label = parsedLabel.length > 0 ? parsedLabel : cell.id;
     const layerId = layerIds.has(cell.parent) ? cell.parent : undefined;
-    const explicitKind = parseNodeKind(readStyleProperty(cell.style, "ximKind"));
-    const explicitTech = normalizeTechSlug(readStyleProperty(cell.style, "ximTech"));
+    const explicitKind = architecturePaletteService.parseNodeKind(
+      readStyleProperty(cell.style, "ximKind"),
+    );
+    const explicitTech = architectureTechService.normalizeTechSlug(
+      readStyleProperty(cell.style, "ximTech"),
+    );
     const resolvedTech =
-      explicitTech ?? inferTechSlugFromText(label) ?? inferTechSlugFromText(subtitle ?? "");
+      explicitTech ??
+      architectureTechService.inferTechSlugFromText(label) ??
+      architectureTechService.inferTechSlugFromText(subtitle ?? "");
 
     nodes.push({
       id: cell.id,
@@ -249,7 +258,7 @@ export const parseDrawioXml = (rawXml: string): ArchitectureDiagramSpec => {
   return { title, layers, nodes, edges };
 };
 
-export class DrawioXmlParserService {
+class DrawioXmlParserService {
   public parseDrawioXml(rawXml: string): ArchitectureDiagramSpec {
     return parseDrawioXml(rawXml);
   }

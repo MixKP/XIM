@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 const DEFAULT_MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024;
 
-export class HttpJsonService {
+class HttpJsonService {
   public readJsonRequestBody(
     request: IncomingMessage,
     maxBytes: number = DEFAULT_MAX_REQUEST_BODY_BYTES,
@@ -70,17 +70,3 @@ export class HttpJsonService {
 }
 
 export const httpJsonService = new HttpJsonService();
-
-export const readJsonRequestBody = (
-  request: IncomingMessage,
-  maxBytes: number = DEFAULT_MAX_REQUEST_BODY_BYTES,
-): Promise<unknown> => httpJsonService.readJsonRequestBody(request, maxBytes);
-
-export const sendJsonResponse = (
-  response: ServerResponse,
-  statusCode: number,
-  payload: unknown,
-): void => httpJsonService.sendJsonResponse(response, statusCode, payload);
-
-export const openUrlInDefaultBrowser = (targetUrl: string): void =>
-  httpJsonService.openUrlInDefaultBrowser(targetUrl);

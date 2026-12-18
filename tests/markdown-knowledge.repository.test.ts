@@ -3,9 +3,9 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { parseKnowledgeMarkdown } from "../src/adapters/class/frontmatter-parser-service.js";
+import { frontmatterParserService } from "../src/adapters/class/frontmatter-parser-service.js";
 import { MarkdownKnowledgeRepository } from "../src/adapters/repository/markdown-knowledge-repository.js";
-import { isKnowledgeCategory } from "../src/domain/class/knowledge-service.js";
+import { knowledgeService } from "../src/domain/class/knowledge-service.js";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
@@ -27,7 +27,7 @@ void describe("MarkdownKnowledgeRepository", () => {
     assert.ok(coreSummaries.some((summary) => summary.slug === "tdd-and-testing"));
     assert.ok(coreSummaries.some((summary) => summary.slug === "requirements-and-sdlc"));
 
-    assert.equal(isKnowledgeCategory("testing"), true);
+    assert.equal(knowledgeService.isKnowledgeCategory("testing"), true);
     const testingSummaries = await repository.findSummaries({ category: "testing" });
     assert.equal(testingSummaries.length, 1);
     assert.equal(testingSummaries[0]?.slug, "tdd-and-testing");
@@ -386,7 +386,10 @@ void describe("MarkdownKnowledgeRepository", () => {
       "# Custom YAML Guide",
     ].join("\n");
 
-    const parsed = parseKnowledgeMarkdown(rawMarkdown, "custom-yaml-guide");
+    const parsed = frontmatterParserService.parseKnowledgeMarkdown(
+      rawMarkdown,
+      "custom-yaml-guide",
+    );
     assert.equal(parsed.title, "Custom YAML Guide");
     assert.deepEqual(parsed.tags, ["clean, architecture", "gof, patterns", "plain"]);
     assert.equal(parsed.summary, "Multi-line summary describing custom engineering guardrails.");
@@ -418,7 +421,10 @@ void describe("MarkdownKnowledgeRepository", () => {
       "# Body",
     ].join("\n");
 
-    const parsedBlockTags = parseKnowledgeMarkdown(blockTagsMarkdown, "block-tags");
+    const parsedBlockTags = frontmatterParserService.parseKnowledgeMarkdown(
+      blockTagsMarkdown,
+      "block-tags",
+    );
     assert.deepEqual(parsedBlockTags.tags, ["alpha", "beta"]);
   });
 });

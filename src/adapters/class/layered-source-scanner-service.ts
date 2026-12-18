@@ -6,17 +6,13 @@ import type {
   ArchitectureLayerSpec,
   ArchitectureNodeSpec,
 } from "../../domain/model/architecture-diagram.js";
-import { pathExists } from "./filesystem-path-service.js";
+import { filesystemPathService } from "./filesystem-path-service.js";
 import {
-  classifyDirectoryKind,
-  collectSourceFiles,
   IGNORED_SCAN_DIRS,
-  listEntriesSafely,
   MAX_NODES_PER_LAYER,
-  readTextIfExists,
   SOURCE_FILE_PATTERN,
-  toDisplayLabel,
-} from "./directory-tech-service.js";
+} from "../model/directory-scan.js";
+import { directoryTechService } from "./directory-tech-service.js";
 
 const JS_FILE_EXTENSION_PATTERN = /\.(?:ts|tsx|js|jsx|mjs)$/i;
 const JS_IMPORT_PATTERN = /(?:from\s+["']([^"']+)["']|import\s+["']([^"']+)["'])/g;
@@ -27,10 +23,10 @@ const MAX_JAVA_PACKAGE_DEPTH = 5;
 
 const resolveSourceRoot = async (workspaceRoot: string): Promise<string | null> => {
   const javaMainRoot = path.join(workspaceRoot, "src", "main", "java");
-  if (await pathExists(javaMainRoot)) {
+  if (await filesystemPathService.pathExists(javaMainRoot)) {
     let current = javaMainRoot;
     for (let depth = 0; depth < MAX_JAVA_PACKAGE_DEPTH; depth += 1) {
-      const entries = (await listEntriesSafely(current)).filter(
+      const entries = (await directoryTechService.listEntriesSafely(current)).filter(
         (entry) => entry.isDirectory() && !IGNORED_SCAN_DIRS.has(entry.name),
       );
       if (entries.length === 1 && entries[0] !== undefined) {
@@ -43,7 +39,7 @@ const resolveSourceRoot = async (workspaceRoot: string): Promise<string | null> 
   }
 
   const srcRoot = path.join(workspaceRoot, "src");
-  if (await pathExists(srcRoot)) {
+  if (await filesystemPathService.pathExists(srcRoot)) {
     return srcRoot;
   }
 
@@ -157,7 +153,7 @@ const extractPolyglotFileEdges = (
   }
 };
 
-export const scanLayeredSrcWorkspace = async (
+const scanLayeredSrcWorkspace = async (
   workspaceRoot: string,
   projectName: string,
   rootTech?: ArchitectureTechSlug,
@@ -167,7 +163,7 @@ export const scanLayeredSrcWorkspace = async (
     return null;
   }
 
-  const srcEntries = await listEntriesSafely(srcRoot);
+  const srcEntries = await directoryTechService.listEntriesSafely(srcRoot);
   const layerDirs = srcEntries.filter(
     (entry) => entry.isDirectory() && !IGNORED_SCAN_DIRS.has(entry.name),
   );
@@ -182,15 +178,15 @@ export const scanLayeredSrcWorkspace = async (
   const layerNameToFirstNodeId = new Map<string, string>();
 
   for (const layerDir of layerDirs) {
-    const layerKind = classifyDirectoryKind(layerDir.name);
+    const layerKind = directoryTechService.classifyDirectoryKind(layerDir.name);
     const layerPath = path.join(srcRoot, layerDir.name);
     layers.push({
       id: layerDir.name,
-      label: toDisplayLabel(layerDir.name),
+      label: directoryTechService.toDisplayLabel(layerDir.name),
       kind: layerKind,
     });
 
-    const children = await listEntriesSafely(layerPath);
+    const children = await directoryTechService.listEntriesSafely(layerPath);
     const representativeItems = children
       .filter(
         (entry) =>
@@ -209,13 +205,15 @@ export const scanLayeredSrcWorkspace = async (
 
       nodes.push({
         id: nodeId,
-        label: toDisplayLabel(item.name),
+        label: directoryTechService.toDisplayLabel(item.name),
         layerId: layerDir.name,
         kind: layerKind,
         tech: rootTech,
       });
 
-      const itemFiles = item.isDirectory() ? await collectSourceFiles(itemPath, 2) : [itemPath];
+      const itemFiles = item.isDirectory()
+        ? await directoryTechService.collectSourceFiles(itemPath, 2)
+        : [itemPath];
       nodeFilesMap.set(nodeId, itemFiles);
       for (const filePath of itemFiles) {
         fileToNodeId.set(path.resolve(filePath), nodeId);
@@ -232,7 +230,7 @@ export const scanLayeredSrcWorkspace = async (
 
   for (const [fromNodeId, files] of nodeFilesMap.entries()) {
     for (const filePath of files) {
-      const rawContent = await readTextIfExists(filePath);
+      const rawContent = await directoryTechService.readTextIfExists(filePath);
       if (rawContent !== null) {
         extractPolyglotFileEdges(
           filePath,
@@ -254,3 +252,15 @@ export const scanLayeredSrcWorkspace = async (
     edges,
   };
 };
+
+class LayeredSourceScannerService {
+  public scanLayeredSrcWorkspace(
+    workspaceRoot: string,
+    projectName: string,
+    rootTech?: ArchitectureTechSlug,
+  ): Promise<ArchitectureDiagramSpec | null> {
+    return scanLayeredSrcWorkspace(workspaceRoot, projectName, rootTech);
+  }
+}
+
+export const layeredSourceScannerService = new LayeredSourceScannerService();

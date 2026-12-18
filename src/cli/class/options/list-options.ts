@@ -1,4 +1,4 @@
-import { isKnowledgeCategory } from "../../../domain/class/knowledge-service.js";
+import { knowledgeService } from "../../../domain/class/knowledge-service.js";
 import { KNOWLEDGE_CATEGORIES, type KnowledgeCategory } from "../../../domain/model/knowledge.js";
 import type { CliArgScanner } from "../cli-arg-scanner.js";
 import { BaseCliOptions } from "./base-cli-options.js";
@@ -42,7 +42,7 @@ export class ListOptions extends BaseCliOptions {
   }
 
   public setCategory(category: string | undefined): void {
-    if (category !== undefined && !isKnowledgeCategory(category)) {
+    if (category !== undefined && !knowledgeService.isKnowledgeCategory(category)) {
       throw new Error(`--category must be one of: ${KNOWLEDGE_CATEGORIES.join(", ")}`);
     }
     this.category = category;

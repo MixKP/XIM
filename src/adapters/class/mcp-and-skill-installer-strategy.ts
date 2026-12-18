@@ -2,11 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { ClientInstallerStrategy } from "../../domain/interface/client-installer-strategy.js";
 import type { InstallContext, InstallResult } from "../../domain/model/client-installer.js";
-import {
-  isPlainRecord,
-  readValidatedJsonObject,
-  resolveUserPath,
-} from "./filesystem-path-service.js";
+import { filesystemPathService } from "./filesystem-path-service.js";
 
 const mergeMcpServerEntry = (
   existingConfig: Record<string, unknown>,
@@ -14,7 +10,9 @@ const mergeMcpServerEntry = (
   mcpEntry: InstallContext["mcpEntry"],
 ): Record<string, unknown> => {
   const existingServersRaw = existingConfig["mcpServers"];
-  const existingServers = isPlainRecord(existingServersRaw) ? existingServersRaw : {};
+  const existingServers = filesystemPathService.isPlainRecord(existingServersRaw)
+    ? existingServersRaw
+    : {};
 
   return {
     ...existingConfig,
@@ -36,19 +34,23 @@ export class McpAndSkillInstallerStrategy implements ClientInstallerStrategy {
       );
     }
 
-    const resolvedMcpPath = resolveUserPath(
+    const resolvedMcpPath = filesystemPathService.resolveUserPath(
       scopedConfig.mcpConfigPath,
       context.workspaceRoot,
       context.homeDir,
     );
     const resolvedSkillPath = path.join(
-      resolveUserPath(scopedConfig.skillDir, context.workspaceRoot, context.homeDir),
+      filesystemPathService.resolveUserPath(
+        scopedConfig.skillDir,
+        context.workspaceRoot,
+        context.homeDir,
+      ),
       context.serverName,
       "SKILL.md",
     );
 
     if (!context.isDryRun) {
-      const existingConfig = await readValidatedJsonObject(resolvedMcpPath);
+      const existingConfig = await filesystemPathService.readValidatedJsonObject(resolvedMcpPath);
       const updatedConfig = mergeMcpServerEntry(
         existingConfig,
         context.serverName,

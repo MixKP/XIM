@@ -6,10 +6,7 @@ import { describe, it } from "node:test";
 import { AntigravityPluginInstallerStrategy } from "../src/adapters/class/antigravity-plugin-installer-strategy.js";
 import { ClientInstallerRegistry } from "../src/adapters/class/client-installer-registry.js";
 import { McpAndSkillInstallerStrategy } from "../src/adapters/class/mcp-and-skill-installer-strategy.js";
-import {
-  isPlainRecord,
-  readValidatedJsonObject,
-} from "../src/adapters/class/filesystem-path-service.js";
+import { filesystemPathService } from "../src/adapters/class/filesystem-path-service.js";
 import { JsonConfigLoader } from "../src/adapters/repository/json-config-loader.js";
 import { InitCommand } from "../src/cli/class/commands/init-command.js";
 
@@ -88,9 +85,9 @@ void describe("InitCommand", () => {
       assert.equal(await exists(pluginManifestPath), true);
       assert.equal(await exists(pluginSkillPath), true);
 
-      const mergedMcpJson = await readValidatedJsonObject(existingMcpPath);
+      const mergedMcpJson = await filesystemPathService.readValidatedJsonObject(existingMcpPath);
       const serversRaw = mergedMcpJson["mcpServers"];
-      assert.ok(isPlainRecord(serversRaw));
+      assert.ok(filesystemPathService.isPlainRecord(serversRaw));
       assert.ok(serversRaw["ui-skills"]);
       assert.ok(serversRaw["xim"]);
 
@@ -144,11 +141,13 @@ void describe("InitCommand", () => {
       ]);
       assert.equal(exitCode, 0);
 
-      const claudeMcpJson = await readValidatedJsonObject(path.join(tempWorkspace, ".mcp.json"));
+      const claudeMcpJson = await filesystemPathService.readValidatedJsonObject(
+        path.join(tempWorkspace, ".mcp.json"),
+      );
       const claudeServers = claudeMcpJson["mcpServers"];
-      assert.ok(isPlainRecord(claudeServers));
+      assert.ok(filesystemPathService.isPlainRecord(claudeServers));
       const ximEntry = claudeServers["xim"];
-      assert.ok(isPlainRecord(ximEntry));
+      assert.ok(filesystemPathService.isPlainRecord(ximEntry));
       assert.equal(ximEntry["command"], "npx");
       assert.deepEqual(ximEntry["args"], ["-y", "xim", "mcp"]);
 

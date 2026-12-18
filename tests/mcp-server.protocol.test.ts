@@ -11,12 +11,9 @@ import { GitDiffVerifier } from "../src/adapters/class/git-diff-verifier.js";
 import { ManifestProjectStackDetector } from "../src/adapters/class/manifest-project-stack-detector.js";
 import { MarkdownKnowledgeRepository } from "../src/adapters/repository/markdown-knowledge-repository.js";
 import { CliProjectScaffolder } from "../src/adapters/class/cli-project-scaffolder.js";
-import { createDefaultScaffoldPresetRegistry } from "../src/adapters/class/scaffold-preset-registry.js";
-import { isPlainRecord } from "../src/adapters/class/filesystem-path-service.js";
-import {
-  createDefaultXimConfig,
-  JsonConfigLoader,
-} from "../src/adapters/repository/json-config-loader.js";
+import { ScaffoldPresetRegistry } from "../src/adapters/class/scaffold-preset-registry.js";
+import { filesystemPathService } from "../src/adapters/class/filesystem-path-service.js";
+import { JsonConfigLoader } from "../src/adapters/repository/json-config-loader.js";
 import type { XimConfig } from "../src/domain/model/setup-config.js";
 import { XIM_VERSION } from "../src/domain/model/version.js";
 import { CreateCommitTool } from "../src/mcp/class/tools/create-commit-tool.js";
@@ -30,7 +27,7 @@ import { ReadArchitectureTool } from "../src/mcp/class/tools/read-architecture-t
 import { RecommendPatternTool } from "../src/mcp/class/tools/recommend-pattern-tool.js";
 import { ScaffoldProjectTool } from "../src/mcp/class/tools/scaffold-project-tool.js";
 import { VerifyChangesTool } from "../src/mcp/class/tools/verify-changes-tool.js";
-import { createXimMcpServer } from "../src/mcp/class/xim-mcp-server.js";
+import { ximMcpServerService } from "../src/mcp/class/xim-mcp-server.js";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -39,7 +36,7 @@ function extractFirstTextContent(content: unknown): string {
     return "";
   }
   const firstItem: unknown = content[0];
-  if (isPlainRecord(firstItem) && typeof firstItem["text"] === "string") {
+  if (filesystemPathService.isPlainRecord(firstItem) && typeof firstItem["text"] === "string") {
     return firstItem["text"];
   }
   return "";
@@ -49,11 +46,11 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
   void it("exposes annotated tools, playbook resources, workflow prompts, and matches package.json version", async () => {
     const rawPackageJson = await readFile(path.join(PACKAGE_ROOT, "package.json"), "utf8");
     const parsedPackageJson: unknown = JSON.parse(rawPackageJson);
-    assert.ok(isPlainRecord(parsedPackageJson));
+    assert.ok(filesystemPathService.isPlainRecord(parsedPackageJson));
     assert.equal(parsedPackageJson["version"], XIM_VERSION);
 
     const configLoader = new JsonConfigLoader(PACKAGE_ROOT);
-    const config = createDefaultXimConfig(PACKAGE_ROOT);
+    const config = JsonConfigLoader.createDefaultConfig(PACKAGE_ROOT);
     const createRepo = (loadedConfig: XimConfig): MarkdownKnowledgeRepository =>
       new MarkdownKnowledgeRepository(
         loadedConfig.knowledgeDirs,
@@ -67,7 +64,7 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
     const architectureStudio = new HttpArchitectureStudioLauncher(architectureRepository);
     const scaffolder = new CliProjectScaffolder(
       config.gitWorkflow,
-      createDefaultScaffoldPresetRegistry(),
+      ScaffoldPresetRegistry.createDefault(),
     );
 
     const tools = [
@@ -84,7 +81,7 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
       new ScaffoldProjectTool(scaffolder),
     ];
 
-    const server = createXimMcpServer(config, tools, { repository });
+    const server = ximMcpServerService.createXimMcpServer(config, tools, { repository });
     const client = new Client({ name: "xim-test-client", version: "1.0.0" });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
 

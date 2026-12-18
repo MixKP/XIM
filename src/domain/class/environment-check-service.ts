@@ -1,6 +1,6 @@
 import type { EnvironmentAuditResult } from "../model/environment-check.js";
 
-export class EnvironmentCheckService {
+class EnvironmentCheckService {
   public formatEnvironmentAuditReport(audit: EnvironmentAuditResult): string {
     const lines: string[] = ["Checking required packages & tools..."];
 
@@ -30,6 +30,3 @@ export class EnvironmentCheckService {
 }
 
 export const environmentCheckService = new EnvironmentCheckService();
-
-export const formatEnvironmentAuditReport = (audit: EnvironmentAuditResult): string =>
-  environmentCheckService.formatEnvironmentAuditReport(audit);

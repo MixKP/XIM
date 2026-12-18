@@ -1,8 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { resolvePlaybookSlugAlias } from "../../../domain/class/knowledge-service.js";
+import { knowledgeService } from "../../../domain/class/knowledge-service.js";
 import type { KnowledgeRepository } from "../../../domain/repository/knowledge-repository.js";
-import { extractMarkdownSections } from "../../../domain/class/markdown-section-service.js";
+import { markdownSectionService } from "../../../domain/class/markdown-section-service.js";
 import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";
 
@@ -79,7 +79,10 @@ export class GetKnowledgeTool implements McpTool {
     const foundSlugSet = new Set(entries.map((entry) => entry.slug.toLowerCase()));
     const missingSlugs = requestedSlugs.filter((slug) => {
       const lower = slug.trim().toLowerCase();
-      return !foundSlugSet.has(lower) && !foundSlugSet.has(resolvePlaybookSlugAlias(lower));
+      return (
+        !foundSlugSet.has(lower) &&
+        !foundSlugSet.has(knowledgeService.resolvePlaybookSlugAlias(lower))
+      );
     });
 
     if (entries.length === 0) {
@@ -104,7 +107,10 @@ export class GetKnowledgeTool implements McpTool {
 
     const sections = entries.map((entry) => {
       if (hasSectionFilters && !shouldIncludeFrontmatter) {
-        const extracted = extractMarkdownSections(entry.content, sectionFilters);
+        const extracted = markdownSectionService.extractMarkdownSections(
+          entry.content,
+          sectionFilters,
+        );
         if (extracted.matchedMarkdown.length > 0) {
           return `<!-- playbook: ${entry.slug} (${entry.category}) [sections: ${extracted.matchedHeadings.join(", ")}] -->\n${extracted.matchedMarkdown}`;
         }

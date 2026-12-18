@@ -1,5 +1,5 @@
 import { COMMIT_TYPES, type CommitType } from "../../../domain/model/git-commit.js";
-import { parseHumanCommitInput } from "../../../domain/class/git-commit-service.js";
+import { gitCommitService } from "../../../domain/class/git-commit-service.js";
 import type { CliArgScanner } from "../cli-arg-scanner.js";
 import { BaseCliOptions } from "./base-cli-options.js";
 
@@ -173,7 +173,7 @@ export class CommitOptions extends BaseCliOptions {
   }
 
   protected override finalize(): void {
-    const parsedHeader = parseHumanCommitInput(
+    const parsedHeader = gitCommitService.parseHumanCommitInput(
       this.positionalTokens,
       this.explicitType,
       this.scope,

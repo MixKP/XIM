@@ -1,11 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import {
-  buildFullStackScaffoldPlan,
-  formatScaffoldReceipt,
-  resolveBackendChoice,
-  resolveFrontendChoice,
-} from "../../../domain/class/project-scaffold-service.js";
+import { projectScaffoldService } from "../../../domain/class/project-scaffold-service.js";
 import type { ProjectScaffolder } from "../../../domain/interface/project-scaffolder.js";
 import {
   PACKAGE_MANAGERS,
@@ -147,19 +142,23 @@ export class ScaffoldProjectTool implements McpTool {
 
       if (input.frontend !== undefined && input.backend !== undefined) {
         const layout: FullStackLayout = topology === "multi-repo" ? "multi-repo" : "monorepo";
-        const plan = buildFullStackScaffoldPlan(input.frontend, input.backend, layout);
+        const plan = projectScaffoldService.buildFullStackScaffoldPlan(
+          input.frontend,
+          input.backend,
+          layout,
+        );
         topology = plan.topology;
         preset = plan.preset;
         members = plan.members;
       } else if (input.frontend !== undefined) {
-        const feChoice = resolveFrontendChoice(input.frontend);
+        const feChoice = projectScaffoldService.resolveFrontendChoice(input.frontend);
         if (feChoice === null) {
           throw new Error(`Unknown frontend framework '${input.frontend}'.`);
         }
         preset = feChoice.preset;
         template = template ?? feChoice.template;
       } else if (input.backend !== undefined) {
-        const beChoice = resolveBackendChoice(input.backend);
+        const beChoice = projectScaffoldService.resolveBackendChoice(input.backend);
         if (beChoice === null) {
           throw new Error(`Unknown backend framework '${input.backend}'.`);
         }
@@ -182,7 +181,7 @@ export class ScaffoldProjectTool implements McpTool {
       });
 
       return {
-        content: [{ type: "text", text: formatScaffoldReceipt(outcome) }],
+        content: [{ type: "text", text: projectScaffoldService.formatScaffoldReceipt(outcome) }],
       };
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);

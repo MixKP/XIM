@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { ManifestProjectStackDetector } from "../src/adapters/class/manifest-project-stack-detector.js";
 import { MarkdownKnowledgeRepository } from "../src/adapters/repository/markdown-knowledge-repository.js";
-import { extractMarkdownSections } from "../src/domain/class/markdown-section-service.js";
+import { markdownSectionService } from "../src/domain/class/markdown-section-service.js";
 import { GetKnowledgeTool } from "../src/mcp/class/tools/get-knowledge-tool.js";
 import { ListKnowledgeTool } from "../src/mcp/class/tools/list-knowledge-tool.js";
 import { RecommendPatternTool } from "../src/mcp/class/tools/recommend-pattern-tool.js";
@@ -288,7 +288,9 @@ void describe("xim MCP tools", () => {
       "## Second Section",
       "Body text.",
     ].join("\n");
-    const extracted = extractMarkdownSections(fencedSample, ["Fake Heading"]);
+    const extracted = markdownSectionService.extractMarkdownSections(fencedSample, [
+      "Fake Heading",
+    ]);
     assert.equal(extracted.matchedMarkdown, "");
     assert.deepEqual(extracted.availableHeadings, ["Real Section", "Second Section"]);
   });

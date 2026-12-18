@@ -36,7 +36,7 @@ const SUPPRESSION_PATTERNS: readonly RegExp[] = [
 const I_PREFIXED_INTERFACE_PATTERN = /^\s*(?:export\s+)?interface\s+I[A-Z][A-Za-z0-9]*/;
 const UNSAFE_ANY_OR_ASSERTION_PATTERN = /(?::\s*any\b|\bas\s+(?!const\b)[A-Z][A-Za-z0-9_]*)/;
 
-export class ChangeVerificationService {
+class ChangeVerificationService {
   public analyzeChangedFilePath(filePath: string): readonly ChangeViolation[] {
     const violations: ChangeViolation[] = [];
     const baseName = pathTextService.extractPathBaseName(filePath);
@@ -239,19 +239,3 @@ export class ChangeVerificationService {
 }
 
 export const changeVerificationService = new ChangeVerificationService();
-
-export const analyzeChangedFilePath = (filePath: string): readonly ChangeViolation[] =>
-  changeVerificationService.analyzeChangedFilePath(filePath);
-
-export const analyzeAddedCodeLine = (
-  filePath: string,
-  lineNumber: number,
-  lineContent: string,
-): readonly ChangeViolation[] =>
-  changeVerificationService.analyzeAddedCodeLine(filePath, lineNumber, lineContent);
-
-export const hasErrorSeverityViolations = (outcome: VerifyChangesOutcome): boolean =>
-  changeVerificationService.hasErrorSeverityViolations(outcome);
-
-export const formatVerificationReceipt = (outcome: VerifyChangesOutcome): string =>
-  changeVerificationService.formatVerificationReceipt(outcome);

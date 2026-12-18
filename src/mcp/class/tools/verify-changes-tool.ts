@@ -1,9 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import {
-  formatVerificationReceipt,
-  hasErrorSeverityViolations,
-} from "../../../domain/class/change-verification-service.js";
+import { changeVerificationService } from "../../../domain/class/change-verification-service.js";
 import type { ChangeVerifier } from "../../../domain/interface/change-verifier.js";
 import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";
@@ -55,8 +52,8 @@ export class VerifyChangesTool implements McpTool {
         shouldCheckStagedOnly: input.shouldCheckStagedOnly ?? false,
       });
 
-      const receipt = formatVerificationReceipt(outcome);
-      if (hasErrorSeverityViolations(outcome)) {
+      const receipt = changeVerificationService.formatVerificationReceipt(outcome);
+      if (changeVerificationService.hasErrorSeverityViolations(outcome)) {
         return {
           isError: true,
           content: [{ type: "text", text: receipt }],

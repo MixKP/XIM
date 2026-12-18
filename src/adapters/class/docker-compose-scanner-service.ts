@@ -1,15 +1,13 @@
 import path from "node:path";
-import {
-  getArchitectureTechVisual,
-  inferTechSlugFromText,
-} from "../../domain/class/architecture-tech-service.js";
+import { architectureTechService } from "../../domain/class/architecture-tech-service.js";
+import { MAX_NODES_PER_LAYER } from "../model/directory-scan.js";
 import type {
   ArchitectureDiagramSpec,
   ArchitectureLayerSpec,
   ArchitectureNodeSpec,
 } from "../../domain/model/architecture-diagram.js";
-import { pathExists } from "./filesystem-path-service.js";
-import { MAX_NODES_PER_LAYER, readTextIfExists, toDisplayLabel } from "./directory-tech-service.js";
+import { filesystemPathService } from "./filesystem-path-service.js";
+import { directoryTechService } from "./directory-tech-service.js";
 
 interface ComposeServiceEntry {
   readonly name: string;
@@ -53,7 +51,7 @@ const pushCompletedDraft = (
   }
 };
 
-export const parseDockerComposeServices = (rawYaml: string): readonly ComposeServiceEntry[] => {
+const parseDockerComposeServices = (rawYaml: string): readonly ComposeServiceEntry[] => {
   const lines = rawYaml.split(/\r?\n/);
   const services: ComposeServiceEntry[] = [];
   let isInsideServices = false;
@@ -99,7 +97,7 @@ export const parseDockerComposeServices = (rawYaml: string): readonly ComposeSer
   return services;
 };
 
-export const appendDockerInfraLayer = async (
+const appendDockerInfraLayer = async (
   workspaceRoot: string,
   projectName: string,
   baseSpec: ArchitectureDiagramSpec,
@@ -107,12 +105,14 @@ export const appendDockerInfraLayer = async (
   const infraNodes: ArchitectureNodeSpec[] = [];
   const existingNodeIds = new Set(baseSpec.nodes.map((node) => node.id));
 
-  const hasRootDockerfile = await pathExists(path.join(workspaceRoot, "Dockerfile"));
+  const hasRootDockerfile = await filesystemPathService.pathExists(
+    path.join(workspaceRoot, "Dockerfile"),
+  );
   if (hasRootDockerfile && !existingNodeIds.has(ROOT_CONTAINER_NODE_ID)) {
     existingNodeIds.add(ROOT_CONTAINER_NODE_ID);
     infraNodes.push({
       id: ROOT_CONTAINER_NODE_ID,
-      label: `${toDisplayLabel(projectName)} Container`,
+      label: `${directoryTechService.toDisplayLabel(projectName)} Container`,
       layerId: INFRA_LAYER_ID,
       kind: "infra",
       tech: "docker",
@@ -121,7 +121,9 @@ export const appendDockerInfraLayer = async (
   }
 
   for (const composeFileName of COMPOSE_FILE_NAMES) {
-    const composeContent = await readTextIfExists(path.join(workspaceRoot, composeFileName));
+    const composeContent = await directoryTechService.readTextIfExists(
+      path.join(workspaceRoot, composeFileName),
+    );
     if (composeContent === null) {
       continue;
     }
@@ -134,10 +136,13 @@ export const appendDockerInfraLayer = async (
       existingNodeIds.add(candidateId);
 
       const inferredTech =
-        inferTechSlugFromText(`${service.image ?? ""} ${service.name}`) ?? "docker";
-      const visual = getArchitectureTechVisual(inferredTech);
+        architectureTechService.inferTechSlugFromText(`${service.image ?? ""} ${service.name}`) ??
+        "docker";
+      const visual = architectureTechService.getArchitectureTechVisual(inferredTech);
       const displayLabel =
-        inferredTech !== "docker" ? visual.displayName : toDisplayLabel(service.name);
+        inferredTech !== "docker"
+          ? visual.displayName
+          : directoryTechService.toDisplayLabel(service.name);
 
       infraNodes.push({
         id: candidateId,
@@ -167,3 +172,19 @@ export const appendDockerInfraLayer = async (
     edges: [...baseSpec.edges],
   };
 };
+
+class DockerComposeScannerService {
+  public parseDockerComposeServices(rawYaml: string): readonly ComposeServiceEntry[] {
+    return parseDockerComposeServices(rawYaml);
+  }
+
+  public appendDockerInfraLayer(
+    workspaceRoot: string,
+    projectName: string,
+    baseSpec: ArchitectureDiagramSpec,
+  ): Promise<ArchitectureDiagramSpec> {
+    return appendDockerInfraLayer(workspaceRoot, projectName, baseSpec);
+  }
+}
+
+export const dockerComposeScannerService = new DockerComposeScannerService();
