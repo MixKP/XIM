@@ -15,13 +15,13 @@ Follow this minimal-token workflow before bootstrapping, designing, implementing
 
 When creating a brand-new project, full-stack workspace, monorepo, monorepo member, or multi-repo workspace, **never hand-write framework boilerplate** (`package.json`, `vite.config.ts`, `tsconfig.json`, `angular.json`, `pom.xml`, `Cargo.toml`) from memory. Call **`xim_scaffold_project`** once (single preset: `vite`, `nextjs`, `angular`, `nestjs`, `hono`, `pnpm-monorepo`, `turborepo`, `ts-clean`, `spring-boot`, `python-uv`, `go-mod`, `rust-cargo`; or full-stack `members` combining frontend + backend) to delegate to official non-interactive CLIs and initialize Day-0 `main -> dev` Git topology cleanly.
 
-## 1. Visual System Design & Human Approval Gate (`xim arch`)
+## 1. Validate Requirements, NFRs & Visual System Design (`requirements-and-sdlc` & `xim arch`)
 
-For new systems, multi-service setups, or major architectural changes, **draw the multi-layer architecture before coding**:
+Before writing code, confirm you are building an engineered **Software Product** rather than a throwaway script:
 
-1. Call **`xim_design_architecture`** with structured layers (`frontend`, `gateway`, `api`, `domain`, `queue`, `cache`, `database`, `adapter`, `infra`) and explicit `tech` SVG logo slugs (`docker`, `kubernetes`, `go`, `rust`, `python`, `java`, `typescript`, `nodejs`, `react`, `nextjs`, `vue`, `angular`, `nestjs`, `spring-boot`, `fastapi`, `hono`, `postgresql`, `mysql`, `mongodb`, `redis`, `kafka`, `rabbitmq`, `nginx`, `graphql`, `grpc`, `s3`, `auth`) to generate `docs/architecture.drawio`.
-2. Present the diagram and wait for the human to review or edit it live via **`xim arch`** (or `shouldOpenStudio: true`).
-3. Call **`xim_read_architecture`** to read back the human-approved layers, components, connections, and Clean Architecture boundary warnings before writing code.
+1. **Requirements & NFR Gate (`requirements-and-sdlc`):** Run a quick TELOS check, eliminate ambiguity (never silently invent business rules), verify applicable **Non-Functional Requirements** (Security, Reliability/Idempotency, Performance/Payload Bounds, Observability, Portability), and define objective **`Given-When-Then` Acceptance Criteria** paired via V-Model to automated tests.
+2. **Visual System Design (`xim arch`):** For new systems, multi-service setups, or major architectural changes, call **`xim_design_architecture`** with structured layers (`frontend`, `gateway`, `api`, `domain`, `queue`, `cache`, `database`, `adapter`, `infra`) and explicit `tech` SVG logo slugs (`docker`, `kubernetes`, `go`, `rust`, `python`, `java`, `typescript`, `nodejs`, `react`, `nextjs`, `vue`, `angular`, `nestjs`, `spring-boot`, `fastapi`, `hono`, `postgresql`, `mysql`, `mongodb`, `redis`, `kafka`, `rabbitmq`, `nginx`, `graphql`, `grpc`, `s3`, `auth`) to generate `docs/architecture.drawio`.
+3. **Human Approval Gate:** Present the diagram and wait for the human to review or edit it live via **`xim arch`** (or `shouldOpenStudio: true`), then call **`xim_read_architecture`** to read back the human-approved layers, components, connections, and Clean Architecture boundary warnings before coding.
 
 ## 2. Resolve Stack, Architecture & Patterns in One Call
 
