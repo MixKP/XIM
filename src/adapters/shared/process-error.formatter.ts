@@ -7,10 +7,10 @@ export interface FormatProcessOutputErrorOptions {
 
 const DEFAULT_MAX_ERROR_LINES = 20;
 
-export function formatProcessOutputError(
+export const formatProcessOutputError = (
   error: unknown,
   options: FormatProcessOutputErrorOptions = {},
-): string {
+): string => {
   const maxLines = options.maxLines ?? DEFAULT_MAX_ERROR_LINES;
   const noiseLinePattern = options.noiseLinePattern;
   const stderr = isPlainRecord(error) && typeof error["stderr"] === "string" ? error["stderr"] : "";
@@ -27,4 +27,4 @@ export function formatProcessOutputError(
     return combined.slice(-maxLines).join("\n");
   }
   return error instanceof Error ? error.message : String(error);
-}
+};

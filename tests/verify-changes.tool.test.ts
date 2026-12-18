@@ -120,4 +120,69 @@ void describe("VerifyChangesTool (xim_verify_changes)", () => {
       await rm(repoDir, { recursive: true, force: true });
     }
   });
+
+  void it("detects hexagonal boundary violations across Core Domain, Inbound CLI/MCP, and Outbound Adapters", async () => {
+    const repoDir = await createTempRepoWithMainAndDev();
+    try {
+      await mkdir(path.join(repoDir, "src", "domain", "orders"), { recursive: true });
+      await mkdir(path.join(repoDir, "src", "mcp", "tools"), { recursive: true });
+      await mkdir(path.join(repoDir, "src", "adapters", "orders"), { recursive: true });
+
+      await writeFile(
+        path.join(repoDir, "src", "domain", "orders", "bad-domain.ts"),
+        [
+          'import { readFile } from "node:fs/promises";',
+          'import { repo } from "../../adapters/orders/repo.js";',
+          "export const leaked = [readFile, repo];",
+        ].join("\n"),
+        "utf8",
+      );
+      await writeFile(
+        path.join(repoDir, "src", "cli", "leak-mcp.command.ts"),
+        ['import { tool } from "../mcp/tools/demo.tool.js";', "export const leaked = tool;"].join(
+          "\n",
+        ),
+        "utf8",
+      );
+      await writeFile(
+        path.join(repoDir, "src", "mcp", "tools", "bad-mcp.tool.ts"),
+        [
+          'import { adapter } from "../../adapters/orders/repo.js";',
+          'import { cli } from "../../cli/cli-router.js";',
+          "export const leaked = [adapter, cli];",
+        ].join("\n"),
+        "utf8",
+      );
+      await writeFile(
+        path.join(repoDir, "src", "adapters", "orders", "bad-adapter.ts"),
+        [
+          'import { cli } from "../../cli/cli-router.js";',
+          'import { mcp } from "../../mcp/xim-mcp.server.js";',
+          "export const leaked = [cli, mcp];",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const tool = new VerifyChangesTool(new GitDiffVerifier());
+      const response = await tool.execute({ cwd: repoDir });
+      const text = response.content[0]?.text ?? "";
+
+      assert.equal(response.isError, true);
+      assert.match(text, /\(hexagonal-boundary-violation\) src\/domain\/orders\/bad-domain\.ts:1/);
+      assert.match(text, /\(hexagonal-boundary-violation\) src\/domain\/orders\/bad-domain\.ts:2/);
+      assert.match(text, /\(hexagonal-boundary-violation\) src\/cli\/leak-mcp\.command\.ts:1/);
+      assert.match(text, /\(hexagonal-boundary-violation\) src\/mcp\/tools\/bad-mcp\.tool\.ts:1/);
+      assert.match(text, /\(hexagonal-boundary-violation\) src\/mcp\/tools\/bad-mcp\.tool\.ts:2/);
+      assert.match(
+        text,
+        /\(hexagonal-boundary-violation\) src\/adapters\/orders\/bad-adapter\.ts:1/,
+      );
+      assert.match(
+        text,
+        /\(hexagonal-boundary-violation\) src\/adapters\/orders\/bad-adapter\.ts:2/,
+      );
+    } finally {
+      await rm(repoDir, { recursive: true, force: true });
+    }
+  });
 });

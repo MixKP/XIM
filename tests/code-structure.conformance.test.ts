@@ -10,9 +10,13 @@ const ADAPTERS_ROOT = path.join(SRC_ROOT, "adapters");
 const CLI_ROOT = path.join(SRC_ROOT, "cli");
 const CLI_COMMANDS_ROOT = path.join(CLI_ROOT, "commands");
 const CLI_OPTIONS_ROOT = path.join(CLI_ROOT, "options");
+const MCP_ROOT = path.join(SRC_ROOT, "mcp");
 const KNOWLEDGE_ROOT = path.join(PACKAGE_ROOT, "knowledge");
 
 const MAX_SOURCE_FILE_LINES = 650;
+
+const ALLOWED_SRC_ROOT_FILES: ReadonlySet<string> = new Set(["bin.ts", "index.ts"]);
+const ALLOWED_SRC_ROOT_DIRS: ReadonlySet<string> = new Set(["adapters", "cli", "domain", "mcp"]);
 
 const ALLOWED_DOMAIN_CAPABILITY_DIRS: ReadonlySet<string> = new Set([
   "architecture",
@@ -80,9 +84,15 @@ const ALLOWED_KNOWLEDGE_CATEGORY_DIRS: ReadonlySet<string> = new Set([
   "workflow",
 ]);
 
-const FORBIDDEN_DOMAIN_IMPORT_PATTERN = /from\s+["'](?:node:|@modelcontextprotocol\/)/;
+const TOP_LEVEL_FUNCTION_DECLARATION_PATTERN = /^(?:export\s+)?(?:async\s+)?function\s+/m;
+const FORBIDDEN_DOMAIN_IMPORT_PATTERN =
+  /from\s+["'](?:node:|@modelcontextprotocol\/|[^"']*(?:adapters|cli|mcp)\/|[^"']*\/(?:bin|index)\.js["'])/;
 const FORBIDDEN_CLI_IMPORT_PATTERN =
-  /from\s+["'](?:[^"']*adapters\/|node:fs(?:\/promises)?|node:os|node:child_process)["']/;
+  /from\s+["'](?:@modelcontextprotocol\/|[^"']*(?:adapters|mcp)\/|[^"']*\/(?:bin|index)\.js["']|node:(?:fs(?:\/promises)?|os|child_process|http)["'])/;
+const FORBIDDEN_MCP_IMPORT_PATTERN =
+  /from\s+["'](?:[^"']*(?:adapters|cli)\/|[^"']*\/(?:bin|index)\.js["']|node:(?:fs(?:\/promises)?|os|child_process|http)["'])/;
+const FORBIDDEN_ADAPTER_IMPORT_PATTERN =
+  /from\s+["'](?:@modelcontextprotocol\/|[^"']*(?:cli|mcp)\/|[^"']*\/(?:bin|index)\.js["'])/;
 
 async function collectFilesRecursively(
   dirPath: string,
@@ -154,14 +164,68 @@ void describe("Architectural & file organization conformance (Option A)", () => 
     }
   });
 
-  void it("keeps src/cli/ free of adapter imports and direct filesystem/OS/process I/O", async () => {
+  void it("keeps src/ root restricted to bin.ts, index.ts, and the 4 hexagonal layers", async () => {
+    const rootEntries = await readdir(SRC_ROOT, { withFileTypes: true });
+    for (const entry of rootEntries) {
+      if (entry.isFile()) {
+        assert.ok(
+          ALLOWED_SRC_ROOT_FILES.has(entry.name),
+          `Unexpected file at src/ root: ${entry.name}`,
+        );
+      } else if (entry.isDirectory()) {
+        assert.ok(
+          ALLOWED_SRC_ROOT_DIRS.has(entry.name),
+          `Unexpected directory at src/ root: ${entry.name}`,
+        );
+      }
+    }
+  });
+
+  void it("keeps src/cli/ (Inbound CLI) isolated from adapters, MCP, composition root, and direct I/O", async () => {
     const cliFiles = await collectFilesRecursively(CLI_ROOT, ".ts");
     for (const filePath of cliFiles) {
       const content = await readFile(filePath, "utf8");
       assert.equal(
         FORBIDDEN_CLI_IMPORT_PATTERN.test(content),
         false,
-        `CLI file '${path.relative(PACKAGE_ROOT, filePath)}' must not import adapters/ or node:fs/os/child_process`,
+        `CLI file '${path.relative(PACKAGE_ROOT, filePath)}' must not import adapters/, mcp/, bin/index, MCP SDK, or direct fs/os/process/http I/O`,
+      );
+    }
+  });
+
+  void it("keeps src/mcp/ (Inbound MCP) isolated from adapters, CLI, composition root, and direct I/O", async () => {
+    const mcpFiles = await collectFilesRecursively(MCP_ROOT, ".ts");
+    for (const filePath of mcpFiles) {
+      const content = await readFile(filePath, "utf8");
+      assert.equal(
+        FORBIDDEN_MCP_IMPORT_PATTERN.test(content),
+        false,
+        `MCP file '${path.relative(PACKAGE_ROOT, filePath)}' must not import adapters/, cli/, bin/index, or direct fs/os/process/http I/O`,
+      );
+    }
+  });
+
+  void it("keeps src/adapters/ (Outbound Driven) isolated from Inbound CLI/MCP and composition root", async () => {
+    const adapterFiles = await collectFilesRecursively(ADAPTERS_ROOT, ".ts");
+    for (const filePath of adapterFiles) {
+      const content = await readFile(filePath, "utf8");
+      assert.equal(
+        FORBIDDEN_ADAPTER_IMPORT_PATTERN.test(content),
+        false,
+        `Adapter file '${path.relative(PACKAGE_ROOT, filePath)}' must not import Inbound cli/, mcp/, MCP SDK, or bin/index`,
+      );
+    }
+  });
+
+  void it("uses modern arrow functions for all standalone top-level functions across src/", async () => {
+    const sourceFiles = await collectFilesRecursively(SRC_ROOT, ".ts");
+    for (const filePath of sourceFiles) {
+      const content = await readFile(filePath, "utf8");
+      const relPath = path.relative(PACKAGE_ROOT, filePath);
+      assert.equal(
+        TOP_LEVEL_FUNCTION_DECLARATION_PATTERN.test(content),
+        false,
+        `${relPath} must use modern const arrow functions instead of top-level function declarations`,
       );
     }
   });

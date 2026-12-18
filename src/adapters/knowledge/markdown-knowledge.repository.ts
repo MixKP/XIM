@@ -94,7 +94,7 @@ const STOP_WORDS: ReadonlySet<string> = new Set([
   "your",
 ]);
 
-function normalizeSearchToken(token: string): string {
+const normalizeSearchToken = (token: string): string => {
   if (token.length >= 6 && token.endsWith("ies")) {
     return `${token.slice(0, -3)}y`;
   }
@@ -114,22 +114,22 @@ function normalizeSearchToken(token: string): string {
     return token.slice(0, -1);
   }
   return token;
-}
+};
 
-function tokenizeText(input: string): string[] {
+const tokenizeText = (input: string): string[] => {
   return input
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter((token) => token.length >= 2);
-}
+};
 
-function tokenizeSearchTerms(input: string): string[] {
+const tokenizeSearchTerms = (input: string): string[] => {
   return tokenizeText(input)
     .filter((token) => !STOP_WORDS.has(token))
     .map(normalizeSearchToken);
-}
+};
 
-async function collectMarkdownSnapshots(directory: string): Promise<FileSnapshot[]> {
+const collectMarkdownSnapshots = async (directory: string): Promise<FileSnapshot[]> => {
   let dirEntries: Dirent[];
   try {
     dirEntries = await readdir(directory, { withFileTypes: true });
@@ -153,9 +153,9 @@ async function collectMarkdownSnapshots(directory: string): Promise<FileSnapshot
     }
   }
   return collected.sort((left, right) => left.filePath.localeCompare(right.filePath));
-}
+};
 
-function toSummary(entry: KnowledgeEntry): KnowledgeSummary {
+const toSummary = (entry: KnowledgeEntry): KnowledgeSummary => {
   return {
     slug: entry.slug,
     title: entry.title,
@@ -165,9 +165,9 @@ function toSummary(entry: KnowledgeEntry): KnowledgeSummary {
     isCore: entry.isCore,
     sourcePath: entry.sourcePath,
   };
-}
+};
 
-function matchesKnowledgeFilter(entry: KnowledgeEntry, filter: KnowledgeSearchQuery): boolean {
+const matchesKnowledgeFilter = (entry: KnowledgeEntry, filter: KnowledgeSearchQuery): boolean => {
   if (filter.onlyCore === true && !entry.isCore) {
     return false;
   }
@@ -197,14 +197,14 @@ function matchesKnowledgeFilter(entry: KnowledgeEntry, filter: KnowledgeSearchQu
   }
 
   return true;
-}
+};
 
-function scorePatternRule(
+const scorePatternRule = (
   rule: PatternRule,
   sourceSlug: string,
   problemLower: string,
   queryTokens: ReadonlySet<string>,
-): PatternRecommendation {
+): PatternRecommendation => {
   let score = 0;
   const matchedSignals: string[] = [];
 
@@ -249,18 +249,18 @@ function scorePatternRule(
     sourceSlug,
     score,
   };
-}
+};
 
-function createAuditError(entry: KnowledgeEntry, message: string): KnowledgeAuditIssue {
+const createAuditError = (entry: KnowledgeEntry, message: string): KnowledgeAuditIssue => {
   return {
     slug: entry.slug,
     sourcePath: entry.sourcePath,
     severity: "error",
     message,
   };
-}
+};
 
-function auditSingleRecord(record: LoadedKnowledgeRecord): KnowledgeAuditIssue[] {
+const auditSingleRecord = (record: LoadedKnowledgeRecord): KnowledgeAuditIssue[] => {
   const { entry } = record;
   const issues: KnowledgeAuditIssue[] = [];
 
@@ -304,7 +304,7 @@ function auditSingleRecord(record: LoadedKnowledgeRecord): KnowledgeAuditIssue[]
   }
 
   return issues;
-}
+};
 
 export class MarkdownKnowledgeRepository implements KnowledgeRepository {
   private readonly knowledgeDirs: readonly string[];

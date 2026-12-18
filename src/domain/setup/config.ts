@@ -79,6 +79,8 @@ export interface PackageAssetHealth {
   readonly hasDistBin: boolean;
 }
 
+export type McpServerStarter = (configPath?: string) => Promise<void>;
+
 export interface ConfigLoader {
   load(explicitConfigPath?: string, workspaceRoot?: string): Promise<LoadedConfigResult>;
   resolveMcpServerEntry(config: XimConfig): ResolvedMcpServerEntry;

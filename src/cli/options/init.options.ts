@@ -9,10 +9,10 @@ const TARGET_NAME_ALIASES: Readonly<Record<string, string>> = {
   claude: "claude-code",
 };
 
-function normalizeTargetName(rawTarget: string): string {
+const normalizeTargetName = (rawTarget: string): string => {
   const trimmed = rawTarget.trim().toLowerCase();
   return TARGET_NAME_ALIASES[trimmed] ?? trimmed;
-}
+};
 
 export class InitOptions extends BaseCliOptions {
   private scope: TargetScope | undefined;

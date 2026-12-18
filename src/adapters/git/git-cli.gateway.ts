@@ -27,14 +27,14 @@ interface WorktreeInfo {
   readonly branch: string | null;
 }
 
-function formatCompactProcessError(error: unknown): string {
+const formatCompactProcessError = (error: unknown): string => {
   return formatProcessOutputError(error, {
     maxLines: 20,
     noiseLinePattern: NOISE_LINE_PATTERN,
   });
-}
+};
 
-function parsePorcelainWorktrees(rawOutput: string): readonly WorktreeInfo[] {
+const parsePorcelainWorktrees = (rawOutput: string): readonly WorktreeInfo[] => {
   const entries: WorktreeInfo[] = [];
   let currentWorktreePath: string | null = null;
   let currentBranch: string | null = null;
@@ -64,7 +64,7 @@ function parsePorcelainWorktrees(rawOutput: string): readonly WorktreeInfo[] {
   }
 
   return entries;
-}
+};
 
 export class GitCliGateway implements GitWorkflowGateway {
   private readonly workflowConfig: GitWorkflowConfig;

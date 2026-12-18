@@ -10,7 +10,8 @@ export type VerificationRuleId =
   | "lint-or-type-suppression"
   | "unsafe-any-or-assertion"
   | "i-prefixed-interface"
-  | "cli-adapter-import";
+  | "cli-adapter-import"
+  | "hexagonal-boundary-violation";
 
 export interface ChangeViolation {
   readonly ruleId: VerificationRuleId;
@@ -47,7 +48,19 @@ const BANNED_FILENAME_PATTERN =
 
 const CODE_FILE_EXTENSION_PATTERN = /\.(?:ts|tsx|js|jsx|mjs|cjs|py|go|rs|java)$/i;
 const TYPESCRIPT_FILE_EXTENSION_PATTERN = /\.tsx?$/i;
+const DOMAIN_SOURCE_PATH_PATTERN = /(?:^|\/)src\/domain\/.+\.ts$/;
 const CLI_SOURCE_PATH_PATTERN = /(?:^|\/)src\/cli\/.+\.ts$/;
+const MCP_SOURCE_PATH_PATTERN = /(?:^|\/)src\/mcp\/.+\.ts$/;
+const ADAPTER_SOURCE_PATH_PATTERN = /(?:^|\/)src\/adapters\/.+\.ts$/;
+
+const FORBIDDEN_DOMAIN_IMPORT_PATTERN =
+  /from\s+["'](?:node:|@modelcontextprotocol\/|[^"']*(?:adapters|cli|mcp)\/|[^"']*\/(?:bin|index)\.js["'])/;
+const FORBIDDEN_CLI_BOUNDARY_IMPORT_PATTERN =
+  /from\s+["'](?:@modelcontextprotocol\/|[^"']*mcp\/|[^"']*\/(?:bin|index)\.js["']|node:(?:fs(?:\/promises)?|os|child_process|http)["'])/;
+const FORBIDDEN_MCP_IMPORT_PATTERN =
+  /from\s+["'](?:[^"']*(?:adapters|cli)\/|[^"']*\/(?:bin|index)\.js["']|node:(?:fs(?:\/promises)?|os|child_process|http)["'])/;
+const FORBIDDEN_ADAPTER_IMPORT_PATTERN =
+  /from\s+["'](?:@modelcontextprotocol\/|[^"']*(?:cli|mcp)\/|[^"']*\/(?:bin|index)\.js["'])/;
 
 const CONFLICT_MARKER_PATTERN = /^(?:<{7}\s|={7}$|>{7}\s)/;
 
@@ -64,7 +77,7 @@ const SUPPRESSION_PATTERNS: readonly RegExp[] = [
 const I_PREFIXED_INTERFACE_PATTERN = /^\s*(?:export\s+)?interface\s+I[A-Z][A-Za-z0-9]*/;
 const UNSAFE_ANY_OR_ASSERTION_PATTERN = /(?::\s*any\b|\bas\s+(?!const\b)[A-Z][A-Za-z0-9_]*)/;
 
-export function analyzeChangedFilePath(filePath: string): readonly ChangeViolation[] {
+export const analyzeChangedFilePath = (filePath: string): readonly ChangeViolation[] => {
   const violations: ChangeViolation[] = [];
   const baseName = extractPathBaseName(filePath);
 
@@ -88,13 +101,87 @@ export function analyzeChangedFilePath(filePath: string): readonly ChangeViolati
   }
 
   return violations;
-}
+};
 
-export function analyzeAddedCodeLine(
+const detectHexagonalBoundaryViolation = (
+  normalizedPath: string,
   filePath: string,
   lineNumber: number,
   lineContent: string,
-): readonly ChangeViolation[] {
+): ChangeViolation | null => {
+  if (CLI_SOURCE_PATH_PATTERN.test(normalizedPath) && lineContent.includes("adapters/")) {
+    return {
+      ruleId: "cli-adapter-import",
+      severity: "error",
+      filePath,
+      lineNumber,
+      detail: "CLI layer must not import from adapters/; depend only on domain ports.",
+    };
+  }
+
+  if (
+    DOMAIN_SOURCE_PATH_PATTERN.test(normalizedPath) &&
+    FORBIDDEN_DOMAIN_IMPORT_PATTERN.test(lineContent)
+  ) {
+    return {
+      ruleId: "hexagonal-boundary-violation",
+      severity: "error",
+      filePath,
+      lineNumber,
+      detail:
+        "Core domain layer must not import node:*, MCP SDK, adapters/, cli/, mcp/, or bin/index.",
+    };
+  }
+
+  if (
+    CLI_SOURCE_PATH_PATTERN.test(normalizedPath) &&
+    FORBIDDEN_CLI_BOUNDARY_IMPORT_PATTERN.test(lineContent)
+  ) {
+    return {
+      ruleId: "hexagonal-boundary-violation",
+      severity: "error",
+      filePath,
+      lineNumber,
+      detail:
+        "Inbound CLI layer must not import mcp/, MCP SDK, bin/index, or direct fs/os/process/http I/O.",
+    };
+  }
+
+  if (
+    MCP_SOURCE_PATH_PATTERN.test(normalizedPath) &&
+    FORBIDDEN_MCP_IMPORT_PATTERN.test(lineContent)
+  ) {
+    return {
+      ruleId: "hexagonal-boundary-violation",
+      severity: "error",
+      filePath,
+      lineNumber,
+      detail:
+        "Inbound MCP layer must not import adapters/, cli/, bin/index, or direct fs/os/process/http I/O.",
+    };
+  }
+
+  if (
+    ADAPTER_SOURCE_PATH_PATTERN.test(normalizedPath) &&
+    FORBIDDEN_ADAPTER_IMPORT_PATTERN.test(lineContent)
+  ) {
+    return {
+      ruleId: "hexagonal-boundary-violation",
+      severity: "error",
+      filePath,
+      lineNumber,
+      detail: "Outbound adapter layer must not import Inbound cli/, mcp/, MCP SDK, or bin/index.",
+    };
+  }
+
+  return null;
+};
+
+export const analyzeAddedCodeLine = (
+  filePath: string,
+  lineNumber: number,
+  lineContent: string,
+): readonly ChangeViolation[] => {
   const violations: ChangeViolation[] = [];
   const normalizedPath = filePath.replace(/\\/g, "/");
 
@@ -123,14 +210,14 @@ export function analyzeAddedCodeLine(
     });
   }
 
-  if (CLI_SOURCE_PATH_PATTERN.test(normalizedPath) && lineContent.includes("adapters/")) {
-    violations.push({
-      ruleId: "cli-adapter-import",
-      severity: "error",
-      filePath,
-      lineNumber,
-      detail: "CLI layer must not import from adapters/; depend only on domain ports.",
-    });
+  const boundaryViolation = detectHexagonalBoundaryViolation(
+    normalizedPath,
+    filePath,
+    lineNumber,
+    lineContent,
+  );
+  if (boundaryViolation !== null) {
+    violations.push(boundaryViolation);
   }
 
   if (TYPESCRIPT_FILE_EXTENSION_PATTERN.test(normalizedPath)) {
@@ -156,16 +243,16 @@ export function analyzeAddedCodeLine(
   }
 
   return violations;
-}
+};
 
-export function hasErrorSeverityViolations(outcome: VerifyChangesOutcome): boolean {
+export const hasErrorSeverityViolations = (outcome: VerifyChangesOutcome): boolean => {
   if (outcome.status === "clean") {
     return false;
   }
   return outcome.violations.some((violation) => violation.severity === "error");
-}
+};
 
-export function formatVerificationReceipt(outcome: VerifyChangesOutcome): string {
+export const formatVerificationReceipt = (outcome: VerifyChangesOutcome): string => {
   const fileLabel = outcome.inspectedFileCount === 1 ? "file" : "files";
   if (outcome.status === "clean") {
     return `ok verified ${outcome.inspectedFileCount} ${fileLabel} (0 violations)`;
@@ -186,4 +273,4 @@ export function formatVerificationReceipt(outcome: VerifyChangesOutcome): string
   }
 
   return lines.join("\n");
-}
+};

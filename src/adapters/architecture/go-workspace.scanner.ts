@@ -31,10 +31,10 @@ const GO_WORKSPACE_ROOTS: readonly GoWorkspaceRootDef[] = [
   { dirName: "pkg", label: "Shared Packages (pkg)", kind: "module" },
 ];
 
-export async function scanGoWorkspace(
+export const scanGoWorkspace = async (
   workspaceRoot: string,
   projectName: string,
-): Promise<ArchitectureDiagramSpec | null> {
+): Promise<ArchitectureDiagramSpec | null> => {
   const goModContent = await readTextIfExists(path.join(workspaceRoot, "go.mod"));
   if (goModContent === null) {
     return null;
@@ -128,4 +128,4 @@ export async function scanGoWorkspace(
     nodes,
     edges,
   };
-}
+};

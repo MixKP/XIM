@@ -118,15 +118,15 @@ export type GitCommitGatewayFactory = (workflowConfig: GitWorkflowConfig) => Git
 
 export type GitWorkflowGatewayFactory = (workflowConfig: GitWorkflowConfig) => GitWorkflowGateway;
 
-export function formatCommitReceipt(outcome: CommitOutcome): string {
+export const formatCommitReceipt = (outcome: CommitOutcome): string => {
   if (outcome.status === "noop") {
     return `noop [${outcome.branch}] nothing to commit`;
   }
   const fileLabel = outcome.stagedFileCount === 1 ? "file" : "files";
   return `ok ${outcome.shortSha} [${outcome.branch}] ${outcome.header} (${outcome.stagedFileCount} ${fileLabel})`;
-}
+};
 
-export function formatMergeReceipt(outcome: MergeBranchOutcome): string {
+export const formatMergeReceipt = (outcome: MergeBranchOutcome): string => {
   if (outcome.status === "conflict") {
     const filesSummary =
       outcome.conflictingFiles.length > 0 ? outcome.conflictingFiles.join(", ") : "unknown files";
@@ -140,12 +140,12 @@ export function formatMergeReceipt(outcome: MergeBranchOutcome): string {
 
   const commitLabel = outcome.commitCount === 1 ? "commit" : "commits";
   return `ok ${outcome.shortSha} [${outcome.sourceBranch} -> ${outcome.targetBranch}] rebased & merged (${outcome.commitCount} ${commitLabel})${deletedSuffix}`;
-}
+};
 
-export function formatWorktreeReceipt(outcome: PrepareWorktreeOutcome): string {
+export const formatWorktreeReceipt = (outcome: PrepareWorktreeOutcome): string => {
   const verb = outcome.status === "created" ? "created" : "reused";
   return `ok ${outcome.shortSha} [${outcome.branch}] worktree ${verb} at ${outcome.worktreePath} (base: ${outcome.baseBranch})`;
-}
+};
 
 const MAX_COMMIT_HEADER_LENGTH = 100;
 
@@ -166,7 +166,7 @@ const BLOCKED_SECRET_BASENAME_PATTERNS: readonly RegExp[] = [
   /^.*service-account.*\.json$/i,
 ];
 
-export function findBlockedSecretFiles(filePaths: readonly string[]): readonly string[] {
+export const findBlockedSecretFiles = (filePaths: readonly string[]): readonly string[] => {
   const blocked: string[] = [];
 
   for (const filePath of filePaths) {
@@ -181,7 +181,7 @@ export function findBlockedSecretFiles(filePaths: readonly string[]): readonly s
   }
 
   return blocked;
-}
+};
 
 const COMMIT_TYPE_PREFIX_PATTERNS: Readonly<Record<CommitType, RegExp>> = {
   feat: /^feat(?:\([^)]+\))?!?\s*:\s*/i,
@@ -196,9 +196,9 @@ const COMMIT_TYPE_PREFIX_PATTERNS: Readonly<Record<CommitType, RegExp>> = {
   chore: /^chore(?:\([^)]+\))?!?\s*:\s*/i,
 };
 
-function stripDuplicateCommitPrefix(subject: string, commitType: CommitType): string {
+const stripDuplicateCommitPrefix = (subject: string, commitType: CommitType): string => {
   return subject.replace(COMMIT_TYPE_PREFIX_PATTERNS[commitType], "").trim();
-}
+};
 
 export interface ParsedHumanCommitHeader {
   readonly type: CommitType;
@@ -211,11 +211,11 @@ const COMMIT_TYPE_SET: ReadonlySet<string> = new Set(COMMIT_TYPES);
 const CONVENTIONAL_HEADER_PATTERN =
   /^(feat|fix|refactor|docs|style|perf|test|build|ci|chore)(?:\(([^)]+)\))?(!)?\s*:\s*(.+)$/i;
 
-function isValidCommitType(value: string): value is CommitType {
+const isValidCommitType = (value: string): value is CommitType => {
   return COMMIT_TYPE_SET.has(value);
-}
+};
 
-function inferCommitTypeFromSubject(subject: string): CommitType {
+const inferCommitTypeFromSubject = (subject: string): CommitType => {
   const lower = subject.trim().toLowerCase();
   if (/^(?:fix|bug|hotfix|resolve)\b/.test(lower)) {
     return "fix";
@@ -230,15 +230,15 @@ function inferCommitTypeFromSubject(subject: string): CommitType {
     return "refactor";
   }
   return "feat";
-}
+};
 
-export function parseHumanCommitInput(
+export const parseHumanCommitInput = (
   positionalTokens: readonly string[],
   explicitType?: CommitType,
   explicitScope?: string,
   explicitSubject?: string,
   isExplicitBreaking: boolean = false,
-): ParsedHumanCommitHeader {
+): ParsedHumanCommitHeader => {
   if (explicitType !== undefined && explicitSubject !== undefined) {
     return {
       type: explicitType,
@@ -298,9 +298,9 @@ export function parseHumanCommitInput(
     subject: rawMessage,
     isBreaking,
   };
-}
+};
 
-export function formatConventionalCommit(request: CommitRequest): FormattedCommitMessage {
+export const formatConventionalCommit = (request: CommitRequest): FormattedCommitMessage => {
   const strippedSubject = stripDuplicateCommitPrefix(request.subject.trim(), request.type);
   const normalizedSubject = strippedSubject.replace(/\.+$/, "").trim();
   if (normalizedSubject.length === 0) {
@@ -340,4 +340,4 @@ export function formatConventionalCommit(request: CommitRequest): FormattedCommi
     header,
     fullMessage: sections.join("\n\n"),
   };
-}
+};

@@ -15,10 +15,10 @@ const execFileAsync = promisify(execFile);
 const HUNK_HEADER_PATTERN = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 const MAX_UNTRACKED_FILE_BYTES = 512 * 1024;
 
-function parseUnifiedDiffViolations(
+const parseUnifiedDiffViolations = (
   rawDiff: string,
   inspectedFiles: Set<string>,
-): readonly ChangeViolation[] {
+): readonly ChangeViolation[] => {
   const violations: ChangeViolation[] = [];
   let currentFilePath: string | null = null;
   let currentLineNumber = 0;
@@ -52,9 +52,11 @@ function parseUnifiedDiffViolations(
   }
 
   return violations;
-}
+};
 
-function deduplicateViolations(violations: readonly ChangeViolation[]): readonly ChangeViolation[] {
+const deduplicateViolations = (
+  violations: readonly ChangeViolation[],
+): readonly ChangeViolation[] => {
   const seenKeys = new Set<string>();
   const unique: ChangeViolation[] = [];
 
@@ -67,7 +69,7 @@ function deduplicateViolations(violations: readonly ChangeViolation[]): readonly
   }
 
   return unique;
-}
+};
 
 export class GitDiffVerifier implements ChangeVerifier {
   public async verify(request: VerifyChangesRequest): Promise<VerifyChangesOutcome> {

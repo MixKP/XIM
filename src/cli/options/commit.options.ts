@@ -8,9 +8,9 @@ import { BaseCliOptions } from "./base-cli.options.js";
 
 const COMMIT_TYPE_SET: ReadonlySet<string> = new Set(COMMIT_TYPES);
 
-function isCommitType(value: string): value is CommitType {
+const isCommitType = (value: string): value is CommitType => {
   return COMMIT_TYPE_SET.has(value);
-}
+};
 
 export class CommitOptions extends BaseCliOptions {
   private type: CommitType = "feat";

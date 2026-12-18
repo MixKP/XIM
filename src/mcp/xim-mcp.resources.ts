@@ -1,14 +1,14 @@
 import { type McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { KnowledgeRepository } from "../domain/knowledge/knowledge.js";
 
-function extractVariableValue(rawValue: string | string[] | undefined): string {
+const extractVariableValue = (rawValue: string | string[] | undefined): string => {
   if (Array.isArray(rawValue)) {
     return rawValue[0] ?? "";
   }
   return rawValue ?? "";
-}
+};
 
-export function registerXimResources(server: McpServer, repository: KnowledgeRepository): void {
+export const registerXimResources = (server: McpServer, repository: KnowledgeRepository): void => {
   server.registerResource(
     "xim-core-playbooks",
     "xim://playbooks/core",
@@ -87,4 +87,4 @@ export function registerXimResources(server: McpServer, repository: KnowledgeRep
       };
     },
   );
-}
+};

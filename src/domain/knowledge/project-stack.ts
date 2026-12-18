@@ -47,29 +47,29 @@ export interface ProjectStackDetector {
   detect(workspacePath: string): Promise<DetectedStack>;
 }
 
-export function normalizeLanguageSlug(rawInput: string): string {
+export const normalizeLanguageSlug = (rawInput: string): string => {
   const normalized = rawInput.trim().toLowerCase();
   const mapped = LANGUAGE_ALIASES[normalized];
   if (mapped !== undefined) {
     return mapped;
   }
   return normalized.endsWith("-best-practices") ? normalized : `${normalized}-best-practices`;
-}
+};
 
-export function normalizeFrameworkSlug(rawInput: string): string {
+export const normalizeFrameworkSlug = (rawInput: string): string => {
   const normalized = rawInput.trim().toLowerCase();
   const mapped = FRAMEWORK_ALIASES[normalized];
   if (mapped !== undefined) {
     return mapped;
   }
   return normalized.endsWith("-best-practices") ? normalized : `${normalized}-best-practices`;
-}
+};
 
-export function isEntryCompatibleWithStack(
+export const isEntryCompatibleWithStack = (
   entry: { readonly slug: string; readonly category: KnowledgeCategory },
   activeLanguageSlugs: ReadonlySet<string>,
   activeFrameworkSlugs: ReadonlySet<string>,
-): boolean {
+): boolean => {
   if (entry.category === "language" && activeLanguageSlugs.size > 0) {
     return activeLanguageSlugs.has(entry.slug);
   }
@@ -77,4 +77,4 @@ export function isEntryCompatibleWithStack(
     return activeFrameworkSlugs.has(entry.slug);
   }
   return true;
-}
+};

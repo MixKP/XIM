@@ -33,7 +33,7 @@ export class ScaffoldPresetRegistry implements ScaffoldPresetResolver {
   }
 }
 
-export function createDefaultScaffoldPresetRegistry(): ScaffoldPresetRegistry {
+export const createDefaultScaffoldPresetRegistry = (): ScaffoldPresetRegistry => {
   return new ScaffoldPresetRegistry([
     new VitePresetStrategy(),
     new NextjsPresetStrategy(),
@@ -48,4 +48,4 @@ export function createDefaultScaffoldPresetRegistry(): ScaffoldPresetRegistry {
     new GoModPresetStrategy(),
     new RustCargoPresetStrategy(),
   ]);
-}
+};

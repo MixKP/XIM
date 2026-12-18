@@ -87,32 +87,32 @@ const DIRECTORY_KIND_LOOKUP: Readonly<Record<string, ArchitectureNodeKind>> = {
   services: "api",
 };
 
-export function classifyDirectoryKind(dirName: string): ArchitectureNodeKind {
+export const classifyDirectoryKind = (dirName: string): ArchitectureNodeKind => {
   return DIRECTORY_KIND_LOOKUP[dirName.toLowerCase()] ?? "module";
-}
+};
 
-export function toDisplayLabel(rawName: string): string {
+export const toDisplayLabel = (rawName: string): string => {
   return rawName
     .replace(/\.[a-z0-9]+$/i, "")
     .split(/[-_.]+/)
     .filter((segment) => segment.length > 0)
     .map((segment) => `${(segment[0] ?? "").toUpperCase()}${segment.slice(1)}`)
     .join(" ");
-}
+};
 
-export async function listEntriesSafely(dirPath: string): Promise<readonly Dirent[]> {
+export const listEntriesSafely = async (dirPath: string): Promise<readonly Dirent[]> => {
   try {
     const entries = await readdir(dirPath, { withFileTypes: true });
     return entries.sort((left, right) => left.name.localeCompare(right.name));
   } catch {
     return [];
   }
-}
+};
 
-export async function collectSourceFiles(
+export const collectSourceFiles = async (
   dirPath: string,
   maxDepth: number,
-): Promise<readonly string[]> {
+): Promise<readonly string[]> => {
   if (maxDepth < 0) {
     return [];
   }
@@ -133,11 +133,11 @@ export async function collectSourceFiles(
   }
 
   return files;
-}
+};
 
 export { readTextFileIfPresent as readTextIfExists } from "../system/filesystem-path.js";
 
-export async function readPackageDeps(dirPath: string): Promise<PackageDependencyInfo | null> {
+export const readPackageDeps = async (dirPath: string): Promise<PackageDependencyInfo | null> => {
   const rawPkg = await readTextFileIfPresent(path.join(dirPath, "package.json"));
   if (rawPkg === null) {
     return null;
@@ -157,11 +157,11 @@ export async function readPackageDeps(dirPath: string): Promise<PackageDependenc
     }
   }
   return { packageName, dependencies: deps };
-}
+};
 
-export async function detectDirectoryTech(
+export const detectDirectoryTech = async (
   dirPath: string,
-): Promise<ArchitectureTechSlug | undefined> {
+): Promise<ArchitectureTechSlug | undefined> => {
   if (await pathExists(path.join(dirPath, "go.mod"))) {
     return "go";
   }
@@ -213,4 +213,4 @@ export async function detectDirectoryTech(
   }
 
   return undefined;
-}
+};

@@ -3,10 +3,10 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 const DEFAULT_MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024;
 
-export function readJsonRequestBody(
+export const readJsonRequestBody = (
   request: IncomingMessage,
   maxBytes: number = DEFAULT_MAX_REQUEST_BODY_BYTES,
-): Promise<unknown> {
+): Promise<unknown> => {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let totalBytes = 0;
@@ -32,22 +32,22 @@ export function readJsonRequestBody(
 
     request.on("error", reject);
   });
-}
+};
 
-export function sendJsonResponse(
+export const sendJsonResponse = (
   response: ServerResponse,
   statusCode: number,
   payload: unknown,
-): void {
+): void => {
   const body = JSON.stringify(payload);
   response.writeHead(statusCode, {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
   });
   response.end(body);
-}
+};
 
-export function openUrlInDefaultBrowser(targetUrl: string): void {
+export const openUrlInDefaultBrowser = (targetUrl: string): void => {
   const platform = process.platform;
   let command: string;
   let args: readonly string[];
@@ -69,4 +69,4 @@ export function openUrlInDefaultBrowser(targetUrl: string): void {
   });
   child.on("error", () => undefined);
   child.unref();
-}
+};

@@ -86,6 +86,10 @@ export type {
 } from "./domain/knowledge/knowledge.js";
 export { extractMarkdownSections } from "./domain/knowledge/markdown-section.js";
 export {
+  buildPatternRecommendationReport,
+  type RecommendPatternRequest,
+} from "./domain/knowledge/pattern-recommendation.formatter.js";
+export {
   isEntryCompatibleWithStack,
   normalizeFrameworkSlug,
   normalizeLanguageSlug,
@@ -129,6 +133,7 @@ export type {
   LoadedConfigResult,
   McpCommandConfig,
   McpCommandMode,
+  McpServerStarter,
   PackageAssetHealth,
   PackageTemplateBundle,
   ResolvedMcpServerEntry,

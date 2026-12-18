@@ -76,10 +76,12 @@ const NODE_KIND_TEXT_MATCHERS: ReadonlyArray<{
   { kind: "external", pattern: /\b(?:external|third-party|vendor|stripe|auth0)\b/ },
 ];
 
-function parseCellLabelAndSubtitle(rawXmlAttrValue: string): {
+const parseCellLabelAndSubtitle = (
+  rawXmlAttrValue: string,
+): {
   readonly label: string;
   readonly subtitle?: string;
-} {
+} => {
   const decodedHtml = unescapeXmlOnce(rawXmlAttrValue);
   const subMatch = SUBTITLE_DIV_PATTERN.exec(decodedHtml);
   if (subMatch === null) {
@@ -93,14 +95,14 @@ function parseCellLabelAndSubtitle(rawXmlAttrValue: string): {
     label: labelText,
     subtitle: subtitleText.length > 0 ? subtitleText : undefined,
   };
-}
+};
 
-function readXmlAttribute(tagBody: string, attributeName: KnownMxAttribute): string {
+const readXmlAttribute = (tagBody: string, attributeName: KnownMxAttribute): string => {
   const match = XML_ATTRIBUTE_PATTERNS[attributeName].exec(tagBody);
   return match?.[1] ?? "";
-}
+};
 
-function readStyleProperty(style: string, key: string): string | undefined {
+const readStyleProperty = (style: string, key: string): string | undefined => {
   const entries = style.split(";");
   const prefix = `${key}=`;
   for (const entry of entries) {
@@ -110,9 +112,9 @@ function readStyleProperty(style: string, key: string): string | undefined {
     }
   }
   return undefined;
-}
+};
 
-function inferNodeKindFromText(label: string): ArchitectureNodeKind {
+const inferNodeKindFromText = (label: string): ArchitectureNodeKind => {
   const lower = label.toLowerCase();
   for (const matcher of NODE_KIND_TEXT_MATCHERS) {
     if (matcher.pattern.test(lower)) {
@@ -120,9 +122,9 @@ function inferNodeKindFromText(label: string): ArchitectureNodeKind {
     }
   }
   return "module";
-}
+};
 
-function parseRawMxCells(rawXml: string): readonly RawMxCell[] {
+const parseRawMxCells = (rawXml: string): readonly RawMxCell[] => {
   const cells: RawMxCell[] = [];
   MX_CELL_TAG_PATTERN.lastIndex = 0;
 
@@ -149,9 +151,9 @@ function parseRawMxCells(rawXml: string): readonly RawMxCell[] {
   }
 
   return cells;
-}
+};
 
-export function parseDrawioXml(rawXml: string): ArchitectureDiagramSpec {
+export const parseDrawioXml = (rawXml: string): ArchitectureDiagramSpec => {
   if (!rawXml.includes("<mxfile") && !rawXml.includes("<mxGraphModel")) {
     throw new Error("Invalid draw.io XML: expected '<mxfile' or '<mxGraphModel'.");
   }
@@ -248,4 +250,4 @@ export function parseDrawioXml(rawXml: string): ArchitectureDiagramSpec {
   }
 
   return { title, layers, nodes, edges };
-}
+};

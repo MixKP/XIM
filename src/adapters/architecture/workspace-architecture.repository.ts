@@ -27,10 +27,10 @@ const STARTER_CLEAN_EDGES: readonly ArchitectureEdgeSpec[] = [
   { from: "persistence", to: "domain-model", label: "implements ports" },
 ];
 
-function buildStarterCleanArchitecture(
+const buildStarterCleanArchitecture = (
   projectName: string,
   primaryTech?: ArchitectureTechSlug,
-): ArchitectureDiagramSpec {
+): ArchitectureDiagramSpec => {
   return {
     title: `${projectName} Architecture`,
     layers: STARTER_CLEAN_LAYERS,
@@ -64,7 +64,7 @@ function buildStarterCleanArchitecture(
     ],
     edges: STARTER_CLEAN_EDGES,
   };
-}
+};
 
 export class WorkspaceArchitectureRepository implements ArchitectureRepository {
   public async saveDiagramXml(filePath: string, xml: string): Promise<void> {

@@ -75,15 +75,15 @@ const GO_HTTP_FRAMEWORK_MARKERS = [
   "go-chi/chi",
 ] as const;
 
-function appendUniqueDir(orderedDirs: string[], seen: Set<string>, dirPath: string): void {
+const appendUniqueDir = (orderedDirs: string[], seen: Set<string>, dirPath: string): void => {
   const resolved = path.resolve(dirPath);
   if (!seen.has(resolved)) {
     seen.add(resolved);
     orderedDirs.push(resolved);
   }
-}
+};
 
-function collectDependencyNames(pkgJson: Record<string, unknown>): ReadonlySet<string> {
+const collectDependencyNames = (pkgJson: Record<string, unknown>): ReadonlySet<string> => {
   const names = new Set<string>();
 
   for (const sectionName of PACKAGE_DEPENDENCY_SECTIONS) {
@@ -95,9 +95,9 @@ function collectDependencyNames(pkgJson: Record<string, unknown>): ReadonlySet<s
     }
   }
   return names;
-}
+};
 
-async function listChildDirectories(parentDir: string): Promise<readonly string[]> {
+const listChildDirectories = async (parentDir: string): Promise<readonly string[]> => {
   let entries: Dirent[];
   try {
     entries = await readdir(parentDir, { withFileTypes: true });
@@ -112,18 +112,18 @@ async function listChildDirectories(parentDir: string): Promise<readonly string[
     }
   }
   return dirs.sort((left, right) => left.localeCompare(right));
-}
+};
 
-async function hasAnyManifest(dirPath: string): Promise<boolean> {
+const hasAnyManifest = async (dirPath: string): Promise<boolean> => {
   for (const fileName of ROOT_MANIFEST_FILES) {
     if (await pathExists(path.join(dirPath, fileName))) {
       return true;
     }
   }
   return false;
-}
+};
 
-async function hasWorkspaceMarker(dirPath: string): Promise<boolean> {
+const hasWorkspaceMarker = async (dirPath: string): Promise<boolean> => {
   if (
     (await pathExists(path.join(dirPath, "pnpm-workspace.yaml"))) ||
     (await pathExists(path.join(dirPath, "go.work")))
@@ -145,12 +145,12 @@ async function hasWorkspaceMarker(dirPath: string): Promise<boolean> {
   }
 
   return false;
-}
+};
 
-function formatSignalLabel(baseRoot: string, scanDir: string, detail: string): string {
+const formatSignalLabel = (baseRoot: string, scanDir: string, detail: string): string => {
   const relative = path.relative(baseRoot, scanDir).replace(/\\/g, "/");
   return relative.length > 0 && !relative.startsWith("..") ? `${relative}/${detail}` : detail;
-}
+};
 
 export class ManifestProjectStackDetector implements ProjectStackDetector {
   public async detect(workspacePath: string): Promise<DetectedStack> {

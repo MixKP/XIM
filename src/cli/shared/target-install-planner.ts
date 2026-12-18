@@ -10,11 +10,11 @@ export interface ValidatedTargetPlan {
   readonly skippedDisabled: readonly string[];
 }
 
-export function planValidatedTargets(
+export const planValidatedTargets = (
   config: XimConfig,
   targetNames: readonly string[],
   scope: TargetScope,
-): ValidatedTargetPlan {
+): ValidatedTargetPlan => {
   const planned: PlannedTargetInstall[] = [];
   const skippedDisabled: string[] = [];
 
@@ -39,4 +39,4 @@ export function planValidatedTargets(
   }
 
   return { planned, skippedDisabled };
-}
+};

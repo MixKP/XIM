@@ -67,7 +67,7 @@ const ximConfigFileSchema = z.object({
 
 export type { LoadedConfigResult };
 
-export function createDefaultXimConfig(packageRoot: string): XimConfig {
+export const createDefaultXimConfig = (packageRoot: string): XimConfig => {
   return {
     serverName: "xim",
     knowledgeDirs: [path.join(packageRoot, "knowledge")],
@@ -149,12 +149,12 @@ export function createDefaultXimConfig(packageRoot: string): XimConfig {
       },
     },
   };
-}
+};
 
-export function resolveMcpServerEntry(
+export const resolveMcpServerEntry = (
   config: XimConfig,
   packageRoot: string,
-): ResolvedMcpServerEntry {
+): ResolvedMcpServerEntry => {
   const { mcpCommand } = config;
   switch (mcpCommand.mode) {
     case "global-bin":
@@ -172,7 +172,7 @@ export function resolveMcpServerEntry(
         args: [path.join(packageRoot, "dist", "bin.js"), "mcp"],
       };
   }
-}
+};
 
 export class JsonConfigLoader implements ConfigLoader {
   private readonly packageRoot: string;

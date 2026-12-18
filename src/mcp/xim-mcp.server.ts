@@ -11,11 +11,11 @@ export interface XimMcpServerOptions {
   readonly repository?: KnowledgeRepository;
 }
 
-export function createXimMcpServer(
+export const createXimMcpServer = (
   config: XimConfig,
   tools: readonly McpTool[],
   options: XimMcpServerOptions = {},
-): McpServer {
+): McpServer => {
   const server = new McpServer({
     name: config.serverName,
     version: XIM_VERSION,
@@ -31,9 +31,9 @@ export function createXimMcpServer(
   }
 
   return server;
-}
+};
 
-export async function startStdioMcpServer(server: McpServer): Promise<void> {
+export const startStdioMcpServer = async (server: McpServer): Promise<void> => {
   const transport = new StdioServerTransport();
   await server.connect(transport);
-}
+};

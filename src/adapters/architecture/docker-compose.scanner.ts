@@ -44,10 +44,10 @@ const INFRA_LAYER_SPEC: ArchitectureLayerSpec = {
   kind: "infra",
 };
 
-function pushCompletedDraft(
+const pushCompletedDraft = (
   services: ComposeServiceEntry[],
   draft: MutableComposeServiceDraft | null,
-): void {
+): void => {
   if (draft !== null) {
     services.push({
       name: draft.name,
@@ -55,9 +55,9 @@ function pushCompletedDraft(
       hasBuild: draft.hasBuild,
     });
   }
-}
+};
 
-export function parseDockerComposeServices(rawYaml: string): readonly ComposeServiceEntry[] {
+export const parseDockerComposeServices = (rawYaml: string): readonly ComposeServiceEntry[] => {
   const lines = rawYaml.split(/\r?\n/);
   const services: ComposeServiceEntry[] = [];
   let isInsideServices = false;
@@ -101,13 +101,13 @@ export function parseDockerComposeServices(rawYaml: string): readonly ComposeSer
 
   pushCompletedDraft(services, currentDraft);
   return services;
-}
+};
 
-export async function appendDockerInfraLayer(
+export const appendDockerInfraLayer = async (
   workspaceRoot: string,
   projectName: string,
   baseSpec: ArchitectureDiagramSpec,
-): Promise<ArchitectureDiagramSpec> {
+): Promise<ArchitectureDiagramSpec> => {
   const infraNodes: ArchitectureNodeSpec[] = [];
   const existingNodeIds = new Set(baseSpec.nodes.map((node) => node.id));
 
@@ -170,4 +170,4 @@ export async function appendDockerInfraLayer(
     nodes: [...baseSpec.nodes, ...infraNodes],
     edges: [...baseSpec.edges],
   };
-}
+};
