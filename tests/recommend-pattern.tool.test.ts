@@ -441,4 +441,69 @@ void describe("xim MCP tools", () => {
       /Composite Maintainability Metrics \(McCabe CC, Halstead Volume & MI\)/,
     );
   });
+
+  void it("recommends Phase 4 V&V, Equivalence Partitioning, BVA, Decision Tables, State Transitions, Basis Path, and Integration Stubs/Drivers", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+
+    const vvResponse = await tool.execute({
+      taskOrSmell: "verification vs validation static review vs dynamic acceptance testing",
+    });
+    const vvText = vvResponse.content[0]?.text ?? "";
+    assert.match(
+      vvText,
+      /Verification vs Validation \(V&V\) & 4-Level Test Pairing \[TDD & Testing Practice\]/,
+    );
+    assert.match(vvText, /`tdd-and-testing`/);
+
+    const happyPathResponse = await tool.execute({
+      taskOrSmell: "ai only wrote one happy path test missing negative error branch coverage",
+    });
+    const happyPathText = happyPathResponse.content[0]?.text ?? "";
+    assert.match(
+      happyPathText,
+      /Error-Path & Branch Coverage Mandate \(Eliminating Single Happy-Path Slop\)/,
+    );
+
+    const epBvaResponse = await tool.execute({
+      taskOrSmell:
+        "equivalence partitioning boundary value analysis min max off by one range input",
+    });
+    const epBvaText = epBvaResponse.content[0]?.text ?? "";
+    assert.match(
+      epBvaText,
+      /Equivalence Partitioning \(EP\) & Boundary Value Analysis \(4n\+1, Robust 6n\+1, Worst-Case 5\^n\) \[Test Design Technique\]/,
+    );
+    assert.match(epBvaText, /`software-testing-techniques`/);
+
+    const decisionResponse = await tool.execute({
+      taskOrSmell: "complex multi condition business rules combinatorics decision table",
+    });
+    const decisionText = decisionResponse.content[0]?.text ?? "";
+    assert.match(decisionText, /Decision Table Testing \(Multi-Condition Business Rule Matrices\)/);
+
+    const stateResponse = await tool.execute({
+      taskOrSmell: "stateful workflow invalid state transition sequence login lockout",
+    });
+    const stateText = stateResponse.content[0]?.text ?? "";
+    assert.match(
+      stateText,
+      /State Transition Testing \(Stateful Lifecycles & Invalid-Transition Guards\)/,
+    );
+
+    const whiteBoxResponse = await tool.execute({
+      taskOrSmell: "white box basis path cyclomatic complexity branch condition loop testing",
+    });
+    const whiteBoxText = whiteBoxResponse.content[0]?.text ?? "";
+    assert.match(whiteBoxText, /White-Box Basis Path, Branch\/Condition Coverage & Loop Testing/);
+
+    const integrationResponse = await tool.execute({
+      taskOrSmell: "top down stubs bottom up drivers smoke sanity regression integration testing",
+    });
+    const integrationText = integrationResponse.content[0]?.text ?? "";
+    assert.match(
+      integrationText,
+      /Incremental Integration \(Top-Down Stubs, Bottom-Up Drivers\) & Smoke \/ Sanity \/ Regression Strategy/,
+    );
+  });
 });

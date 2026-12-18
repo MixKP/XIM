@@ -64,6 +64,12 @@ const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   complexity: "secure-coding-and-metrics",
   review: "secure-coding-and-metrics",
   "code-review": "secure-coding-and-metrics",
+  ep: "software-testing-techniques",
+  bva: "software-testing-techniques",
+  "black-box": "software-testing-techniques",
+  "white-box": "software-testing-techniques",
+  coverage: "software-testing-techniques",
+  qa: "software-testing-techniques",
 };
 
 class KnowledgeService {
