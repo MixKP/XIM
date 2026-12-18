@@ -51,6 +51,13 @@ const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   sdlc: "requirements-and-sdlc",
   nfr: "requirements-and-sdlc",
   adr: "requirements-and-sdlc",
+  design: "software-design-and-modeling",
+  modeling: "software-design-and-modeling",
+  dfd: "software-design-and-modeling",
+  uml: "software-design-and-modeling",
+  "ui-design": "software-design-and-modeling",
+  coupling: "engineering-principles",
+  cohesion: "engineering-principles",
 };
 
 class KnowledgeService {
