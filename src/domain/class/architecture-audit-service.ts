@@ -25,6 +25,7 @@ const CLIENT_OR_EXTERNAL_KINDS: ReadonlySet<ArchitectureNodeKind> = new Set([
 const DATA_STORE_KINDS: ReadonlySet<ArchitectureNodeKind> = new Set(["database", "cache"]);
 
 const HIGH_FAN_OUT_THRESHOLD = 6;
+const PASSIVE_INTRA_LAYER_ROLE_ID_PATTERN = /-(?:model|models|interface|interfaces)$/i;
 
 type VisitState = "unvisited" | "visiting" | "done";
 
@@ -139,7 +140,7 @@ class ArchitectureAuditService {
     }
 
     warnings.push(...this.detectCircularDependencies(spec.nodes, nodeMap, adjacency));
-    warnings.push(...this.detectHighFanOutNodes(spec.nodes, adjacency));
+    warnings.push(...this.detectHighFanOutNodes(spec.nodes, nodeMap, adjacency));
 
     return warnings;
   }
@@ -197,16 +198,28 @@ class ArchitectureAuditService {
 
   private detectHighFanOutNodes(
     nodes: readonly ArchitectureNodeSpec[],
+    nodeMap: ReadonlyMap<string, ArchitectureNodeSpec>,
     adjacency: ReadonlyMap<string, ReadonlySet<string>>,
   ): readonly ArchitectureBoundaryWarning[] {
     const warnings: ArchitectureBoundaryWarning[] = [];
     for (const node of nodes) {
       const targets = adjacency.get(node.id);
-      if (targets !== undefined && targets.size >= HIGH_FAN_OUT_THRESHOLD) {
+      if (targets === undefined) {
+        continue;
+      }
+      const externalTargetCount = [...targets].filter((targetId) => {
+        const targetNode = nodeMap.get(targetId);
+        const isPassiveIntraLayerContract =
+          node.layerId !== undefined &&
+          targetNode?.layerId === node.layerId &&
+          PASSIVE_INTRA_LAYER_ROLE_ID_PATTERN.test(targetId);
+        return !isPassiveIntraLayerContract;
+      }).length;
+      if (externalTargetCount >= HIGH_FAN_OUT_THRESHOLD) {
         warnings.push({
           fromLabel: node.label,
-          toLabel: `${targets.size} components`,
-          message: `High Fan-Out coupling: '${node.label}' depends directly on ${targets.size} components (Fan-Out >= ${HIGH_FAN_OUT_THRESHOLD}). Decompose via a Facade, Mediator, or focused sub-modules.`,
+          toLabel: `${externalTargetCount} components`,
+          message: `High Fan-Out coupling: '${node.label}' depends directly on ${externalTargetCount} components (Fan-Out >= ${HIGH_FAN_OUT_THRESHOLD}). Decompose via a Facade, Mediator, or focused sub-modules.`,
         });
       }
     }

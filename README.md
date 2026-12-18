@@ -89,20 +89,21 @@ Supported presets: `vite`, `nextjs`, `angular`, `nestjs`, `hono`, `turborepo`, `
 ## Playbooks
 
 - **Core**: `requirements-and-sdlc`, `anti-slop-guardrails`, `engineering-principles`, `design-pattern-selector`, `clean-code-architecture`, `naming-conventions`, `tdd-and-testing`, `git-workflow`
-- **Architecture & Principles**: `architectural-styles`, `oop-and-functional-principles`, `component-and-system-principles`
+- **Architecture & Principles**: `architectural-styles`, `software-design-and-modeling`, `oop-and-functional-principles`, `component-and-system-principles`
 - **GoF Design Patterns**: `creational-patterns`, `structural-patterns`, `behavioral-patterns`
 - **Languages**: `typescript`, `java`, `python`, `go`, `rust` (`<lang>-best-practices`)
 - **Frameworks**: `vue`, `angular`, `react-nextjs`, `nestjs`, `express-hono`, `spring-boot`, `fastapi`, `go-http-frameworks` (`<fw>-best-practices`)
-- **Workflow**: `project-bootstrap`, `technical-debt-management`
+- **Testing, Security & Workflow**: `project-bootstrap`, `technical-debt-management`, `secure-coding-and-metrics`, `software-testing-techniques`, `software-maintenance-and-scm`
 
 Add custom playbooks by placing `kebab-case.md` files with YAML frontmatter in `knowledge/` or any path configured in `xim.config.json` (`knowledgeDirs`).
 
 ## Development
 
 ```bash
-npm run check   # typecheck + eslint + prettier
-npm test        # test suite
-npm run build   # compile to dist/
+npm run check          # typecheck + eslint + prettier
+npm test               # test suite
+npm run test:coverage  # V8 line, branch & function coverage
+npm run build          # compile to dist/
 ```
 
 Branch `feat/*` or `fix/*` from `dev`, commit via `xim commit`, rebase-merge into `dev` via `xim merge`, and promote `dev -> main` via pull request.

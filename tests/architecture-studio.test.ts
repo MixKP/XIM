@@ -3,7 +3,9 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { architectureStudioPageService } from "../src/adapters/class/architecture-studio-page-service.js";
 import { HttpArchitectureStudioLauncher } from "../src/adapters/class/http-architecture-studio-launcher.js";
+import { httpJsonService } from "../src/adapters/class/http-json-service.js";
 import { WorkspaceArchitectureRepository } from "../src/adapters/repository/workspace-architecture-repository.js";
 import { filesystemPathService } from "../src/adapters/class/filesystem-path-service.js";
 import { ArchCommand } from "../src/cli/class/commands/arch-command.js";
@@ -523,6 +525,85 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
       const exitCode = await archCommand.execute(["show", "--cwd", tempWorkspace]);
       assert.equal(exitCode, 0);
       assert.equal(await filesystemPathService.pathExists(diagramPath), true);
+    } finally {
+      await rm(tempWorkspace, { recursive: true, force: true });
+    }
+  });
+
+  void it("disambiguates role-folder labels with zero false-positive Fan-Out on xim own repo and enforces OWASP Origin/CSRF/URL/Path-Traversal guards", async () => {
+    const packageRoot = path.resolve(import.meta.dirname, "..");
+    const repository = new WorkspaceArchitectureRepository();
+    const selfScanned = await repository.scanWorkspaceArchitecture(packageRoot);
+
+    assert.ok(selfScanned.nodes.some((node) => node.label === "Domain Class"));
+    assert.ok(selfScanned.nodes.some((node) => node.label === "Cli Class"));
+    assert.equal(
+      selfScanned.nodes.some((node) => node.label === "Class"),
+      false,
+    );
+    assert.deepEqual(architectureAuditService.auditArchitectureBoundaries(selfScanned), []);
+
+    const studioHtml = architectureStudioPageService.buildStudioHtmlPage(
+      "docs/architecture.drawio",
+    );
+    assert.equal(studioHtml.includes('event.origin !== "https://embed.diagrams.net"'), true);
+    assert.equal(studioHtml.includes('event.origin.includes("diagrams.net")'), false);
+    assert.equal(studioHtml.includes(', "*")'), false);
+
+    assert.throws(
+      () => httpJsonService.openUrlInDefaultBrowser("file:///etc/passwd"),
+      /Refusing to open non-HTTP/,
+    );
+    assert.throws(
+      () => httpJsonService.openUrlInDefaultBrowser("http://127.0.0.1:8080&calc"),
+      /Refusing to open non-HTTP/,
+    );
+
+    const tempWorkspace = await mkdtemp(path.join(os.tmpdir(), "xim-owasp-guard-"));
+    try {
+      const readEscape = await new ReadArchitectureTool(repository).execute({
+        cwd: tempWorkspace,
+        filePath: "../../outside.drawio",
+      });
+      assert.equal(readEscape.isError, true);
+      assert.match(readEscape.content[0]?.text ?? "", /within workspace root/);
+
+      const designEscape = await new DesignArchitectureTool(repository).execute({
+        cwd: tempWorkspace,
+        filePath: "../outside.drawio",
+        title: "Escape",
+        nodes: [{ id: "n1", label: "Core", kind: "domain" }],
+      });
+      assert.equal(designEscape.isError, true);
+      assert.match(designEscape.content[0]?.text ?? "", /within workspace root/);
+
+      const studioLauncher = new HttpArchitectureStudioLauncher(repository);
+      const diagramPath = path.join(tempWorkspace, "docs", "architecture.drawio");
+      const session = await studioLauncher.launchStudio({
+        diagramFilePath: diagramPath,
+        workspaceRoot: tempWorkspace,
+        shouldOpenBrowser: false,
+        shouldWaitUntilClosed: false,
+      });
+      try {
+        const crossOriginClose = await fetch(`${session.studioUrl}/api/close`, {
+          method: "POST",
+          headers: { Origin: "https://evil.example" },
+        });
+        assert.equal(crossOriginClose.status, 403);
+
+        const sameOriginAdd = await fetch(`${session.studioUrl}/api/nodes`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Origin: session.studioUrl,
+          },
+          body: JSON.stringify({ tech: "redis" }),
+        });
+        assert.equal(sameOriginAdd.status, 200);
+      } finally {
+        await session.closeServer();
+      }
     } finally {
       await rm(tempWorkspace, { recursive: true, force: true });
     }

@@ -20,6 +20,16 @@ const RUST_USE_PATTERN = /\buse\s+crate::([a-zA-Z0-9_]+)/g;
 const PYTHON_IMPORT_PATTERN = /\bfrom\s+\.?([a-zA-Z0-9_.]+)\s+import\b/g;
 const JAVA_IMPORT_PATTERN = /\bimport\s+([a-zA-Z0-9_.]+);/g;
 const MAX_JAVA_PACKAGE_DEPTH = 5;
+const ROLE_SUBFOLDER_NAMES: ReadonlySet<string> = new Set([
+  "model",
+  "models",
+  "repository",
+  "repositories",
+  "interface",
+  "interfaces",
+  "class",
+  "classes",
+]);
 
 const resolveSourceRoot = async (workspaceRoot: string): Promise<string | null> => {
   const javaMainRoot = path.join(workspaceRoot, "src", "main", "java");
@@ -182,10 +192,11 @@ const scanLayeredSrcWorkspace = async (
 
   for (const layerDir of layerDirs) {
     const layerKind = directoryTechService.classifyDirectoryKind(layerDir.name);
+    const layerLabel = directoryTechService.toDisplayLabel(layerDir.name);
     const layerPath = path.join(srcRoot, layerDir.name);
     layers.push({
       id: layerDir.name,
-      label: directoryTechService.toDisplayLabel(layerDir.name),
+      label: layerLabel,
       kind: layerKind,
     });
 
@@ -206,9 +217,15 @@ const scanLayeredSrcWorkspace = async (
         layerNameToFirstNodeId.set(layerDir.name.toLowerCase(), nodeId);
       }
 
+      const rawItemLabel = directoryTechService.toDisplayLabel(item.name);
+      const nodeLabel =
+        item.isDirectory() && ROLE_SUBFOLDER_NAMES.has(item.name.toLowerCase())
+          ? `${layerLabel} ${rawItemLabel}`
+          : rawItemLabel;
+
       nodes.push({
         id: nodeId,
-        label: directoryTechService.toDisplayLabel(item.name),
+        label: nodeLabel,
         layerId: layerDir.name,
         kind: layerKind,
         tech: rootTech,

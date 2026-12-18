@@ -1,8 +1,8 @@
 import { architectureTechService } from "../../domain/class/architecture-tech-service.js";
 import { drawioXmlRendererService } from "../../domain/class/drawio-xml-renderer-service.js";
 
-const DRAWIO_EMBED_URL =
-  "https://embed.diagrams.net/?embed=1&proto=json&configure=1&libraries=1&spin=1&saveAndExit=1&ui=kennedy";
+const DRAWIO_EMBED_ORIGIN = "https://embed.diagrams.net";
+const DRAWIO_EMBED_URL = `${DRAWIO_EMBED_ORIGIN}/?embed=1&proto=json&configure=1&libraries=1&spin=1&saveAndExit=1&ui=kennedy`;
 
 const escapeHtml = (rawValue: string): string => {
   return rawValue
@@ -132,7 +132,7 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
       frame.contentWindow.postMessage(JSON.stringify({
         action: "configure",
         config
-      }), "*");
+      }), "${DRAWIO_EMBED_ORIGIN}");
     }
 
     async function loadFromDisk() {
@@ -144,7 +144,7 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
         autosave: 1,
         title: data.title || "architecture.drawio",
         xml: currentXml
-      }), "*");
+      }), "${DRAWIO_EMBED_ORIGIN}");
       setStatus("Synced with disk", "");
     }
 
@@ -166,7 +166,7 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
         action: "status",
         message: "Saved to disk",
         modified: false
-      }), "*");
+      }), "${DRAWIO_EMBED_ORIGIN}");
       return true;
     }
 
@@ -181,7 +181,7 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
     }
 
     window.addEventListener("message", async (event) => {
-      if (!event.origin || !event.origin.includes("diagrams.net")) return;
+      if (event.origin !== "${DRAWIO_EMBED_ORIGIN}") return;
       if (typeof event.data !== "string") return;
       let message;
       try {
@@ -230,7 +230,7 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
         action: "load",
         autosave: 1,
         xml: currentXml
-      }), "*");
+      }), "${DRAWIO_EMBED_ORIGIN}");
       setStatus("Added (" + data.nodeCount + " nodes)", "");
     });
 
@@ -253,7 +253,7 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
           autosave: 1,
           title: selected.name,
           xml: importedXml
-        }), "*");
+        }), "${DRAWIO_EMBED_ORIGIN}");
       }
     });
 

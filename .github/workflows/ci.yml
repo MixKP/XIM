@@ -33,8 +33,13 @@ jobs:
       - name: Run typecheck, ESLint (zero warnings), and Prettier check
         run: npm run check
 
-      - name: Verify CLI architectural boundary
-        run: "! grep -rn 'adapters/' src/cli/"
+      - name: Verify all Hexagonal architecture boundaries
+        run: |
+          ! grep -rn 'adapters/' src/cli/
+          ! grep -rn 'mcp/' src/cli/
+          ! grep -rn 'adapters/\|cli/' src/mcp/
+          ! grep -rn 'cli/\|mcp/' src/adapters/
+          ! grep -rn 'from "node:' src/domain/
 
       - name: Build production dist
         run: npm run build
@@ -44,3 +49,6 @@ jobs:
 
       - name: Run xim doctor health audit
         run: node dist/bin.js doctor
+
+      - name: Run xim check anti-slop, security, and complexity gate
+        run: node dist/bin.js check

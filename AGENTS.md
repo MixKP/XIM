@@ -6,10 +6,10 @@ All AI coding agents working inside this repository must strictly follow these e
 
 Respect unidirectional dependency boundaries at all times:
 
-- **`src/domain/`**: Pure domain types, Discriminated Unions, value objects, validation helpers, and port interfaces. **Zero `node:*`, filesystem, `child_process`, or MCP SDK imports.**
-- **`src/adapters/`**: Concrete infrastructure implementations (filesystem, Git CLI, JSON config loader, project stack detector, client installers, project scaffolders).
-- **`src/mcp/`**: Stdio MCP server and `McpTool` handlers delegating exclusively to domain ports.
-- **`src/cli/`**: CLI router and `CliCommand` handlers depending **only** on `src/domain/` ports. **Zero `adapters/` imports** (enforced in CI via `! grep -rn "adapters/" src/cli/`).
+- **`src/domain/`**: Pure domain types, Discriminated Unions, value objects, validation helpers, and port interfaces organized into `{model,repository,interface,class}/`. **Zero `node:*`, filesystem, `child_process`, or MCP SDK imports.**
+- **`src/adapters/`**: Concrete infrastructure implementations (`{model,repository,interface,class}/`: filesystem, Git CLI, JSON config loader, project stack detector, client installers, project scaffolders).
+- **`src/mcp/`**: Stdio MCP server and `McpTool` handlers (`{model,interface,class}/`) delegating exclusively to domain ports.
+- **`src/cli/`**: CLI router, `CliCommand` handlers, and OOP `BaseCliOptions` subclasses (`{model,interface,class}/`) depending **only** on `src/domain/` ports. **Zero `adapters/` imports** (enforced in CI via `! grep -rn "adapters/" src/cli/`).
 - **`src/bin.ts`**: Sole Composition Root wiring concrete adapters into CLI and MCP commands.
 
 ## 2. Think-Before-Write & Strict TDD (`Red -> Green -> Refactor`)
@@ -23,7 +23,7 @@ Respect unidirectional dependency boundaries at all times:
 
 - **Self-Documenting Code**: Zero narrative comments (`//` or `/* */`) in `.ts` files (`#!/usr/bin/env node` on line 1 of `src/bin.ts` is the sole runtime directive). Express intent through descriptive names and small single-purpose functions (SRP + SLAP).
 - **Strict Type Safety**: Zero `any` (including uninitialized untyped `let` variables), zero `as Type` assertions (`as const` only), explicit module boundary types (`@typescript-eslint/explicit-module-boundary-types: "error"`), Discriminated Unions for domain outcomes, and upfront boundary validation.
-- **Naming Conventions**: `kebab-case.ts` filenames, no `I`-prefixed interfaces, boolean identifiers prefixed with `is`/`has`/`can`/`should`/`did`/`will`, and zero junk-drawer modules (`utils.ts`, `helpers.ts`, `common.ts`).
+- **Naming & Structure Conventions**: Pure dot-free `kebab-case.ts` filenames, private (non-exported) stateless `class <Name>Service` with a single `export const <name>Service = new <Name>Service();`, no `I`-prefixed interfaces, boolean identifiers prefixed with `is`/`has`/`can`/`should`/`did`/`will`, zero junk-drawer modules (`utils.ts`, `helpers.ts`, `common.ts`), and bounded complexity (`McCabe CC <= 20`, `nesting <= 4`, `params <= 5`, `file <= 650 lines`).
 - **Zero Broken Windows**: Never add `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, or skipped broken tests to bypass quality checks.
 
 ## 4. Knowledge Base Standards (`knowledge/**/*.md`)

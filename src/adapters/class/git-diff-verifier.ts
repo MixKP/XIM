@@ -13,6 +13,7 @@ import type {
 const execFileAsync = promisify(execFile);
 const HUNK_HEADER_PATTERN = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 const MAX_UNTRACKED_FILE_BYTES = 512 * 1024;
+const GIT_DIFF_TIMEOUT_MS = 30_000;
 
 const parseUnifiedDiffViolations = (
   rawDiff: string,
@@ -184,6 +185,7 @@ export class GitDiffVerifier implements ChangeVerifier {
     const { stdout } = await execFileAsync("git", [...args], {
       cwd: repoPath,
       maxBuffer: 1024 * 1024 * 8,
+      timeout: GIT_DIFF_TIMEOUT_MS,
     });
     return stdout;
   }

@@ -135,6 +135,12 @@ export class DesignArchitectureTool implements McpTool {
         workspaceRoot,
         input.filePath ?? DEFAULT_ARCHITECTURE_FILE,
       );
+      const relativeToRoot = path.relative(workspaceRoot, diagramFilePath);
+      if (relativeToRoot.startsWith("..") || path.isAbsolute(relativeToRoot)) {
+        throw new Error(
+          `Diagram filePath '${diagramFilePath}' must stay within workspace root '${workspaceRoot}'.`,
+        );
+      }
 
       const spec = {
         title: input.title,
