@@ -1,14 +1,15 @@
-export const ARCHITECTURE_NODE_KINDS = [
-  "frontend",
-  "api",
-  "domain",
-  "adapter",
-  "database",
-  "external",
-  "module",
-] as const;
+import {
+  ARCHITECTURE_NODE_KINDS,
+  getArchitectureTechVisual,
+  getKindFallbackVisual,
+  inferTechSlugFromText,
+  listArchitectureTechVisuals,
+  normalizeTechSlug,
+  type ArchitectureNodeKind,
+  type ArchitectureTechSlug,
+} from "./architecture-tech-icons.js";
 
-export type ArchitectureNodeKind = (typeof ARCHITECTURE_NODE_KINDS)[number];
+export { ARCHITECTURE_NODE_KINDS, type ArchitectureNodeKind };
 
 export interface ArchitectureLayerSpec {
   readonly id: string;
@@ -21,6 +22,7 @@ export interface ArchitectureNodeSpec {
   readonly label: string;
   readonly layerId?: string;
   readonly kind?: ArchitectureNodeKind;
+  readonly tech?: string;
   readonly subtitle?: string;
 }
 
@@ -41,6 +43,13 @@ export interface ArchitectureBoundaryWarning {
   readonly fromLabel: string;
   readonly toLabel: string;
   readonly message: string;
+}
+
+export interface DrawioCustomLibraryEntry {
+  readonly title: string;
+  readonly w: number;
+  readonly h: number;
+  readonly xml: string;
 }
 
 export interface ArchitectureRepository {
@@ -72,28 +81,106 @@ export interface ArchitectureStudioLauncher {
 export const DEFAULT_ARCHITECTURE_FILE = "docs/architecture.drawio" as const;
 
 interface PaletteStyle {
-  readonly fill: string;
+  readonly headerFill: string;
+  readonly bodyFill: string;
   readonly stroke: string;
-  readonly laneFill: string;
+  readonly headerText: string;
 }
 
 const KIND_PALETTE: Readonly<Record<ArchitectureNodeKind, PaletteStyle>> = {
-  frontend: { fill: "#dae8fc", stroke: "#6c8ebf", laneFill: "#f2f7ff" },
-  api: { fill: "#fff2cc", stroke: "#d6b656", laneFill: "#fffdf5" },
-  domain: { fill: "#d5e8d4", stroke: "#82b366", laneFill: "#f4fbf3" },
-  adapter: { fill: "#e1d5e7", stroke: "#9673a6", laneFill: "#faf5fc" },
-  database: { fill: "#ffe6cc", stroke: "#d79b00", laneFill: "#fff8f0" },
-  external: { fill: "#f5f5f5", stroke: "#666666", laneFill: "#fafafa" },
-  module: { fill: "#f5f5f5", stroke: "#666666", laneFill: "#fafafa" },
+  frontend: {
+    headerFill: "#DBEAFE",
+    bodyFill: "#F8FBFF",
+    stroke: "#3B82F6",
+    headerText: "#1E3A8A",
+  },
+  gateway: {
+    headerFill: "#E0E7FF",
+    bodyFill: "#F8F9FF",
+    stroke: "#6366F1",
+    headerText: "#312E81",
+  },
+  api: {
+    headerFill: "#FEF3C7",
+    bodyFill: "#FFFDF7",
+    stroke: "#D97706",
+    headerText: "#78350F",
+  },
+  domain: {
+    headerFill: "#D1FAE5",
+    bodyFill: "#F4FBF8",
+    stroke: "#10B981",
+    headerText: "#064E3B",
+  },
+  queue: {
+    headerFill: "#EDE9FE",
+    bodyFill: "#FAF8FF",
+    stroke: "#8B5CF6",
+    headerText: "#4C1D95",
+  },
+  cache: {
+    headerFill: "#FEE2E2",
+    bodyFill: "#FFF8F8",
+    stroke: "#EF4444",
+    headerText: "#7F1D1D",
+  },
+  database: {
+    headerFill: "#FFEDD5",
+    bodyFill: "#FFFBF5",
+    stroke: "#EA580C",
+    headerText: "#7C2D12",
+  },
+  adapter: {
+    headerFill: "#F3E8FF",
+    bodyFill: "#FCF9FF",
+    stroke: "#A855F7",
+    headerText: "#581C87",
+  },
+  infra: {
+    headerFill: "#E0F2FE",
+    bodyFill: "#F5FAFF",
+    stroke: "#0284C7",
+    headerText: "#0C4A6E",
+  },
+  external: {
+    headerFill: "#F1F5F9",
+    bodyFill: "#F8FAFC",
+    stroke: "#64748B",
+    headerText: "#334155",
+  },
+  module: {
+    headerFill: "#F1F5F9",
+    bodyFill: "#F8FAFC",
+    stroke: "#64748B",
+    headerText: "#1E293B",
+  },
 };
 
+const DEFAULT_LAYER_BY_KIND: Readonly<
+  Record<ArchitectureNodeKind, { readonly id: string; readonly label: string }>
+> = {
+  frontend: { id: "frontend-layer", label: "Frontend & Clients" },
+  gateway: { id: "gateway-layer", label: "Edge & API Gateway" },
+  api: { id: "services-layer", label: "Backend Services & APIs" },
+  domain: { id: "domain-layer", label: "Domain Core" },
+  queue: { id: "messaging-layer", label: "Messaging & Event Bus" },
+  cache: { id: "cache-layer", label: "Caching & Fast State" },
+  database: { id: "storage-layer", label: "Databases & Storage" },
+  adapter: { id: "adapters-layer", label: "Infrastructure Adapters" },
+  infra: { id: "infra-containers", label: "Infrastructure & Containers" },
+  external: { id: "external-layer", label: "External Services" },
+  module: { id: "components-layer", label: "Components" },
+};
+
+const NODE_KIND_SET: ReadonlySet<string> = new Set(ARCHITECTURE_NODE_KINDS);
+
 const COLUMNS_PER_LANE = 4;
-const NODE_WIDTH = 200;
-const NODE_HEIGHT = 64;
+const NODE_WIDTH = 228;
+const NODE_HEIGHT = 72;
 const NODE_GAP_X = 28;
 const NODE_GAP_Y = 24;
 const LANE_PADDING_X = 24;
-const LANE_HEADER_HEIGHT = 36;
+const LANE_HEADER_HEIGHT = 38;
 const LANE_PADDING_BOTTOM = 24;
 const LANE_GAP_Y = 28;
 const CANVAS_ORIGIN_X = 40;
@@ -108,24 +195,52 @@ function escapeXml(rawValue: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function unescapeXmlAndHtml(rawValue: string): string {
-  const xmlUnescaped = rawValue
+function escapeHtmlFragment(rawValue: string): string {
+  return rawValue.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function unescapeXmlOnce(rawValue: string): string {
+  return rawValue
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&");
+}
 
-  const withoutLineBreaks = xmlUnescaped
+function stripHtmlTagsToText(htmlValue: string): string {
+  const withoutLineBreaks = htmlValue
     .replace(/<br\s*\/?>/gi, " ")
     .replace(/<\/(?:div|p|li|tr)>/gi, " ");
 
-  return withoutLineBreaks
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, " ")
+  return unescapeXmlOnce(withoutLineBreaks.replace(/<[^>]+>/g, ""))
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function unescapeXmlAndHtml(rawValue: string): string {
+  return stripHtmlTagsToText(unescapeXmlOnce(rawValue));
+}
+
+function parseCellLabelAndSubtitle(rawXmlAttrValue: string): {
+  readonly label: string;
+  readonly subtitle?: string;
+} {
+  const decodedHtml = unescapeXmlOnce(rawXmlAttrValue);
+  const subtitlePattern = /<div\s+data-xim-sub="1"[^>]*>([\s\S]*?)<\/div>/i;
+  const subMatch = subtitlePattern.exec(decodedHtml);
+  if (subMatch === null) {
+    return { label: stripHtmlTagsToText(decodedHtml) };
+  }
+
+  const subtitleText = stripHtmlTagsToText(subMatch[1] ?? "");
+  const labelHtml = decodedHtml.replace(subtitlePattern, "");
+  const labelText = stripHtmlTagsToText(labelHtml);
+  return {
+    label: labelText,
+    subtitle: subtitleText.length > 0 ? subtitleText : undefined,
+  };
 }
 
 function toSafeCellId(prefix: string, rawId: string): string {
@@ -138,6 +253,80 @@ function toSafeCellId(prefix: string, rawId: string): string {
 
 function resolvePalette(kind?: ArchitectureNodeKind): PaletteStyle {
   return KIND_PALETTE[kind ?? "module"];
+}
+
+function parseNodeKind(rawKind: string | undefined): ArchitectureNodeKind | undefined {
+  if (rawKind === undefined || !NODE_KIND_SET.has(rawKind)) {
+    return undefined;
+  }
+  for (const kind of ARCHITECTURE_NODE_KINDS) {
+    if (kind === rawKind) {
+      return kind;
+    }
+  }
+  return undefined;
+}
+
+function readStyleProperty(style: string, key: string): string | undefined {
+  const entries = style.split(";");
+  const prefix = `${key}=`;
+  for (const entry of entries) {
+    if (entry.startsWith(prefix)) {
+      const value = entry.slice(prefix.length).trim();
+      return value.length > 0 ? value : undefined;
+    }
+  }
+  return undefined;
+}
+
+function buildNodeCardStyle(
+  effectiveKind: ArchitectureNodeKind,
+  techSlug?: ArchitectureTechSlug,
+): string {
+  const visual =
+    techSlug !== undefined
+      ? getArchitectureTechVisual(techSlug)
+      : getKindFallbackVisual(effectiveKind);
+
+  const styleParts = [
+    "shape=label",
+    "whiteSpace=wrap",
+    "html=1",
+    "rounded=1",
+    "arcSize=14",
+    "shadow=1",
+    "strokeWidth=1.8",
+    `fillColor=${visual.cardFillColor}`,
+    `strokeColor=${visual.accentColor}`,
+    "fontColor=#0F172A",
+    "fontSize=12",
+    `image=${visual.svgDataUri}`,
+    "imageWidth=36",
+    "imageHeight=36",
+    "imageAlign=left",
+    "imageVerticalAlign=middle",
+    "spacing=8",
+    "spacingLeft=46",
+    "spacingRight=10",
+    "align=left",
+    "verticalAlign=middle",
+    `ximKind=${effectiveKind}`,
+  ];
+
+  if (techSlug !== undefined) {
+    styleParts.push(`ximTech=${techSlug}`);
+  }
+
+  return `${styleParts.join(";")};`;
+}
+
+function buildNodeHtmlValue(label: string, subtitle?: string): string {
+  const safeTitle = `<b>${escapeHtmlFragment(label)}</b>`;
+  if (subtitle === undefined || subtitle.trim().length === 0) {
+    return safeTitle;
+  }
+  const safeSub = escapeHtmlFragment(subtitle.trim());
+  return `<div>${safeTitle}</div><div data-xim-sub="1" style="font-size:10px;color:#475569;margin-top:2px;">${safeSub}</div>`;
 }
 
 export function renderDrawioXml(spec: ArchitectureDiagramSpec): string {
@@ -210,8 +399,30 @@ export function renderDrawioXml(spec: ArchitectureDiagramSpec): string {
       LANE_PADDING_BOTTOM;
 
     const laneCellId = toSafeCellId("layer", layer.id);
-    const lanePalette = resolvePalette(layer.kind);
-    const laneStyle = `swimlane;horizontal=1;startSize=${LANE_HEADER_HEIGHT};rounded=1;whiteSpace=wrap;html=1;fillColor=${lanePalette.laneFill};strokeColor=${lanePalette.stroke};fontStyle=1;`;
+    const effectiveLayerKind = layer.kind ?? "module";
+    const lanePalette = resolvePalette(effectiveLayerKind);
+    const isInfraLayer = effectiveLayerKind === "infra";
+    const laneStyleParts = [
+      "swimlane",
+      "horizontal=1",
+      `startSize=${LANE_HEADER_HEIGHT}`,
+      "rounded=1",
+      "arcSize=6",
+      "whiteSpace=wrap",
+      "html=1",
+      `fillColor=${lanePalette.headerFill}`,
+      `swimlaneFillColor=${lanePalette.bodyFill}`,
+      `strokeColor=${lanePalette.stroke}`,
+      "strokeWidth=1.5",
+      `fontColor=${lanePalette.headerText}`,
+      "fontStyle=1",
+      "fontSize=13",
+      `ximKind=${effectiveLayerKind}`,
+    ];
+    if (isInfraLayer) {
+      laneStyleParts.push("dashed=1", "dashPattern=8 4");
+    }
+    const laneStyle = `${laneStyleParts.join(";")};`;
 
     cellXmlLines.push(
       `        <mxCell id="${escapeXml(laneCellId)}" value="${escapeXml(layer.label)}" style="${laneStyle}" vertex="1" parent="1">`,
@@ -231,15 +442,16 @@ export function renderDrawioXml(spec: ArchitectureDiagramSpec): string {
       const nodeCellId = toSafeCellId("node", node.id);
       nodeToCellId.set(node.id, nodeCellId);
 
-      const nodePalette = resolvePalette(node.kind ?? layer.kind);
-      const nodeStyle = `rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=${nodePalette.fill};strokeColor=${nodePalette.stroke};`;
-      const displayLabel =
-        node.subtitle !== undefined && node.subtitle.trim().length > 0
-          ? `${node.label}\n(${node.subtitle.trim()})`
-          : node.label;
+      const effectiveNodeKind = node.kind ?? effectiveLayerKind;
+      const resolvedTech =
+        normalizeTechSlug(node.tech) ??
+        inferTechSlugFromText(node.label) ??
+        inferTechSlugFromText(node.subtitle ?? "");
+      const nodeStyle = buildNodeCardStyle(effectiveNodeKind, resolvedTech);
+      const htmlValue = buildNodeHtmlValue(node.label, node.subtitle);
 
       cellXmlLines.push(
-        `        <mxCell id="${escapeXml(nodeCellId)}" value="${escapeXml(displayLabel)}" style="${nodeStyle}" vertex="1" parent="${escapeXml(laneCellId)}">`,
+        `        <mxCell id="${escapeXml(nodeCellId)}" value="${escapeXml(htmlValue)}" style="${nodeStyle}" vertex="1" parent="${escapeXml(laneCellId)}">`,
         `          <mxGeometry x="${nodeX}" y="${nodeY}" width="${NODE_WIDTH}" height="${NODE_HEIGHT}" as="geometry" />`,
         "        </mxCell>",
       );
@@ -261,7 +473,7 @@ export function renderDrawioXml(spec: ArchitectureDiagramSpec): string {
     const edgeCellId = `edge-${index + 1}`;
     const edgeLabel = edge.label !== undefined ? escapeXml(edge.label.trim()) : "";
     const edgeStyle =
-      "edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;";
+      "edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=1.5;endArrow=block;endFill=1;labelBackgroundColor=#FFFFFF;";
 
     cellXmlLines.push(
       `        <mxCell id="${edgeCellId}" value="${edgeLabel}" style="${edgeStyle}" edge="1" parent="1" source="${escapeXml(sourceCellId)}" target="${escapeXml(targetCellId)}">`,
@@ -287,8 +499,92 @@ export function renderDrawioXml(spec: ArchitectureDiagramSpec): string {
   ].join("\n");
 }
 
+export function buildDrawioCustomLibraryEntries(): readonly DrawioCustomLibraryEntry[] {
+  return listArchitectureTechVisuals().map((visual) => {
+    const cellStyle = buildNodeCardStyle(visual.defaultKind, visual.slug);
+    const cellValue = escapeXml(buildNodeHtmlValue(visual.displayName, visual.slug));
+    const xml = [
+      "<mxGraphModel>",
+      "<root>",
+      '<mxCell id="0"/>',
+      '<mxCell id="1" parent="0"/>',
+      `<mxCell id="2" value="${cellValue}" style="${cellStyle}" vertex="1" parent="1">`,
+      `<mxGeometry width="${NODE_WIDTH}" height="${NODE_HEIGHT}" as="geometry"/>`,
+      "</mxCell>",
+      "</root>",
+      "</mxGraphModel>",
+    ].join("");
+
+    return {
+      title: visual.displayName,
+      w: NODE_WIDTH,
+      h: NODE_HEIGHT,
+      xml,
+    };
+  });
+}
+
+export function renderDrawioCustomLibraryXml(): string {
+  const entries = buildDrawioCustomLibraryEntries();
+  return `<mxlibrary>${JSON.stringify(entries)}</mxlibrary>`;
+}
+
+export function appendTechNodeToDiagram(
+  spec: ArchitectureDiagramSpec,
+  techSlug: ArchitectureTechSlug,
+  customLabel?: string,
+): ArchitectureDiagramSpec {
+  const visual = getArchitectureTechVisual(techSlug);
+  const targetKind = visual.defaultKind;
+  const label =
+    customLabel !== undefined && customLabel.trim().length > 0
+      ? customLabel.trim()
+      : visual.displayName;
+
+  const existingLayer = spec.layers.find((layer) => layer.kind === targetKind);
+  const layers: ArchitectureLayerSpec[] = [...spec.layers];
+  let layerId: string;
+
+  if (existingLayer !== undefined) {
+    layerId = existingLayer.id;
+  } else {
+    const defaultLayer = DEFAULT_LAYER_BY_KIND[targetKind];
+    const hasIdCollision = layers.some((layer) => layer.id === defaultLayer.id);
+    layerId = hasIdCollision ? `${defaultLayer.id}-${layers.length + 1}` : defaultLayer.id;
+    layers.push({
+      id: layerId,
+      label: defaultLayer.label,
+      kind: targetKind,
+    });
+  }
+
+  const existingNodeIds = new Set(spec.nodes.map((node) => node.id));
+  let suffix = 1;
+  let candidateId = `${techSlug}-${suffix}`;
+  while (existingNodeIds.has(candidateId)) {
+    suffix += 1;
+    candidateId = `${techSlug}-${suffix}`;
+  }
+
+  const newNode: ArchitectureNodeSpec = {
+    id: candidateId,
+    label,
+    layerId,
+    kind: targetKind,
+    tech: techSlug,
+  };
+
+  return {
+    title: spec.title,
+    layers,
+    nodes: [...spec.nodes, newNode],
+    edges: [...spec.edges],
+  };
+}
+
 interface RawMxCell {
   readonly id: string;
+  readonly rawValue: string;
   readonly value: string;
   readonly style: string;
   readonly parent: string;
@@ -307,19 +603,31 @@ function readXmlAttribute(tagBody: string, attributeName: string): string {
 
 function inferNodeKindFromText(label: string): ArchitectureNodeKind {
   const lower = label.toLowerCase();
-  if (/\b(?:domain|core|entity|entities|model)\b/.test(lower)) {
+  if (/\b(?:domain|core|entity|entities|model|aggregate)\b/.test(lower)) {
     return "domain";
+  }
+  if (/\b(?:gateway|edge|ingress|load\s+balancer|nginx|proxy|cdn|auth)\b/.test(lower)) {
+    return "gateway";
+  }
+  if (/\b(?:queue|event|kafka|rabbitmq|broker|bus|stream|worker|pubsub)\b/.test(lower)) {
+    return "queue";
+  }
+  if (/\b(?:redis|cache|memcached|valkey)\b/.test(lower)) {
+    return "cache";
+  }
+  if (/\b(?:docker|kubernetes|k8s|container|cluster|infra|infrastructure|runtime)\b/.test(lower)) {
+    return "infra";
   }
   if (/\b(?:frontend|web|ui|client|react|vue|angular|svelte|next)\b/.test(lower)) {
     return "frontend";
   }
-  if (/\b(?:database|db|postgres|mysql|mongo|redis|cache|storage|sql)\b/.test(lower)) {
+  if (/\b(?:database|db|postgres|postgresql|mysql|mongo|mongodb|storage|sql|s3)\b/.test(lower)) {
     return "database";
   }
-  if (/\b(?:adapter|infra|infrastructure|gateway|repository|repo)\b/.test(lower)) {
+  if (/\b(?:adapter|repository|repo)\b/.test(lower)) {
     return "adapter";
   }
-  if (/\b(?:api|cli|mcp|controller|http|server|gateway|route)\b/.test(lower)) {
+  if (/\b(?:api|cli|mcp|controller|http|server|route|service|grpc|graphql)\b/.test(lower)) {
     return "api";
   }
   if (/\b(?:external|third-party|vendor|stripe|auth0)\b/.test(lower)) {
@@ -337,9 +645,11 @@ function parseRawMxCells(rawXml: string): readonly RawMxCell[] {
     const attrs = match[1] ?? "";
     const id = readXmlAttribute(attrs, "id");
     if (id.length > 0 && id !== "0" && id !== "1") {
+      const rawValue = readXmlAttribute(attrs, "value");
       cells.push({
         id,
-        value: unescapeXmlAndHtml(readXmlAttribute(attrs, "value")),
+        rawValue,
+        value: unescapeXmlAndHtml(rawValue),
         style: readXmlAttribute(attrs, "style"),
         parent: readXmlAttribute(attrs, "parent"),
         source: readXmlAttribute(attrs, "source"),
@@ -401,10 +711,11 @@ export function parseDrawioXml(rawXml: string): ArchitectureDiagramSpec {
     if (isSwimlane) {
       layerIds.add(cell.id);
       const label = cell.value.length > 0 ? cell.value : cell.id;
+      const explicitKind = parseNodeKind(readStyleProperty(cell.style, "ximKind"));
       layers.push({
         id: cell.id,
         label,
-        kind: inferNodeKindFromText(label),
+        kind: explicitKind ?? inferNodeKindFromText(label),
       });
     }
   }
@@ -415,13 +726,21 @@ export function parseDrawioXml(rawXml: string): ArchitectureDiagramSpec {
     if (layerIds.has(cell.id)) {
       continue;
     }
-    const label = cell.value.length > 0 ? cell.value : cell.id;
+    const { label: parsedLabel, subtitle } = parseCellLabelAndSubtitle(cell.rawValue);
+    const label = parsedLabel.length > 0 ? parsedLabel : cell.id;
     const layerId = layerIds.has(cell.parent) ? cell.parent : undefined;
+    const explicitKind = parseNodeKind(readStyleProperty(cell.style, "ximKind"));
+    const explicitTech = normalizeTechSlug(readStyleProperty(cell.style, "ximTech"));
+    const resolvedTech =
+      explicitTech ?? inferTechSlugFromText(label) ?? inferTechSlugFromText(subtitle ?? "");
+
     nodes.push({
       id: cell.id,
       label,
       layerId,
-      kind: inferNodeKindFromText(label),
+      kind: explicitKind ?? inferNodeKindFromText(label),
+      tech: resolvedTech,
+      subtitle,
     });
     validNodeIds.add(cell.id);
   }
@@ -445,6 +764,17 @@ export function parseDrawioXml(rawXml: string): ArchitectureDiagramSpec {
   return { title, layers, nodes, edges };
 }
 
+const OUTER_LAYER_KINDS: ReadonlySet<ArchitectureNodeKind> = new Set([
+  "adapter",
+  "database",
+  "cache",
+  "queue",
+  "frontend",
+  "gateway",
+  "api",
+  "infra",
+]);
+
 export function auditArchitectureBoundaries(
   spec: ArchitectureDiagramSpec,
 ): readonly ArchitectureBoundaryWarning[] {
@@ -465,9 +795,7 @@ export function auditArchitectureBoundaries(
     const fromKind = fromLayer?.kind ?? fromNode.kind ?? "module";
     const toKind = toLayer?.kind ?? toNode.kind ?? "module";
 
-    const isDomainToOuter =
-      fromKind === "domain" &&
-      (toKind === "adapter" || toKind === "database" || toKind === "frontend" || toKind === "api");
+    const isDomainToOuter = fromKind === "domain" && OUTER_LAYER_KINDS.has(toKind);
 
     if (isDomainToOuter) {
       warnings.push({
@@ -535,6 +863,15 @@ export function renderArchitectureMermaid(spec: ArchitectureDiagramSpec): string
   return lines.join("\n");
 }
 
+function formatNodeBullet(node: ArchitectureNodeSpec): string {
+  const techTag = node.tech !== undefined && node.tech.length > 0 ? ` \`[${node.tech}]\`` : "";
+  const subTag =
+    node.subtitle !== undefined && node.subtitle.trim().length > 0
+      ? ` — ${node.subtitle.trim()}`
+      : "";
+  return `- **${node.label}**${techTag}${subTag}`;
+}
+
 export function formatArchitectureSummary(
   spec: ArchitectureDiagramSpec,
   diagramFilePath?: string,
@@ -560,7 +897,7 @@ export function formatArchitectureSummary(
     } else {
       for (const node of layerNodes) {
         groupedNodeIds.add(node.id);
-        lines.push(`- **${node.label}**`);
+        lines.push(formatNodeBullet(node));
       }
     }
     lines.push("");
@@ -570,7 +907,7 @@ export function formatArchitectureSummary(
   if (ungrouped.length > 0) {
     lines.push("## Components");
     for (const node of ungrouped) {
-      lines.push(`- **${node.label}**`);
+      lines.push(formatNodeBullet(node));
     }
     lines.push("");
   }

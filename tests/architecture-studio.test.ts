@@ -10,6 +10,7 @@ import { ArchCommand } from "../src/cli/commands/arch.command.js";
 import {
   auditArchitectureBoundaries,
   parseDrawioXml,
+  renderDrawioCustomLibraryXml,
   renderDrawioXml,
   type ArchitectureDiagramSpec,
 } from "../src/domain/architecture-diagram.js";
@@ -176,6 +177,213 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
       const archCommand = new ArchCommand(repository, studioLauncher);
       assert.equal(await archCommand.execute(["show", "--cwd", tempWorkspace]), 0);
       assert.equal(await archCommand.execute(["import", "--no-open", "--cwd", tempWorkspace]), 0);
+    } finally {
+      await rm(tempWorkspace, { recursive: true, force: true });
+    }
+  });
+
+  void it("renders multi-layer system design cards with embedded SVG tech logos, dashed infra swimlanes, and lossless subtitle/tech round-trip", () => {
+    const spec: ArchitectureDiagramSpec = {
+      title: "Polyglot Commerce System",
+      layers: [
+        { id: "edge", label: "Edge & Gateway", kind: "gateway" },
+        { id: "services", label: "Microservices", kind: "api" },
+        { id: "domain", label: "Domain Core", kind: "domain" },
+        { id: "messaging", label: "Event Bus", kind: "queue" },
+        { id: "storage", label: "Data & Cache", kind: "database" },
+        { id: "runtime", label: "Container Runtime", kind: "infra" },
+      ],
+      nodes: [
+        { id: "gw", label: "API Gateway", layerId: "edge", kind: "gateway", tech: "nginx" },
+        {
+          id: "order-go",
+          label: "Golang Order Worker",
+          layerId: "services",
+          kind: "api",
+          subtitle: "Go 1.23 • gRPC",
+        },
+        {
+          id: "pricing-rust",
+          label: "Pricing Engine",
+          layerId: "services",
+          kind: "api",
+          tech: "rust",
+          subtitle: "Axum • Tokio",
+        },
+        {
+          id: "ml-python",
+          label: "Fraud Scorer",
+          layerId: "services",
+          kind: "api",
+          tech: "python",
+        },
+        {
+          id: "billing-java",
+          label: "Billing Service",
+          layerId: "services",
+          kind: "api",
+          tech: "java",
+        },
+        { id: "order-core", label: "Order Aggregate", layerId: "domain", kind: "domain" },
+        { id: "events", label: "Order Events", layerId: "messaging", kind: "queue", tech: "kafka" },
+        { id: "mongo", label: "MongoDB Atlas", layerId: "storage", kind: "database" },
+        {
+          id: "docker-host",
+          label: "Docker Cluster",
+          layerId: "runtime",
+          kind: "infra",
+          tech: "docker",
+        },
+      ],
+      edges: [
+        { from: "gw", to: "order-go", label: "gRPC" },
+        { from: "order-core", to: "events", label: "publishes directly" },
+      ],
+    };
+
+    const xml = renderDrawioXml(spec);
+    assert.match(xml, /shape=label;/);
+    assert.match(xml, /image=data:image\/svg\+xml,%3Csvg/);
+    assert.equal(xml.includes("image=data:image/svg+xml;base64"), false);
+    assert.match(xml, /dashed=1;/);
+    assert.match(xml, /ximTech=go;/);
+    assert.match(xml, /ximTech=rust;/);
+    assert.match(xml, /ximTech=python;/);
+    assert.match(xml, /ximTech=java;/);
+    assert.match(xml, /ximTech=docker;/);
+    assert.match(xml, /ximTech=mongodb;/);
+
+    const parsed = parseDrawioXml(xml);
+    assert.equal(parsed.layers.length, 6);
+    assert.equal(parsed.nodes.length, 9);
+
+    const goNode = parsed.nodes.find((node) => node.label === "Golang Order Worker");
+    assert.ok(goNode !== undefined);
+    assert.equal(goNode.tech, "go");
+    assert.equal(goNode.subtitle, "Go 1.23 • gRPC");
+
+    const mongoNode = parsed.nodes.find((node) => node.label === "MongoDB Atlas");
+    assert.ok(mongoNode !== undefined);
+    assert.equal(mongoNode.tech, "mongodb");
+
+    const warnings = auditArchitectureBoundaries(parsed);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0]?.message ?? "", /Clean Architecture inversion/);
+  });
+
+  void it("exposes custom draw.io SVG tech library and 1-click POST /api/nodes insertion in xim arch studio", async () => {
+    const libraryXml = renderDrawioCustomLibraryXml();
+    assert.match(libraryXml, /^<mxlibrary>\[/);
+    assert.match(libraryXml, /Docker/);
+    assert.match(libraryXml, /Go/);
+    assert.match(libraryXml, /Rust/);
+    assert.match(libraryXml, /Python/);
+    assert.match(libraryXml, /Java/);
+    assert.match(libraryXml, /Kafka/);
+
+    const tempWorkspace = await mkdtemp(path.join(os.tmpdir(), "xim-arch-lib-"));
+    try {
+      const repository = new WorkspaceArchitectureRepository();
+      const studioLauncher = new HttpArchitectureStudioLauncher(repository);
+      const diagramPath = path.join(tempWorkspace, "docs", "architecture.drawio");
+
+      const session = await studioLauncher.launchStudio({
+        diagramFilePath: diagramPath,
+        workspaceRoot: tempWorkspace,
+        shouldOpenBrowser: false,
+        shouldWaitUntilClosed: false,
+      });
+
+      try {
+        const htmlText = await (await fetch(`${session.studioUrl}/`)).text();
+        assert.match(htmlText, /configure=1/);
+        assert.match(htmlText, /libraries=1/);
+        assert.match(htmlText, /id="techSelect"/);
+
+        const libResponse = await fetch(`${session.studioUrl}/api/library.xml`);
+        assert.equal(libResponse.status, 200);
+        const libText = await libResponse.text();
+        assert.match(libText, /<mxlibrary>/);
+
+        const insertResponse = await fetch(`${session.studioUrl}/api/nodes`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tech: "kafka", label: "Order Events" }),
+        });
+        assert.equal(insertResponse.status, 200);
+        const insertPayload: unknown = await insertResponse.json();
+        assert.ok(isPlainRecord(insertPayload));
+        assert.equal(insertPayload["ok"], true);
+        assert.equal(typeof insertPayload["nodeCount"], "number");
+        assert.ok(Number(insertPayload["nodeCount"]) >= 5);
+
+        const persisted = await readFile(diagramPath, "utf8");
+        assert.match(persisted, /Order Events/);
+        assert.match(persisted, /ximTech=kafka;/);
+      } finally {
+        await session.closeServer();
+      }
+    } finally {
+      await rm(tempWorkspace, { recursive: true, force: true });
+    }
+  });
+
+  void it("auto-scans polyglot Go and Docker Compose workspaces into multi-layer system design diagrams", async () => {
+    const tempWorkspace = await mkdtemp(path.join(os.tmpdir(), "xim-arch-go-docker-"));
+    try {
+      await mkdir(path.join(tempWorkspace, "cmd", "api"), { recursive: true });
+      await mkdir(path.join(tempWorkspace, "internal", "domain"), { recursive: true });
+      await writeFile(
+        path.join(tempWorkspace, "go.mod"),
+        "module example.com/orders\n\ngo 1.23\n",
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempWorkspace, "Dockerfile"),
+        "FROM golang:1.23-alpine\nWORKDIR /app\n",
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempWorkspace, "docker-compose.yml"),
+        [
+          "services:",
+          "  postgres:",
+          "    image: postgres:16-alpine",
+          "  redis:",
+          "    image: redis:7-alpine",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempWorkspace, "internal", "domain", "order.go"),
+        "package domain\n\ntype Order struct { ID string }\n",
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempWorkspace, "cmd", "api", "main.go"),
+        'package main\n\nimport "example.com/orders/internal/domain"\n\nfunc main() { _ = domain.Order{} }\n',
+        "utf8",
+      );
+
+      const repository = new WorkspaceArchitectureRepository();
+      const scanned = await repository.scanWorkspaceArchitecture(tempWorkspace);
+
+      const apiNode = scanned.nodes.find((node) => node.id === "cmd-api");
+      const domainNode = scanned.nodes.find((node) => node.id === "internal-domain");
+      assert.ok(apiNode !== undefined);
+      assert.ok(domainNode !== undefined);
+      assert.equal(apiNode.tech, "go");
+      assert.equal(domainNode.tech, "go");
+      assert.ok(
+        scanned.edges.some((edge) => edge.from === "cmd-api" && edge.to === "internal-domain"),
+      );
+
+      const infraLayer = scanned.layers.find((layer) => layer.kind === "infra");
+      assert.ok(infraLayer !== undefined);
+      assert.ok(scanned.nodes.some((node) => node.tech === "postgresql"));
+      assert.ok(scanned.nodes.some((node) => node.tech === "redis"));
+      assert.ok(scanned.nodes.some((node) => node.tech === "docker"));
     } finally {
       await rm(tempWorkspace, { recursive: true, force: true });
     }

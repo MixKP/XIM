@@ -55,6 +55,8 @@ xim create my-app                      # Interactive wizard: Full-Stack (FE + BE
 xim create my-app react+nestjs         # One-line Full-Stack monorepo (apps/web + apps/api)
 xim create my-app vue+spring-boot --multi-repo
 xim create my-app react --pm pnpm
+xim arch                               # Open draw.io popup studio with SVG tech logos & auto-import
+xim arch show                          # Print parsed architecture layers, edges & Mermaid preview
 xim ask "multiple payment providers" --full
 xim read typescript --section "Discriminated Unions"
 xim check

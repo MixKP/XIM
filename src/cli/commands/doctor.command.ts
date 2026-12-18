@@ -74,8 +74,10 @@ export class DoctorCommand implements CliCommand {
     const errorIssues = auditIssues.filter((issue) => issue.severity === "error");
 
     const skillTemplatePath = path.join(this.packageRoot, "skills", "xim", "SKILL.md");
+    const rulesTemplatePath = path.join(this.packageRoot, "skills", "xim", "AGENTS.md");
     const distBinPath = path.join(this.packageRoot, "dist", "bin.js");
     const hasSkillTemplate = await checkReadable(skillTemplatePath);
+    const hasRulesTemplate = await checkReadable(rulesTemplatePath);
     const hasDistBin = await checkReadable(distBinPath);
     const mcpEntry = this.configLoader.resolveMcpServerEntry(config);
 
@@ -84,6 +86,7 @@ export class DoctorCommand implements CliCommand {
       `  Config source : ${configSourcePath ?? "built-in defaults"}`,
       `  MCP command   : ${mcpEntry.command} ${mcpEntry.args.join(" ")}`,
       `  Skill template: ${hasSkillTemplate ? "OK" : "MISSING"} (${skillTemplatePath})`,
+      `  Router rules  : ${hasRulesTemplate ? "OK" : "MISSING"} (${rulesTemplatePath})`,
       `  Built binary  : ${hasDistBin ? "OK" : "NOT BUILT"} (${distBinPath})`,
       `  Knowledge dirs: ${config.knowledgeDirs.join(", ")}`,
       `  Playbooks     : ${summaries.length} loaded (${summaries.map((item) => item.slug).join(", ")})`,
@@ -105,6 +108,8 @@ export class DoctorCommand implements CliCommand {
     }
 
     process.stdout.write(`${lines.join("\n")}\n`);
-    return hasSkillTemplate && summaries.length > 0 && errorIssues.length === 0 ? 0 : 1;
+    return hasSkillTemplate && hasRulesTemplate && summaries.length > 0 && errorIssues.length === 0
+      ? 0
+      : 1;
   }
 }
