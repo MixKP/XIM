@@ -1,4 +1,9 @@
 import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
+import type { KnowledgeRepository } from "../../domain/repository/knowledge-repository.js";
+
+export interface XimMcpServerOptions {
+  readonly repository?: KnowledgeRepository;
+}
 
 export type McpTextResponse = {
   content: Array<{

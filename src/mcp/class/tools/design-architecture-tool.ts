@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { formatArchitectureSummary } from "../../../domain/class/architecture-audit-service.js";
+import { architectureAuditService } from "../../../domain/class/architecture-audit-service.js";
 import {
   ARCHITECTURE_NODE_KINDS,
   DEFAULT_ARCHITECTURE_FILE,
@@ -11,7 +11,7 @@ import {
 } from "../../../domain/model/architecture-diagram.js";
 import type { ArchitectureRepository } from "../../../domain/repository/architecture-repository.js";
 import type { ArchitectureStudioLauncher } from "../../../domain/interface/architecture-studio-launcher.js";
-import { renderDrawioXml } from "../../../domain/class/drawio-xml-renderer-service.js";
+import { drawioXmlRendererService } from "../../../domain/class/drawio-xml-renderer-service.js";
 import {
   GIT_MUTATION_TOOL_ANNOTATIONS,
   type McpTextResponse,
@@ -142,7 +142,7 @@ export class DesignArchitectureTool implements McpTool {
         nodes: input.nodes,
         edges: input.edges ?? [],
       };
-      const xml = renderDrawioXml(spec);
+      const xml = drawioXmlRendererService.renderDrawioXml(spec);
       await this.repository.saveDiagramXml(diagramFilePath, xml);
 
       let studioLine = "";
@@ -156,7 +156,7 @@ export class DesignArchitectureTool implements McpTool {
         studioLine = `\nStudio URL: ${session.studioUrl} (auto-synced to ${diagramFilePath})`;
       }
 
-      const summary = formatArchitectureSummary(spec, diagramFilePath);
+      const summary = architectureAuditService.formatArchitectureSummary(spec, diagramFilePath);
 
       return {
         content: [{ type: "text", text: `${summary}${studioLine}\n${APPROVAL_GATE_NOTE}` }],

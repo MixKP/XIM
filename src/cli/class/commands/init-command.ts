@@ -4,14 +4,14 @@ import type {
   TargetScope,
   XimConfig,
 } from "../../../domain/model/setup-config.js";
-import { formatEnvironmentAuditReport } from "../../../domain/class/environment-check-service.js";
+import { environmentCheckService } from "../../../domain/class/environment-check-service.js";
 import type { EnvironmentChecker } from "../../../domain/interface/environment-checker.js";
 import type { InstallerStrategyResolver } from "../../../domain/interface/client-installer-strategy.js";
 import type { CliPrompter } from "../../../domain/interface/cli-prompter.js";
 import type { PromptChoice } from "../../../domain/model/interactive-prompt.js";
 import type { CliCommand } from "../../interface/cli-command.js";
 import { InitOptions, type InitMcpMode } from "../options/init-options.js";
-import { planValidatedTargets } from "../target-install-planner-service.js";
+import { targetInstallPlannerService } from "../target-install-planner-service.js";
 
 export interface InitCommandOptions {
   readonly packageRoot: string;
@@ -92,7 +92,7 @@ export class InitCommand implements CliCommand {
       let detectedTargets: readonly string[] = [];
       if (this.environmentChecker !== undefined) {
         const audit = await this.environmentChecker.audit(this.packageRoot, this.homeDir);
-        process.stdout.write(`${formatEnvironmentAuditReport(audit)}\n`);
+        process.stdout.write(`${environmentCheckService.formatEnvironmentAuditReport(audit)}\n`);
         if (!audit.isReadyForSetup) {
           const missingNames = audit.missingRequiredItems.map((item) => item.label).join(", ");
           process.stderr.write(
@@ -149,7 +149,11 @@ export class InitCommand implements CliCommand {
         }
       }
 
-      const { planned, skippedDisabled } = planValidatedTargets(config, targetNames, scope);
+      const { planned, skippedDisabled } = targetInstallPlannerService.planValidatedTargets(
+        config,
+        targetNames,
+        scope,
+      );
 
       if (flags.getShouldInitConfig()) {
         const destinationConfigPath = await this.configLoader.writeStarterConfig(

@@ -16,7 +16,7 @@ import {
 const wrapSvg = (innerElements: string): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">${innerElements}</svg>`;
 
-export class ArchitectureTechService {
+class ArchitectureTechService {
   private readonly techVisualMap: ReadonlyMap<ArchitectureTechSlug, ArchitectureTechVisualSpec>;
   private readonly kindFallbackMap: ReadonlyMap<ArchitectureNodeKind, ArchitectureKindVisualSpec>;
 
@@ -107,21 +107,3 @@ export class ArchitectureTechService {
 }
 
 export const architectureTechService = new ArchitectureTechService();
-
-export const encodeSvgDataUri = (svgMarkup: string): string =>
-  architectureTechService.encodeSvgDataUri(svgMarkup);
-
-export const getArchitectureTechVisual = (slug: ArchitectureTechSlug): ArchitectureTechVisualSpec =>
-  architectureTechService.getArchitectureTechVisual(slug);
-
-export const listArchitectureTechVisuals = (): readonly ArchitectureTechVisualSpec[] =>
-  architectureTechService.listArchitectureTechVisuals();
-
-export const getKindFallbackVisual = (kind: ArchitectureNodeKind): ArchitectureKindVisualSpec =>
-  architectureTechService.getKindFallbackVisual(kind);
-
-export const normalizeTechSlug = (rawTech?: string): ArchitectureTechSlug | undefined =>
-  architectureTechService.normalizeTechSlug(rawTech);
-
-export const inferTechSlugFromText = (rawText: string): ArchitectureTechSlug | undefined =>
-  architectureTechService.inferTechSlugFromText(rawText);

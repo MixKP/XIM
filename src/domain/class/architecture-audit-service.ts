@@ -16,7 +16,7 @@ const OUTER_LAYER_KINDS: ReadonlySet<ArchitectureNodeKind> = new Set([
   "infra",
 ]);
 
-export class ArchitectureAuditService {
+class ArchitectureAuditService {
   public auditArchitectureBoundaries(
     spec: ArchitectureDiagramSpec,
   ): readonly ArchitectureBoundaryWarning[] {
@@ -181,16 +181,3 @@ export class ArchitectureAuditService {
 }
 
 export const architectureAuditService = new ArchitectureAuditService();
-
-export const auditArchitectureBoundaries = (
-  spec: ArchitectureDiagramSpec,
-): readonly ArchitectureBoundaryWarning[] =>
-  architectureAuditService.auditArchitectureBoundaries(spec);
-
-export const renderArchitectureMermaid = (spec: ArchitectureDiagramSpec): string =>
-  architectureAuditService.renderArchitectureMermaid(spec);
-
-export const formatArchitectureSummary = (
-  spec: ArchitectureDiagramSpec,
-  diagramFilePath?: string,
-): string => architectureAuditService.formatArchitectureSummary(spec, diagramFilePath);

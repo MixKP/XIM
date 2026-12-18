@@ -13,7 +13,7 @@ import { ScaffoldOptions } from "../src/cli/class/options/scaffold-options.js";
 import { VerifyOptions } from "../src/cli/class/options/verify-options.js";
 import { WorktreeOptions } from "../src/cli/class/options/worktree-options.js";
 import { CliArgScanner } from "../src/cli/class/cli-arg-scanner.js";
-import { formatConventionalCommit } from "../src/domain/class/git-commit-service.js";
+import { gitCommitService } from "../src/domain/class/git-commit-service.js";
 import { KNOWLEDGE_CATEGORIES } from "../src/domain/model/knowledge.js";
 
 void describe("Boundary Value Analysis (BVA: Normal 4n+1, Robust 6n+1, Worst-Case 5^n) across CLI Options & Domain", () => {
@@ -100,15 +100,25 @@ void describe("Boundary Value Analysis (BVA: Normal 4n+1, Robust 6n+1, Worst-Cas
 
   void it("enforces Commit Header Length BVA (0, 1, 99, 100, 101 chars) on Conventional Commits", () => {
     assert.throws(
-      () => formatConventionalCommit({ repoPath: "/tmp/repo", type: "feat", subject: "" }),
+      () =>
+        gitCommitService.formatConventionalCommit({
+          repoPath: "/tmp/repo",
+          type: "feat",
+          subject: "",
+        }),
       /Commit subject is required\./,
     );
     assert.throws(
-      () => formatConventionalCommit({ repoPath: "/tmp/repo", type: "feat", subject: "   " }),
+      () =>
+        gitCommitService.formatConventionalCommit({
+          repoPath: "/tmp/repo",
+          type: "feat",
+          subject: "   ",
+        }),
       /Commit subject is required\./,
     );
 
-    const minFormatted = formatConventionalCommit({
+    const minFormatted = gitCommitService.formatConventionalCommit({
       repoPath: "/tmp/repo",
       type: "feat",
       subject: "a",
@@ -116,14 +126,14 @@ void describe("Boundary Value Analysis (BVA: Normal 4n+1, Robust 6n+1, Worst-Cas
     assert.equal(minFormatted.header, "feat: a");
     assert.equal(minFormatted.header.length, 7);
 
-    const maxMinusOne = formatConventionalCommit({
+    const maxMinusOne = gitCommitService.formatConventionalCommit({
       repoPath: "/tmp/repo",
       type: "feat",
       subject: "a".repeat(93),
     });
     assert.equal(maxMinusOne.header.length, 99);
 
-    const exactMax = formatConventionalCommit({
+    const exactMax = gitCommitService.formatConventionalCommit({
       repoPath: "/tmp/repo",
       type: "feat",
       subject: "a".repeat(94),
@@ -132,7 +142,7 @@ void describe("Boundary Value Analysis (BVA: Normal 4n+1, Robust 6n+1, Worst-Cas
 
     assert.throws(
       () =>
-        formatConventionalCommit({
+        gitCommitService.formatConventionalCommit({
           repoPath: "/tmp/repo",
           type: "feat",
           subject: "a".repeat(95),

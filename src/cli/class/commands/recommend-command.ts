@@ -1,5 +1,5 @@
 import type { KnowledgeRepositoryFactory } from "../../../domain/repository/knowledge-repository.js";
-import { buildPatternRecommendationReport } from "../../../domain/class/pattern-recommendation-service.js";
+import { patternRecommendationService } from "../../../domain/class/pattern-recommendation-service.js";
 import type { ProjectStackDetector } from "../../../domain/interface/project-stack-detector.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
 import type { CliCommand } from "../../interface/cli-command.js";
@@ -64,7 +64,7 @@ export class RecommendCommand implements CliCommand {
     const workspaceRoot = options.getCwd() ?? process.cwd();
     const { config } = await this.configLoader.load(options.getConfigPath(), workspaceRoot);
     const repository = this.createKnowledgeRepository(config);
-    const reportText = await buildPatternRecommendationReport(
+    const reportText = await patternRecommendationService.buildPatternRecommendationReport(
       {
         taskOrSmell: options.getTaskOrSmell(),
         cwd: workspaceRoot,

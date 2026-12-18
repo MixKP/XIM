@@ -53,7 +53,7 @@ const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   adr: "requirements-and-sdlc",
 };
 
-export class KnowledgeService {
+class KnowledgeService {
   public resolvePlaybookSlugAlias(rawSlug: string): string {
     const normalized = rawSlug.trim().toLowerCase();
     return PLAYBOOK_SLUG_ALIASES[normalized] ?? normalized;
@@ -65,9 +65,3 @@ export class KnowledgeService {
 }
 
 export const knowledgeService = new KnowledgeService();
-
-export const resolvePlaybookSlugAlias = (rawSlug: string): string =>
-  knowledgeService.resolvePlaybookSlugAlias(rawSlug);
-
-export const isKnowledgeCategory = (value: string): value is KnowledgeCategory =>
-  knowledgeService.isKnowledgeCategory(value);

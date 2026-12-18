@@ -7,7 +7,7 @@ import {
 
 const NODE_KIND_SET: ReadonlySet<string> = new Set(ARCHITECTURE_NODE_KINDS);
 
-export class ArchitecturePaletteService {
+class ArchitecturePaletteService {
   public resolvePalette(kind?: ArchitectureNodeKind): ArchitectureLayerPalette {
     return KIND_PALETTE[kind ?? "module"];
   }
@@ -26,9 +26,3 @@ export class ArchitecturePaletteService {
 }
 
 export const architecturePaletteService = new ArchitecturePaletteService();
-
-export const resolvePalette = (kind?: ArchitectureNodeKind): ArchitectureLayerPalette =>
-  architecturePaletteService.resolvePalette(kind);
-
-export const parseNodeKind = (rawKind: string | undefined): ArchitectureNodeKind | undefined =>
-  architecturePaletteService.parseNodeKind(rawKind);

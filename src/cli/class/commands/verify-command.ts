@@ -1,7 +1,4 @@
-import {
-  formatVerificationReceipt,
-  hasErrorSeverityViolations,
-} from "../../../domain/class/change-verification-service.js";
+import { changeVerificationService } from "../../../domain/class/change-verification-service.js";
 import type { ChangeVerifier } from "../../../domain/interface/change-verifier.js";
 import type { CliCommand } from "../../interface/cli-command.js";
 import { VerifyOptions } from "../options/verify-options.js";
@@ -39,8 +36,8 @@ export class VerifyCommand implements CliCommand {
         shouldCheckStagedOnly: options.getShouldCheckStagedOnly(),
       });
 
-      const receipt = formatVerificationReceipt(outcome);
-      if (hasErrorSeverityViolations(outcome)) {
+      const receipt = changeVerificationService.formatVerificationReceipt(outcome);
+      if (changeVerificationService.hasErrorSeverityViolations(outcome)) {
         process.stderr.write(`${receipt}\n`);
         return 1;
       }

@@ -1,10 +1,10 @@
 import path from "node:path";
-import { formatArchitectureSummary } from "../../../domain/class/architecture-audit-service.js";
+import { architectureAuditService } from "../../../domain/class/architecture-audit-service.js";
 import { DEFAULT_ARCHITECTURE_FILE } from "../../../domain/model/architecture-diagram.js";
 import type { ArchitectureRepository } from "../../../domain/repository/architecture-repository.js";
 import type { ArchitectureStudioLauncher } from "../../../domain/interface/architecture-studio-launcher.js";
-import { parseDrawioXml } from "../../../domain/class/drawio-xml-parser-service.js";
-import { renderDrawioXml } from "../../../domain/class/drawio-xml-renderer-service.js";
+import { drawioXmlParserService } from "../../../domain/class/drawio-xml-parser-service.js";
+import { drawioXmlRendererService } from "../../../domain/class/drawio-xml-renderer-service.js";
 import type { CliCommand } from "../../interface/cli-command.js";
 import { ArchOptions } from "../options/arch-options.js";
 
@@ -64,7 +64,7 @@ export class ArchCommand implements CliCommand {
 
       if (flags.getShouldForceImport()) {
         const scanned = await this.repository.scanWorkspaceArchitecture(workspaceRoot);
-        const xml = renderDrawioXml(scanned);
+        const xml = drawioXmlRendererService.renderDrawioXml(scanned);
         await this.repository.saveDiagramXml(diagramFilePath, xml);
         process.stdout.write(`Imported workspace architecture into ${diagramFilePath}\n`);
       }
@@ -76,11 +76,13 @@ export class ArchCommand implements CliCommand {
         let rawXml = await this.repository.readDiagramXml(diagramFilePath);
         if (rawXml === null) {
           const scanned = await this.repository.scanWorkspaceArchitecture(workspaceRoot);
-          rawXml = renderDrawioXml(scanned);
+          rawXml = drawioXmlRendererService.renderDrawioXml(scanned);
           await this.repository.saveDiagramXml(diagramFilePath, rawXml);
         }
-        const parsed = parseDrawioXml(rawXml);
-        process.stdout.write(`${formatArchitectureSummary(parsed, diagramFilePath)}\n`);
+        const parsed = drawioXmlParserService.parseDrawioXml(rawXml);
+        process.stdout.write(
+          `${architectureAuditService.formatArchitectureSummary(parsed, diagramFilePath)}\n`,
+        );
         return 0;
       }
 
@@ -115,8 +117,10 @@ export class ArchCommand implements CliCommand {
 
       const finalXml = await this.repository.readDiagramXml(diagramFilePath);
       if (finalXml !== null) {
-        const parsed = parseDrawioXml(finalXml);
-        process.stdout.write(`\n${formatArchitectureSummary(parsed, diagramFilePath)}\n`);
+        const parsed = drawioXmlParserService.parseDrawioXml(finalXml);
+        process.stdout.write(
+          `\n${architectureAuditService.formatArchitectureSummary(parsed, diagramFilePath)}\n`,
+        );
       }
 
       return 0;

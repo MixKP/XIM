@@ -1,4 +1,4 @@
-import { suggestClosestCommand } from "../../domain/class/command-suggestion-service.js";
+import { commandSuggestionService } from "../../domain/class/command-suggestion-service.js";
 import { XIM_VERSION } from "../../domain/model/version.js";
 import type { CliCommand } from "../interface/cli-command.js";
 import type { CliCommandGroup } from "../model/cli-command-help.js";
@@ -110,7 +110,7 @@ export class CliRouter {
   }
 
   private printUnknownCommand(rawCommand: string): void {
-    const suggestion = suggestClosestCommand(rawCommand, [
+    const suggestion = commandSuggestionService.suggestClosestCommand(rawCommand, [
       ...this.allLookupKeys,
       "help",
       "version",

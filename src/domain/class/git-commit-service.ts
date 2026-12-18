@@ -46,7 +46,7 @@ const COMMIT_TYPE_SET: ReadonlySet<string> = new Set(COMMIT_TYPES);
 const CONVENTIONAL_HEADER_PATTERN =
   /^(feat|fix|refactor|docs|style|perf|test|build|ci|chore)(?:\(([^)]+)\))?(!)?\s*:\s*(.+)$/i;
 
-export class GitCommitService {
+class GitCommitService {
   public formatCommitReceipt(outcome: CommitOutcome): string {
     if (outcome.status === "noop") {
       return `noop [${outcome.branch}] nothing to commit`;
@@ -230,33 +230,3 @@ export class GitCommitService {
 }
 
 export const gitCommitService = new GitCommitService();
-
-export const formatCommitReceipt = (outcome: CommitOutcome): string =>
-  gitCommitService.formatCommitReceipt(outcome);
-
-export const formatMergeReceipt = (outcome: MergeBranchOutcome): string =>
-  gitCommitService.formatMergeReceipt(outcome);
-
-export const formatWorktreeReceipt = (outcome: PrepareWorktreeOutcome): string =>
-  gitCommitService.formatWorktreeReceipt(outcome);
-
-export const findBlockedSecretFiles = (filePaths: readonly string[]): readonly string[] =>
-  gitCommitService.findBlockedSecretFiles(filePaths);
-
-export const parseHumanCommitInput = (
-  positionalTokens: readonly string[],
-  explicitType?: CommitType,
-  explicitScope?: string,
-  explicitSubject?: string,
-  isExplicitBreaking: boolean = false,
-): ParsedHumanCommitHeader =>
-  gitCommitService.parseHumanCommitInput(
-    positionalTokens,
-    explicitType,
-    explicitScope,
-    explicitSubject,
-    isExplicitBreaking,
-  );
-
-export const formatConventionalCommit = (request: CommitRequest): FormattedCommitMessage =>
-  gitCommitService.formatConventionalCommit(request);

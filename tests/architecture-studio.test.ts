@@ -5,15 +5,12 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { HttpArchitectureStudioLauncher } from "../src/adapters/class/http-architecture-studio-launcher.js";
 import { WorkspaceArchitectureRepository } from "../src/adapters/repository/workspace-architecture-repository.js";
-import { isPlainRecord } from "../src/adapters/class/filesystem-path-service.js";
+import { filesystemPathService } from "../src/adapters/class/filesystem-path-service.js";
 import { ArchCommand } from "../src/cli/class/commands/arch-command.js";
-import { auditArchitectureBoundaries } from "../src/domain/class/architecture-audit-service.js";
+import { architectureAuditService } from "../src/domain/class/architecture-audit-service.js";
 import type { ArchitectureDiagramSpec } from "../src/domain/model/architecture-diagram.js";
-import { parseDrawioXml } from "../src/domain/class/drawio-xml-parser-service.js";
-import {
-  renderDrawioCustomLibraryXml,
-  renderDrawioXml,
-} from "../src/domain/class/drawio-xml-renderer-service.js";
+import { drawioXmlParserService } from "../src/domain/class/drawio-xml-parser-service.js";
+import { drawioXmlRendererService } from "../src/domain/class/drawio-xml-renderer-service.js";
 import { DesignArchitectureTool } from "../src/mcp/class/tools/design-architecture-tool.js";
 import { ReadArchitectureTool } from "../src/mcp/class/tools/read-architecture-tool.js";
 
@@ -37,18 +34,18 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
       ],
     };
 
-    const xml = renderDrawioXml(spec);
+    const xml = drawioXmlRendererService.renderDrawioXml(spec);
     assert.match(xml, /<mxfile/);
     assert.match(xml, /Orders &amp; Billing/);
     assert.match(xml, /Order &amp; Pricing/);
 
-    const parsed = parseDrawioXml(xml);
+    const parsed = drawioXmlParserService.parseDrawioXml(xml);
     assert.equal(parsed.title, "Orders & Billing");
     assert.equal(parsed.layers.length, 3);
     assert.equal(parsed.nodes.length, 3);
     assert.equal(parsed.edges.length, 2);
 
-    const warnings = auditArchitectureBoundaries(parsed);
+    const warnings = architectureAuditService.auditArchitectureBoundaries(parsed);
     assert.equal(warnings.length, 1);
     assert.match(warnings[0]?.message ?? "", /Clean Architecture inversion/);
   });
@@ -72,7 +69,7 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
       "</mxfile>",
     ].join("\n");
 
-    const parsed = parseDrawioXml(humanEditedXml);
+    const parsed = drawioXmlParserService.parseDrawioXml(humanEditedXml);
     assert.equal(parsed.title, "Edited Arch");
     assert.equal(parsed.layers.length, 1);
     assert.equal(parsed.nodes.length, 2);
@@ -121,12 +118,12 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
         const getDiagramResponse = await fetch(`${session.studioUrl}/api/diagram`);
         assert.equal(getDiagramResponse.status, 200);
         const getDiagramPayload: unknown = await getDiagramResponse.json();
-        assert.ok(isPlainRecord(getDiagramPayload));
+        assert.ok(filesystemPathService.isPlainRecord(getDiagramPayload));
         assert.equal(typeof getDiagramPayload["xml"], "string");
         const initialXml = String(getDiagramPayload["xml"]);
         assert.match(initialXml, /Order Repo/);
 
-        const revisedXml = renderDrawioXml({
+        const revisedXml = drawioXmlRendererService.renderDrawioXml({
           title: "Approved Architecture",
           layers: [
             { id: "domain", label: "Domain Core", kind: "domain" },
@@ -146,7 +143,7 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
         });
         assert.equal(putResponse.status, 200);
         const putPayload: unknown = await putResponse.json();
-        assert.ok(isPlainRecord(putPayload));
+        assert.ok(filesystemPathService.isPlainRecord(putPayload));
         assert.equal(putPayload["ok"], true);
         assert.equal(putPayload["nodeCount"], 2);
 
@@ -241,7 +238,7 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
       ],
     };
 
-    const xml = renderDrawioXml(spec);
+    const xml = drawioXmlRendererService.renderDrawioXml(spec);
     assert.match(xml, /shape=label;/);
     assert.match(xml, /image=data:image\/svg\+xml,%3Csvg/);
     assert.equal(xml.includes("image=data:image/svg+xml;base64"), false);
@@ -253,7 +250,7 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
     assert.match(xml, /ximTech=docker;/);
     assert.match(xml, /ximTech=mongodb;/);
 
-    const parsed = parseDrawioXml(xml);
+    const parsed = drawioXmlParserService.parseDrawioXml(xml);
     assert.equal(parsed.layers.length, 6);
     assert.equal(parsed.nodes.length, 9);
 
@@ -266,13 +263,13 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
     assert.ok(mongoNode !== undefined);
     assert.equal(mongoNode.tech, "mongodb");
 
-    const warnings = auditArchitectureBoundaries(parsed);
+    const warnings = architectureAuditService.auditArchitectureBoundaries(parsed);
     assert.equal(warnings.length, 1);
     assert.match(warnings[0]?.message ?? "", /Clean Architecture inversion/);
   });
 
   void it("exposes custom draw.io SVG tech library and 1-click POST /api/nodes insertion in xim arch studio", async () => {
-    const libraryXml = renderDrawioCustomLibraryXml();
+    const libraryXml = drawioXmlRendererService.renderDrawioCustomLibraryXml();
     assert.match(libraryXml, /^<mxlibrary>\[/);
     assert.match(libraryXml, /Docker/);
     assert.match(libraryXml, /Go/);
@@ -312,7 +309,7 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
         });
         assert.equal(insertResponse.status, 200);
         const insertPayload: unknown = await insertResponse.json();
-        assert.ok(isPlainRecord(insertPayload));
+        assert.ok(filesystemPathService.isPlainRecord(insertPayload));
         assert.equal(insertPayload["ok"], true);
         assert.equal(typeof insertPayload["nodeCount"], "number");
         assert.ok(Number(insertPayload["nodeCount"]) >= 5);

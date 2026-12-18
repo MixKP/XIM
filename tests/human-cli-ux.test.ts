@@ -13,11 +13,8 @@ import { McpAndSkillInstallerStrategy } from "../src/adapters/class/mcp-and-skil
 import { ManifestProjectStackDetector } from "../src/adapters/class/manifest-project-stack-detector.js";
 import { MarkdownKnowledgeRepository } from "../src/adapters/repository/markdown-knowledge-repository.js";
 import { CliProjectScaffolder } from "../src/adapters/class/cli-project-scaffolder.js";
-import { createDefaultScaffoldPresetRegistry } from "../src/adapters/class/scaffold-preset-registry.js";
-import {
-  isPlainRecord,
-  readValidatedJsonObject,
-} from "../src/adapters/class/filesystem-path-service.js";
+import { ScaffoldPresetRegistry } from "../src/adapters/class/scaffold-preset-registry.js";
+import { filesystemPathService } from "../src/adapters/class/filesystem-path-service.js";
 import { JsonConfigLoader } from "../src/adapters/repository/json-config-loader.js";
 import { CliRouter } from "../src/cli/class/cli-router.js";
 import { CommitCommand } from "../src/cli/class/commands/commit-command.js";
@@ -84,7 +81,7 @@ function createTestCommands(
     new McpAndSkillInstallerStrategy(),
     new AntigravityPluginInstallerStrategy(),
   ]);
-  const presetRegistry = createDefaultScaffoldPresetRegistry();
+  const presetRegistry = ScaffoldPresetRegistry.createDefault();
   const createRepo = (config: XimConfig): MarkdownKnowledgeRepository =>
     new MarkdownKnowledgeRepository(config.knowledgeDirs, config.antiSlop.corePlaybooks);
   const createGitGateway = (workflowConfig: GitWorkflowConfig): GitCliGateway =>
@@ -168,11 +165,13 @@ void describe("Human-friendly CLI commands, shorthands, and xim help", () => {
       const setupCode = await router.dispatch(["setup", "claude", "--portable"]);
       assert.equal(setupCode, 0);
 
-      const claudeMcp = await readValidatedJsonObject(path.join(tempWorkspace, ".mcp.json"));
+      const claudeMcp = await filesystemPathService.readValidatedJsonObject(
+        path.join(tempWorkspace, ".mcp.json"),
+      );
       const servers = claudeMcp["mcpServers"];
-      assert.ok(isPlainRecord(servers));
+      assert.ok(filesystemPathService.isPlainRecord(servers));
       const ximEntry = servers["xim"];
-      assert.ok(isPlainRecord(ximEntry));
+      assert.ok(filesystemPathService.isPlainRecord(ximEntry));
       assert.equal(ximEntry["command"], "npx");
 
       const readTsCode = await router.dispatch(["read", "typescript"]);

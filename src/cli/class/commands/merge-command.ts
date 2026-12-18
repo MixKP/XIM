@@ -1,4 +1,4 @@
-import { formatMergeReceipt } from "../../../domain/class/git-commit-service.js";
+import { gitCommitService } from "../../../domain/class/git-commit-service.js";
 import type { GitWorkflowGatewayFactory } from "../../../domain/repository/git-workflow-gateway.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
 import type { CliCommand } from "../../interface/cli-command.js";
@@ -43,7 +43,7 @@ export class MergeCommand implements CliCommand {
         shouldDeleteBranch: flags.getShouldDeleteBranch(),
       });
 
-      const receipt = formatMergeReceipt(outcome);
+      const receipt = gitCommitService.formatMergeReceipt(outcome);
       if (outcome.status === "conflict") {
         process.stderr.write(`${receipt}\n`);
         return 1;

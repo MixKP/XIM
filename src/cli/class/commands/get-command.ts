@@ -1,5 +1,5 @@
 import type { KnowledgeRepositoryFactory } from "../../../domain/repository/knowledge-repository.js";
-import { extractMarkdownSections } from "../../../domain/class/markdown-section-service.js";
+import { markdownSectionService } from "../../../domain/class/markdown-section-service.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
 import type { CliCommand } from "../../interface/cli-command.js";
 import { GetOptions } from "../options/get-options.js";
@@ -64,7 +64,10 @@ export class GetCommand implements CliCommand {
 
     const sectionQueries = options.getSectionQueries();
     if (sectionQueries.length > 0) {
-      const extracted = extractMarkdownSections(entry.content, sectionQueries);
+      const extracted = markdownSectionService.extractMarkdownSections(
+        entry.content,
+        sectionQueries,
+      );
       if (extracted.matchedMarkdown.length === 0) {
         const headingsHint =
           extracted.availableHeadings.length > 0

@@ -34,21 +34,21 @@ export class ScaffoldPresetRegistry implements ScaffoldPresetResolver {
     }
     return strategy;
   }
-}
 
-export const createDefaultScaffoldPresetRegistry = (): ScaffoldPresetRegistry => {
-  return new ScaffoldPresetRegistry([
-    new VitePresetStrategy(),
-    new NextjsPresetStrategy(),
-    new AngularPresetStrategy(),
-    new NestjsPresetStrategy(),
-    new HonoPresetStrategy(),
-    new TurborepoPresetStrategy(),
-    new PnpmMonorepoPresetStrategy(),
-    new TsCleanPresetStrategy(),
-    new SpringBootPresetStrategy(),
-    new PythonUvPresetStrategy(),
-    new GoModPresetStrategy(),
-    new RustCargoPresetStrategy(),
-  ]);
-};
+  public static createDefault(): ScaffoldPresetRegistry {
+    return new ScaffoldPresetRegistry([
+      new VitePresetStrategy(),
+      new NextjsPresetStrategy(),
+      new AngularPresetStrategy(),
+      new NestjsPresetStrategy(),
+      new HonoPresetStrategy(),
+      new TurborepoPresetStrategy(),
+      new PnpmMonorepoPresetStrategy(),
+      new TsCleanPresetStrategy(),
+      new SpringBootPresetStrategy(),
+      new PythonUvPresetStrategy(),
+      new GoModPresetStrategy(),
+      new RustCargoPresetStrategy(),
+    ]);
+  }
+}

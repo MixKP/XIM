@@ -6,7 +6,7 @@ import type {
   RequirementCheckItem,
 } from "../../domain/model/environment-check.js";
 import type { EnvironmentChecker } from "../../domain/interface/environment-checker.js";
-import { pathExists } from "./filesystem-path-service.js";
+import { filesystemPathService } from "./filesystem-path-service.js";
 
 const execFileAsync = promisify(execFile);
 const MINIMUM_NODE_MAJOR = 22;
@@ -66,8 +66,8 @@ export class SystemEnvironmentChecker implements EnvironmentChecker {
       probeBinaryVersion("git", ["--version"]),
       probeBinaryVersion("npm", ["--version"]),
       probeBinaryVersion("npx", ["--version"]),
-      pathExists(path.join(packageRoot, "skills", "xim", "SKILL.md")),
-      pathExists(path.join(packageRoot, "knowledge")),
+      filesystemPathService.pathExists(path.join(packageRoot, "skills", "xim", "SKILL.md")),
+      filesystemPathService.pathExists(path.join(packageRoot, "knowledge")),
       probeBinaryVersion("pnpm", ["--version"]),
       probeBinaryVersion("uv", ["--version"]),
       probeBinaryVersion("go", ["version"]),
@@ -188,7 +188,7 @@ export class SystemEnvironmentChecker implements EnvironmentChecker {
   private async detectInstalledClients(homeDir: string): Promise<readonly string[]> {
     const detected: string[] = [];
     for (const probe of CLIENT_HOME_PROBES) {
-      if (await pathExists(path.join(homeDir, ...probe.relativeSegments))) {
+      if (await filesystemPathService.pathExists(path.join(homeDir, ...probe.relativeSegments))) {
         detected.push(probe.target);
       }
     }

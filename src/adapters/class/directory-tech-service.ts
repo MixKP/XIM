@@ -4,34 +4,11 @@ import path from "node:path";
 import type { ArchitectureNodeKind } from "../../domain/model/architecture-diagram.js";
 import type { ArchitectureTechSlug } from "../../domain/model/architecture-tech.js";
 import {
-  isPlainRecord,
-  parseJsonObjectSafely,
-  pathExists,
-  readTextFileIfPresent,
-} from "./filesystem-path-service.js";
-
-export interface PackageDependencyInfo {
-  readonly packageName: string | null;
-  readonly dependencies: readonly string[];
-}
-
-export const IGNORED_SCAN_DIRS: ReadonlySet<string> = new Set([
-  ".git",
-  ".next",
-  ".nuxt",
-  ".turbo",
-  ".venv",
-  "__pycache__",
-  "build",
-  "coverage",
-  "dist",
-  "node_modules",
-  "target",
-  "venv",
-]);
-
-export const SOURCE_FILE_PATTERN = /\.(?:ts|tsx|js|jsx|mjs|py|go|rs|java)$/i;
-export const MAX_NODES_PER_LAYER = 8;
+  IGNORED_SCAN_DIRS,
+  SOURCE_FILE_PATTERN,
+  type PackageDependencyInfo,
+} from "../model/directory-scan.js";
+import { filesystemPathService } from "./filesystem-path-service.js";
 
 const PACKAGE_DEPENDENCY_SECTIONS = [
   "dependencies",
@@ -87,11 +64,11 @@ const DIRECTORY_KIND_LOOKUP: Readonly<Record<string, ArchitectureNodeKind>> = {
   services: "api",
 };
 
-export const classifyDirectoryKind = (dirName: string): ArchitectureNodeKind => {
+const classifyDirectoryKind = (dirName: string): ArchitectureNodeKind => {
   return DIRECTORY_KIND_LOOKUP[dirName.toLowerCase()] ?? "module";
 };
 
-export const toDisplayLabel = (rawName: string): string => {
+const toDisplayLabel = (rawName: string): string => {
   return rawName
     .replace(/\.[a-z0-9]+$/i, "")
     .split(/[-_.]+/)
@@ -100,7 +77,7 @@ export const toDisplayLabel = (rawName: string): string => {
     .join(" ");
 };
 
-export const listEntriesSafely = async (dirPath: string): Promise<readonly Dirent[]> => {
+const listEntriesSafely = async (dirPath: string): Promise<readonly Dirent[]> => {
   try {
     const entries = await readdir(dirPath, { withFileTypes: true });
     return entries.sort((left, right) => left.name.localeCompare(right.name));
@@ -109,7 +86,7 @@ export const listEntriesSafely = async (dirPath: string): Promise<readonly Diren
   }
 };
 
-export const collectSourceFiles = async (
+const collectSourceFiles = async (
   dirPath: string,
   maxDepth: number,
 ): Promise<readonly string[]> => {
@@ -135,15 +112,15 @@ export const collectSourceFiles = async (
   return files;
 };
 
-export { readTextFileIfPresent as readTextIfExists } from "./filesystem-path-service.js";
-
-export const readPackageDeps = async (dirPath: string): Promise<PackageDependencyInfo | null> => {
-  const rawPkg = await readTextFileIfPresent(path.join(dirPath, "package.json"));
+const readPackageDeps = async (dirPath: string): Promise<PackageDependencyInfo | null> => {
+  const rawPkg = await filesystemPathService.readTextFileIfPresent(
+    path.join(dirPath, "package.json"),
+  );
   if (rawPkg === null) {
     return null;
   }
 
-  const parsed = parseJsonObjectSafely(rawPkg);
+  const parsed = filesystemPathService.parseJsonObjectSafely(rawPkg);
   if (parsed === null) {
     return null;
   }
@@ -152,34 +129,36 @@ export const readPackageDeps = async (dirPath: string): Promise<PackageDependenc
   const deps: string[] = [];
   for (const sectionName of PACKAGE_DEPENDENCY_SECTIONS) {
     const section = parsed[sectionName];
-    if (isPlainRecord(section)) {
+    if (filesystemPathService.isPlainRecord(section)) {
       deps.push(...Object.keys(section));
     }
   }
   return { packageName, dependencies: deps };
 };
 
-export const detectDirectoryTech = async (
-  dirPath: string,
-): Promise<ArchitectureTechSlug | undefined> => {
-  if (await pathExists(path.join(dirPath, "go.mod"))) {
+const detectDirectoryTech = async (dirPath: string): Promise<ArchitectureTechSlug | undefined> => {
+  if (await filesystemPathService.pathExists(path.join(dirPath, "go.mod"))) {
     return "go";
   }
-  if (await pathExists(path.join(dirPath, "Cargo.toml"))) {
+  if (await filesystemPathService.pathExists(path.join(dirPath, "Cargo.toml"))) {
     return "rust";
   }
 
-  const pomXml = await readTextFileIfPresent(path.join(dirPath, "pom.xml"));
+  const pomXml = await filesystemPathService.readTextFileIfPresent(path.join(dirPath, "pom.xml"));
   const gradleFile =
-    (await readTextFileIfPresent(path.join(dirPath, "build.gradle"))) ??
-    (await readTextFileIfPresent(path.join(dirPath, "build.gradle.kts")));
+    (await filesystemPathService.readTextFileIfPresent(path.join(dirPath, "build.gradle"))) ??
+    (await filesystemPathService.readTextFileIfPresent(path.join(dirPath, "build.gradle.kts")));
   const javaManifest = pomXml ?? gradleFile;
   if (javaManifest !== null) {
     return SPRING_BOOT_PATTERN.test(javaManifest) ? "spring-boot" : "java";
   }
 
-  const pyProject = await readTextFileIfPresent(path.join(dirPath, "pyproject.toml"));
-  const requirements = await readTextFileIfPresent(path.join(dirPath, "requirements.txt"));
+  const pyProject = await filesystemPathService.readTextFileIfPresent(
+    path.join(dirPath, "pyproject.toml"),
+  );
+  const requirements = await filesystemPathService.readTextFileIfPresent(
+    path.join(dirPath, "requirements.txt"),
+  );
   const pythonManifest = pyProject ?? requirements;
   if (pythonManifest !== null) {
     return FASTAPI_PATTERN.test(pythonManifest) ? "fastapi" : "python";
@@ -206,7 +185,10 @@ export const detectDirectoryTech = async (
     if (depSet.has("hono")) {
       return "hono";
     }
-    if (depSet.has("typescript") || (await pathExists(path.join(dirPath, "tsconfig.json")))) {
+    if (
+      depSet.has("typescript") ||
+      (await filesystemPathService.pathExists(path.join(dirPath, "tsconfig.json")))
+    ) {
       return "typescript";
     }
     return "nodejs";
@@ -214,3 +196,35 @@ export const detectDirectoryTech = async (
 
   return undefined;
 };
+
+class DirectoryTechService {
+  public classifyDirectoryKind(dirName: string): ArchitectureNodeKind {
+    return classifyDirectoryKind(dirName);
+  }
+
+  public toDisplayLabel(rawName: string): string {
+    return toDisplayLabel(rawName);
+  }
+
+  public listEntriesSafely(dirPath: string): Promise<readonly Dirent[]> {
+    return listEntriesSafely(dirPath);
+  }
+
+  public collectSourceFiles(dirPath: string, maxDepth: number): Promise<readonly string[]> {
+    return collectSourceFiles(dirPath, maxDepth);
+  }
+
+  public readTextIfExists(filePath: string): Promise<string | null> {
+    return filesystemPathService.readTextFileIfPresent(filePath);
+  }
+
+  public readPackageDeps(dirPath: string): Promise<PackageDependencyInfo | null> {
+    return readPackageDeps(dirPath);
+  }
+
+  public detectDirectoryTech(dirPath: string): Promise<ArchitectureTechSlug | undefined> {
+    return detectDirectoryTech(dirPath);
+  }
+}
+
+export const directoryTechService = new DirectoryTechService();

@@ -1,4 +1,4 @@
-import { escapeHtmlFragment, escapeXml } from "./xml-text-service.js";
+import { xmlTextService } from "./xml-text-service.js";
 import {
   DEFAULT_LAYER_BY_KIND,
   type ArchitectureDiagramSpec,
@@ -7,15 +7,9 @@ import {
   type ArchitectureNodeSpec,
   type DrawioCustomLibraryEntry,
 } from "../model/architecture-diagram.js";
-import { resolvePalette } from "./architecture-palette-service.js";
+import { architecturePaletteService } from "./architecture-palette-service.js";
 import type { ArchitectureTechSlug } from "../model/architecture-tech.js";
-import {
-  getArchitectureTechVisual,
-  getKindFallbackVisual,
-  inferTechSlugFromText,
-  listArchitectureTechVisuals,
-  normalizeTechSlug,
-} from "./architecture-tech-service.js";
+import { architectureTechService } from "./architecture-tech-service.js";
 
 const COLUMNS_PER_LANE = 4;
 const NODE_WIDTH = 228;
@@ -57,8 +51,8 @@ const buildNodeCardStyle = (
 ): string => {
   const visual =
     techSlug !== undefined
-      ? getArchitectureTechVisual(techSlug)
-      : getKindFallbackVisual(effectiveKind);
+      ? architectureTechService.getArchitectureTechVisual(techSlug)
+      : architectureTechService.getKindFallbackVisual(effectiveKind);
 
   const styleParts = [
     "shape=label",
@@ -93,16 +87,16 @@ const buildNodeCardStyle = (
 };
 
 const buildNodeHtmlValue = (label: string, subtitle?: string): string => {
-  const safeTitle = `<b>${escapeHtmlFragment(label)}</b>`;
+  const safeTitle = `<b>${xmlTextService.escapeHtmlFragment(label)}</b>`;
   if (subtitle === undefined || subtitle.trim().length === 0) {
     return safeTitle;
   }
-  const safeSub = escapeHtmlFragment(subtitle.trim());
+  const safeSub = xmlTextService.escapeHtmlFragment(subtitle.trim());
   return `<div>${safeTitle}</div><div data-xim-sub="1" style="font-size:10px;color:#475569;margin-top:2px;">${safeSub}</div>`;
 };
 
 const buildSwimlaneStyle = (effectiveLayerKind: ArchitectureNodeKind): string => {
-  const lanePalette = resolvePalette(effectiveLayerKind);
+  const lanePalette = architecturePaletteService.resolvePalette(effectiveLayerKind);
   const styleParts = [
     "swimlane",
     "horizontal=1",
@@ -126,7 +120,7 @@ const buildSwimlaneStyle = (effectiveLayerKind: ArchitectureNodeKind): string =>
   return `${styleParts.join(";")};`;
 };
 
-export const renderDrawioXml = (spec: ArchitectureDiagramSpec): string => {
+const renderDrawioXml = (spec: ArchitectureDiagramSpec): string => {
   const normalizedTitle = spec.title.trim();
   if (normalizedTitle.length === 0) {
     throw new Error("Architecture diagram title is required.");
@@ -196,7 +190,7 @@ export const renderDrawioXml = (spec: ArchitectureDiagramSpec): string => {
     const laneStyle = buildSwimlaneStyle(effectiveLayerKind);
 
     cellXmlLines.push(
-      `        <mxCell id="${escapeXml(laneCellId)}" value="${escapeXml(layer.label)}" style="${laneStyle}" vertex="1" parent="1">`,
+      `        <mxCell id="${xmlTextService.escapeXml(laneCellId)}" value="${xmlTextService.escapeXml(layer.label)}" style="${laneStyle}" vertex="1" parent="1">`,
       `          <mxGeometry x="${CANVAS_ORIGIN_X}" y="${currentLaneY}" width="${laneWidth}" height="${laneHeight}" as="geometry" />`,
       "        </mxCell>",
     );
@@ -215,14 +209,14 @@ export const renderDrawioXml = (spec: ArchitectureDiagramSpec): string => {
 
       const effectiveNodeKind = node.kind ?? effectiveLayerKind;
       const resolvedTech =
-        normalizeTechSlug(node.tech) ??
-        inferTechSlugFromText(node.label) ??
-        inferTechSlugFromText(node.subtitle ?? "");
+        architectureTechService.normalizeTechSlug(node.tech) ??
+        architectureTechService.inferTechSlugFromText(node.label) ??
+        architectureTechService.inferTechSlugFromText(node.subtitle ?? "");
       const nodeStyle = buildNodeCardStyle(effectiveNodeKind, resolvedTech);
       const htmlValue = buildNodeHtmlValue(node.label, node.subtitle);
 
       cellXmlLines.push(
-        `        <mxCell id="${escapeXml(nodeCellId)}" value="${escapeXml(htmlValue)}" style="${nodeStyle}" vertex="1" parent="${escapeXml(laneCellId)}">`,
+        `        <mxCell id="${xmlTextService.escapeXml(nodeCellId)}" value="${xmlTextService.escapeXml(htmlValue)}" style="${nodeStyle}" vertex="1" parent="${xmlTextService.escapeXml(laneCellId)}">`,
         `          <mxGeometry x="${nodeX}" y="${nodeY}" width="${NODE_WIDTH}" height="${NODE_HEIGHT}" as="geometry" />`,
         "        </mxCell>",
       );
@@ -242,10 +236,10 @@ export const renderDrawioXml = (spec: ArchitectureDiagramSpec): string => {
       continue;
     }
     const edgeCellId = `edge-${index + 1}`;
-    const edgeLabel = edge.label !== undefined ? escapeXml(edge.label.trim()) : "";
+    const edgeLabel = edge.label !== undefined ? xmlTextService.escapeXml(edge.label.trim()) : "";
 
     cellXmlLines.push(
-      `        <mxCell id="${edgeCellId}" value="${edgeLabel}" style="${DEFAULT_EDGE_STYLE}" edge="1" parent="1" source="${escapeXml(sourceCellId)}" target="${escapeXml(targetCellId)}">`,
+      `        <mxCell id="${edgeCellId}" value="${edgeLabel}" style="${DEFAULT_EDGE_STYLE}" edge="1" parent="1" source="${xmlTextService.escapeXml(sourceCellId)}" target="${xmlTextService.escapeXml(targetCellId)}">`,
       '          <mxGeometry relative="1" as="geometry" />',
       "        </mxCell>",
     );
@@ -256,7 +250,7 @@ export const renderDrawioXml = (spec: ArchitectureDiagramSpec): string => {
 
   return [
     DRAWIO_FILE_OPEN_TAG,
-    `  <diagram id="xim-architecture" name="${escapeXml(normalizedTitle)}">`,
+    `  <diagram id="xim-architecture" name="${xmlTextService.escapeXml(normalizedTitle)}">`,
     `    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="${pageWidth}" pageHeight="${pageHeight}" math="0" shadow="0">`,
     "      <root>",
     ...cellXmlLines,
@@ -268,10 +262,10 @@ export const renderDrawioXml = (spec: ArchitectureDiagramSpec): string => {
   ].join("\n");
 };
 
-export const buildDrawioCustomLibraryEntries = (): readonly DrawioCustomLibraryEntry[] => {
-  return listArchitectureTechVisuals().map((visual) => {
+const buildDrawioCustomLibraryEntries = (): readonly DrawioCustomLibraryEntry[] => {
+  return architectureTechService.listArchitectureTechVisuals().map((visual) => {
     const cellStyle = buildNodeCardStyle(visual.defaultKind, visual.slug);
-    const cellValue = escapeXml(buildNodeHtmlValue(visual.displayName, visual.slug));
+    const cellValue = xmlTextService.escapeXml(buildNodeHtmlValue(visual.displayName, visual.slug));
     const xml = [
       "<mxGraphModel>",
       "<root>",
@@ -293,17 +287,17 @@ export const buildDrawioCustomLibraryEntries = (): readonly DrawioCustomLibraryE
   });
 };
 
-export const renderDrawioCustomLibraryXml = (): string => {
+const renderDrawioCustomLibraryXml = (): string => {
   const entries = buildDrawioCustomLibraryEntries();
   return `<mxlibrary>${JSON.stringify(entries)}</mxlibrary>`;
 };
 
-export const appendTechNodeToDiagram = (
+const appendTechNodeToDiagram = (
   spec: ArchitectureDiagramSpec,
   techSlug: ArchitectureTechSlug,
   customLabel?: string,
 ): ArchitectureDiagramSpec => {
-  const visual = getArchitectureTechVisual(techSlug);
+  const visual = architectureTechService.getArchitectureTechVisual(techSlug);
   const targetKind = visual.defaultKind;
   const label =
     customLabel !== undefined && customLabel.trim().length > 0
@@ -351,7 +345,7 @@ export const appendTechNodeToDiagram = (
   };
 };
 
-export class DrawioXmlRendererService {
+class DrawioXmlRendererService {
   public renderDrawioXml(spec: ArchitectureDiagramSpec): string {
     return renderDrawioXml(spec);
   }

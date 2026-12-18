@@ -4,10 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { GitWorkflowConfig } from "../../domain/model/setup-config.js";
-import {
-  findBlockedSecretFiles,
-  formatConventionalCommit,
-} from "../../domain/class/git-commit-service.js";
+import { gitCommitService } from "../../domain/class/git-commit-service.js";
 import type {
   CommitOutcome,
   CommitRequest,
@@ -17,7 +14,7 @@ import type {
   PrepareWorktreeRequest,
 } from "../../domain/model/git-commit.js";
 import type { GitWorkflowGateway } from "../../domain/repository/git-workflow-gateway.js";
-import { formatProcessOutputError } from "./process-error-service.js";
+import { processErrorService } from "./process-error-service.js";
 
 const execFileAsync = promisify(execFile);
 const KEBAB_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -30,7 +27,7 @@ interface WorktreeInfo {
 }
 
 const formatCompactProcessError = (error: unknown): string => {
-  return formatProcessOutputError(error, {
+  return processErrorService.formatProcessOutputError(error, {
     maxLines: 20,
     noiseLinePattern: NOISE_LINE_PATTERN,
   });
@@ -76,7 +73,7 @@ export class GitCliGateway implements GitWorkflowGateway {
   }
 
   public async commit(request: CommitRequest): Promise<CommitOutcome> {
-    const { header, fullMessage } = formatConventionalCommit(request);
+    const { header, fullMessage } = gitCommitService.formatConventionalCommit(request);
     const activeBranch = await this.resolveWritableBranch(request.repoPath, request.branch);
     const stagedFiles = await this.stageAndListFiles(request.repoPath, request.files);
 
@@ -90,7 +87,7 @@ export class GitCliGateway implements GitWorkflowGateway {
     }
 
     if (request.allowSecretFiles !== true) {
-      const blockedSecrets = findBlockedSecretFiles(stagedFiles);
+      const blockedSecrets = gitCommitService.findBlockedSecretFiles(stagedFiles);
       if (blockedSecrets.length > 0) {
         await this.runGit(request.repoPath, ["reset", "HEAD", "--", ...blockedSecrets]);
         throw new Error(

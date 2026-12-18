@@ -1,20 +1,7 @@
-import type {
-  ScopedTargetConfig,
-  TargetScope,
-  XimConfig,
-} from "../../domain/model/setup-config.js";
+import type { TargetScope, XimConfig } from "../../domain/model/setup-config.js";
+import type { PlannedTargetInstall, ValidatedTargetPlan } from "../model/target-install-plan.js";
 
-export interface PlannedTargetInstall {
-  readonly targetName: string;
-  readonly scopedConfig: ScopedTargetConfig;
-}
-
-export interface ValidatedTargetPlan {
-  readonly planned: readonly PlannedTargetInstall[];
-  readonly skippedDisabled: readonly string[];
-}
-
-export class TargetInstallPlannerService {
+class TargetInstallPlannerService {
   public planValidatedTargets(
     config: XimConfig,
     targetNames: readonly string[],
@@ -48,10 +35,3 @@ export class TargetInstallPlannerService {
 }
 
 export const targetInstallPlannerService = new TargetInstallPlannerService();
-
-export const planValidatedTargets = (
-  config: XimConfig,
-  targetNames: readonly string[],
-  scope: TargetScope,
-): ValidatedTargetPlan =>
-  targetInstallPlannerService.planValidatedTargets(config, targetNames, scope);

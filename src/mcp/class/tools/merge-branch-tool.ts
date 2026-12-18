@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { formatMergeReceipt } from "../../../domain/class/git-commit-service.js";
+import { gitCommitService } from "../../../domain/class/git-commit-service.js";
 import type { GitMergeGateway } from "../../../domain/repository/git-workflow-gateway.js";
 import {
   GIT_MUTATION_TOOL_ANNOTATIONS,
@@ -64,7 +64,7 @@ export class MergeBranchTool implements McpTool {
         shouldDeleteBranch: input.shouldDeleteBranch,
       });
 
-      const receipt = formatMergeReceipt(outcome);
+      const receipt = gitCommitService.formatMergeReceipt(outcome);
       if (outcome.status === "conflict") {
         return {
           isError: true,

@@ -7,13 +7,7 @@ import {
   type ScaffoldPreset,
   type ScaffoldTopology,
 } from "../../../domain/model/project-scaffold.js";
-import {
-  buildFullStackScaffoldPlan,
-  formatAvailableStacksCatalog,
-  formatScaffoldReceipt,
-  resolveBackendChoice,
-  resolveFrontendChoice,
-} from "../../../domain/class/project-scaffold-service.js";
+import { projectScaffoldService } from "../../../domain/class/project-scaffold-service.js";
 import type { ProjectScaffolderFactory } from "../../../domain/interface/project-scaffolder.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
 import type { CliPrompter } from "../../../domain/interface/cli-prompter.js";
@@ -136,7 +130,9 @@ export class ScaffoldCommand implements CliCommand {
       let projectName = flags.getProjectName();
       if (projectName === undefined) {
         if (!isInteractive || this.prompter === undefined) {
-          process.stderr.write(`${formatAvailableStacksCatalog("my-app")}\n`);
+          process.stderr.write(
+            `${projectScaffoldService.formatAvailableStacksCatalog("my-app")}\n`,
+          );
           return 1;
         }
         projectName = await this.prompter.inputText({
@@ -154,7 +150,7 @@ export class ScaffoldCommand implements CliCommand {
 
       if (requestedFrontend !== undefined && requestedBackend !== undefined) {
         const layout: FullStackLayout = topology === "multi-repo" ? "multi-repo" : "monorepo";
-        const fullStackPlan = buildFullStackScaffoldPlan(
+        const fullStackPlan = projectScaffoldService.buildFullStackScaffoldPlan(
           requestedFrontend,
           requestedBackend,
           layout,
@@ -163,7 +159,7 @@ export class ScaffoldCommand implements CliCommand {
         preset = fullStackPlan.preset;
         members = fullStackPlan.members;
       } else if (requestedFrontend !== undefined) {
-        const feChoice = resolveFrontendChoice(requestedFrontend);
+        const feChoice = projectScaffoldService.resolveFrontendChoice(requestedFrontend);
         if (feChoice === null) {
           throw new Error(
             `Unknown frontend framework '${requestedFrontend}'. Expected: ${FRONTEND_STACK_CHOICES.map((item) => item.id).join(", ")}`,
@@ -172,7 +168,7 @@ export class ScaffoldCommand implements CliCommand {
         preset = feChoice.preset;
         template = template ?? feChoice.template;
       } else if (requestedBackend !== undefined) {
-        const beChoice = resolveBackendChoice(requestedBackend);
+        const beChoice = projectScaffoldService.resolveBackendChoice(requestedBackend);
         if (beChoice === null) {
           throw new Error(
             `Unknown backend framework '${requestedBackend}'. Expected: ${BACKEND_STACK_CHOICES.map((item) => item.id).join(", ")}`,
@@ -182,7 +178,9 @@ export class ScaffoldCommand implements CliCommand {
         template = template ?? beChoice.template;
       } else if (topology === "single-repo" && preset === undefined && members.length === 0) {
         if (!isInteractive || this.prompter === undefined) {
-          process.stderr.write(`${formatAvailableStacksCatalog(projectName)}\n`);
+          process.stderr.write(
+            `${projectScaffoldService.formatAvailableStacksCatalog(projectName)}\n`,
+          );
           return 1;
         }
 
@@ -211,7 +209,7 @@ export class ScaffoldCommand implements CliCommand {
         isDryRun: flags.getIsDryRun(),
       });
 
-      process.stdout.write(`${formatScaffoldReceipt(outcome)}\n`);
+      process.stdout.write(`${projectScaffoldService.formatScaffoldReceipt(outcome)}\n`);
       return 0;
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
@@ -245,7 +243,7 @@ export class ScaffoldCommand implements CliCommand {
         choices: FRONTEND_PROMPT_CHOICES,
         defaultIndex: 0,
       });
-      const resolved = resolveFrontendChoice(frontendId);
+      const resolved = projectScaffoldService.resolveFrontendChoice(frontendId);
       if (resolved === null) {
         throw new Error(`Unknown frontend framework '${frontendId}'.`);
       }
@@ -263,7 +261,7 @@ export class ScaffoldCommand implements CliCommand {
         choices: BACKEND_PROMPT_CHOICES,
         defaultIndex: 0,
       });
-      const resolved = resolveBackendChoice(backendId);
+      const resolved = projectScaffoldService.resolveBackendChoice(backendId);
       if (resolved === null) {
         throw new Error(`Unknown backend framework '${backendId}'.`);
       }
@@ -293,6 +291,6 @@ export class ScaffoldCommand implements CliCommand {
       defaultIndex: 0,
     });
 
-    return buildFullStackScaffoldPlan(frontendId, backendId, layout);
+    return projectScaffoldService.buildFullStackScaffoldPlan(frontendId, backendId, layout);
   }
 }

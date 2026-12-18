@@ -1,5 +1,5 @@
-import { listArchitectureTechVisuals } from "../../domain/class/architecture-tech-service.js";
-import { buildDrawioCustomLibraryEntries } from "../../domain/class/drawio-xml-renderer-service.js";
+import { architectureTechService } from "../../domain/class/architecture-tech-service.js";
+import { drawioXmlRendererService } from "../../domain/class/drawio-xml-renderer-service.js";
 
 const DRAWIO_EMBED_URL =
   "https://embed.diagrams.net/?embed=1&proto=json&configure=1&libraries=1&spin=1&saveAndExit=1&ui=kennedy";
@@ -13,7 +13,8 @@ const escapeHtml = (rawValue: string): string => {
 };
 
 const buildTechSelectOptionsHtml = (): string => {
-  return listArchitectureTechVisuals()
+  return architectureTechService
+    .listArchitectureTechVisuals()
     .map(
       (visual) =>
         `<option value="${escapeHtml(visual.slug)}">${escapeHtml(visual.displayName)}</option>`,
@@ -21,13 +22,12 @@ const buildTechSelectOptionsHtml = (): string => {
     .join("");
 };
 
-export const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
+const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
   const safeLabel = escapeHtml(diagramRelativeLabel);
   const techOptionsHtml = buildTechSelectOptionsHtml();
-  const libraryEntriesJson = JSON.stringify(buildDrawioCustomLibraryEntries()).replace(
-    /<\//g,
-    "<\\/",
-  );
+  const libraryEntriesJson = JSON.stringify(
+    drawioXmlRendererService.buildDrawioCustomLibraryEntries(),
+  ).replace(/<\//g, "<\\/");
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -266,7 +266,7 @@ export const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
 `;
 };
 
-export class ArchitectureStudioPageService {
+class ArchitectureStudioPageService {
   public buildStudioHtmlPage(diagramRelativeLabel: string): string {
     return buildStudioHtmlPage(diagramRelativeLabel);
   }

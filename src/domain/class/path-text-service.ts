@@ -1,4 +1,4 @@
-export class PathTextService {
+class PathTextService {
   public normalizeForwardSlashes(rawPath: string): string {
     return rawPath.replace(/\\/g, "/");
   }
@@ -11,9 +11,3 @@ export class PathTextService {
 }
 
 export const pathTextService = new PathTextService();
-
-export const normalizeForwardSlashes = (rawPath: string): string =>
-  pathTextService.normalizeForwardSlashes(rawPath);
-
-export const extractPathBaseName = (rawPath: string): string =>
-  pathTextService.extractPathBaseName(rawPath);

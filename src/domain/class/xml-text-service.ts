@@ -1,4 +1,4 @@
-export class XmlTextService {
+class XmlTextService {
   public escapeXml(rawValue: string): string {
     return rawValue
       .replace(/&/g, "&amp;")
@@ -38,17 +38,3 @@ export class XmlTextService {
 }
 
 export const xmlTextService = new XmlTextService();
-
-export const escapeXml = (rawValue: string): string => xmlTextService.escapeXml(rawValue);
-
-export const escapeHtmlFragment = (rawValue: string): string =>
-  xmlTextService.escapeHtmlFragment(rawValue);
-
-export const unescapeXmlOnce = (rawValue: string): string =>
-  xmlTextService.unescapeXmlOnce(rawValue);
-
-export const stripHtmlTagsToText = (htmlValue: string): string =>
-  xmlTextService.stripHtmlTagsToText(htmlValue);
-
-export const unescapeXmlAndHtml = (rawValue: string): string =>
-  xmlTextService.unescapeXmlAndHtml(rawValue);

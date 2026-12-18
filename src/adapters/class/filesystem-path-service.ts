@@ -1,7 +1,7 @@
 import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 
-export class FilesystemPathService {
+class FilesystemPathService {
   public resolveUserPath(rawPath: string, baseDir: string, homeDir: string): string {
     if (rawPath.startsWith("~/")) {
       return path.join(homeDir, rawPath.slice(2));
@@ -80,24 +80,3 @@ export class FilesystemPathService {
 }
 
 export const filesystemPathService = new FilesystemPathService();
-
-export const resolveUserPath = (rawPath: string, baseDir: string, homeDir: string): string =>
-  filesystemPathService.resolveUserPath(rawPath, baseDir, homeDir);
-
-export const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
-  filesystemPathService.isPlainRecord(value);
-
-export const isNodeErrorWithCode = (error: unknown, expectedCode: string): boolean =>
-  filesystemPathService.isNodeErrorWithCode(error, expectedCode);
-
-export const pathExists = (targetPath: string): Promise<boolean> =>
-  filesystemPathService.pathExists(targetPath);
-
-export const readTextFileIfPresent = (filePath: string): Promise<string | null> =>
-  filesystemPathService.readTextFileIfPresent(filePath);
-
-export const parseJsonObjectSafely = (rawText: string): Record<string, unknown> | null =>
-  filesystemPathService.parseJsonObjectSafely(rawText);
-
-export const readValidatedJsonObject = (filePath: string): Promise<Record<string, unknown>> =>
-  filesystemPathService.readValidatedJsonObject(filePath);

@@ -105,7 +105,7 @@ const FRIENDLY_STACK_MAP: Readonly<Record<string, FriendlyStackResolution>> = {
   turborepo: { topology: "monorepo", preset: "turborepo" },
 };
 
-export class ProjectScaffoldService {
+class ProjectScaffoldService {
   public isScaffoldTopology(value: string): value is ScaffoldTopology {
     return TOPOLOGY_SET.has(value);
   }
@@ -249,34 +249,3 @@ export class ProjectScaffoldService {
 }
 
 export const projectScaffoldService = new ProjectScaffoldService();
-
-export const isScaffoldTopology = (value: string): value is ScaffoldTopology =>
-  projectScaffoldService.isScaffoldTopology(value);
-
-export const isPackageManager = (value: string): value is PackageManager =>
-  projectScaffoldService.isPackageManager(value);
-
-export const isScaffoldPreset = (value: string): value is ScaffoldPreset =>
-  projectScaffoldService.isScaffoldPreset(value);
-
-export const resolveFrontendChoice = (rawInput: string): StackChoiceDefinition | null =>
-  projectScaffoldService.resolveFrontendChoice(rawInput);
-
-export const resolveBackendChoice = (rawInput: string): StackChoiceDefinition | null =>
-  projectScaffoldService.resolveBackendChoice(rawInput);
-
-export const buildFullStackScaffoldPlan = (
-  frontendRaw: string,
-  backendRaw: string,
-  layout: FullStackLayout = "monorepo",
-): FullStackScaffoldPlan =>
-  projectScaffoldService.buildFullStackScaffoldPlan(frontendRaw, backendRaw, layout);
-
-export const formatAvailableStacksCatalog = (projectName: string = "my-app"): string =>
-  projectScaffoldService.formatAvailableStacksCatalog(projectName);
-
-export const resolveFriendlyStackShorthand = (rawStack: string): FriendlyStackResolution | null =>
-  projectScaffoldService.resolveFriendlyStackShorthand(rawStack);
-
-export const formatScaffoldReceipt = (outcome: ScaffoldOutcome): string =>
-  projectScaffoldService.formatScaffoldReceipt(outcome);

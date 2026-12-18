@@ -1,18 +1,6 @@
-import { isKnowledgeCategory } from "../../domain/class/knowledge-service.js";
+import { knowledgeService } from "../../domain/class/knowledge-service.js";
 import type { KnowledgeCategory, PatternRule } from "../../domain/model/knowledge.js";
-
-export interface ParsedKnowledgeMarkdown {
-  readonly title: string;
-  readonly category: KnowledgeCategory;
-  readonly tags: readonly string[];
-  readonly summary: string;
-  readonly isCore: boolean;
-  readonly hasFrontmatter: boolean;
-  readonly hasExplicitTitle: boolean;
-  readonly hasValidCategory: boolean;
-  readonly patterns: readonly PatternRule[];
-  readonly body: string;
-}
+import type { ParsedKnowledgeMarkdown } from "../model/parsed-knowledge-markdown.js";
 
 interface MutableTopLevelDraft {
   title: string;
@@ -333,7 +321,7 @@ const applyTopLevelField = (draft: MutableTopLevelDraft, key: string, rawValue: 
     }
   } else if (key === "category") {
     const stripped = stripQuotes(rawValue);
-    if (isKnowledgeCategory(stripped)) {
+    if (knowledgeService.isKnowledgeCategory(stripped)) {
       draft.category = stripped;
       draft.hasValidCategory = true;
     }
@@ -346,7 +334,7 @@ const applyTopLevelField = (draft: MutableTopLevelDraft, key: string, rawValue: 
   }
 };
 
-export const parseKnowledgeMarkdown = (
+const parseKnowledgeMarkdown = (
   rawMarkdown: string,
   fallbackSlug: string,
 ): ParsedKnowledgeMarkdown => {
@@ -431,7 +419,7 @@ export const parseKnowledgeMarkdown = (
   };
 };
 
-export class FrontmatterParserService {
+class FrontmatterParserService {
   public parseKnowledgeMarkdown(
     rawMarkdown: string,
     fallbackTitle: string,

@@ -8,12 +8,7 @@ import {
   type ScaffoldPreset,
   type ScaffoldTopology,
 } from "../../../domain/model/project-scaffold.js";
-import {
-  isPackageManager,
-  isScaffoldPreset,
-  isScaffoldTopology,
-  resolveFriendlyStackShorthand,
-} from "../../../domain/class/project-scaffold-service.js";
+import { projectScaffoldService } from "../../../domain/class/project-scaffold-service.js";
 import type { CliArgScanner } from "../cli-arg-scanner.js";
 import { BaseCliOptions } from "./base-cli-options.js";
 
@@ -23,7 +18,7 @@ const parseMemberFlag = (rawSpec: string): ScaffoldMemberSpec => {
   const rawPreset = parts[1]?.trim() ?? "";
   const rawTemplate = parts[2]?.trim();
 
-  if (relativePath.length === 0 || !isScaffoldPreset(rawPreset)) {
+  if (relativePath.length === 0 || !projectScaffoldService.isScaffoldPreset(rawPreset)) {
     throw new Error(
       `Invalid --member '${rawSpec}'. Expected '<relativePath>:<preset>[:<template>]' with preset in: ${SCAFFOLD_PRESETS.join(", ")}.`,
     );
@@ -76,7 +71,7 @@ export class ScaffoldOptions extends BaseCliOptions {
   }
 
   public setTopology(topology: string, isExplicit = true): void {
-    if (!isScaffoldTopology(topology)) {
+    if (!projectScaffoldService.isScaffoldTopology(topology)) {
       throw new Error(`--topology must be one of: ${SCAFFOLD_TOPOLOGIES.join(", ")}`);
     }
     this.topology = topology;
@@ -98,7 +93,7 @@ export class ScaffoldOptions extends BaseCliOptions {
   }
 
   public setPreset(preset: string | undefined): void {
-    if (preset !== undefined && !isScaffoldPreset(preset)) {
+    if (preset !== undefined && !projectScaffoldService.isScaffoldPreset(preset)) {
       throw new Error(`--preset must be one of: ${SCAFFOLD_PRESETS.join(", ")}`);
     }
     this.preset = preset;
@@ -133,7 +128,7 @@ export class ScaffoldOptions extends BaseCliOptions {
   }
 
   public setPackageManager(packageManager: string): void {
-    if (!isPackageManager(packageManager)) {
+    if (!projectScaffoldService.isPackageManager(packageManager)) {
       throw new Error(`--pm must be one of: ${PACKAGE_MANAGERS.join(", ")}`);
     }
     this.packageManager = packageManager;
@@ -296,7 +291,7 @@ export class ScaffoldOptions extends BaseCliOptions {
       return;
     }
 
-    const resolved = resolveFriendlyStackShorthand(positionalStack);
+    const resolved = projectScaffoldService.resolveFriendlyStackShorthand(positionalStack);
     if (resolved === null) {
       throw new Error(
         `Unknown stack '${positionalStack}'. Try one of: ${FRIENDLY_STACK_NAMES.join(", ")} or '<frontend>+<backend>' (e.g. react+nestjs).`,

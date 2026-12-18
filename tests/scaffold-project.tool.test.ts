@@ -6,8 +6,8 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { promisify } from "node:util";
 import { CliProjectScaffolder } from "../src/adapters/class/cli-project-scaffolder.js";
-import { createDefaultScaffoldPresetRegistry } from "../src/adapters/class/scaffold-preset-registry.js";
-import { pathExists } from "../src/adapters/class/filesystem-path-service.js";
+import { ScaffoldPresetRegistry } from "../src/adapters/class/scaffold-preset-registry.js";
+import { filesystemPathService } from "../src/adapters/class/filesystem-path-service.js";
 import type { GitWorkflowConfig } from "../src/domain/model/setup-config.js";
 import { ScaffoldProjectTool } from "../src/mcp/class/tools/scaffold-project-tool.js";
 
@@ -27,7 +27,7 @@ async function runGit(cwd: string, args: readonly string[]): Promise<string> {
 }
 
 function createScaffolder(): CliProjectScaffolder {
-  return new CliProjectScaffolder(TEST_WORKFLOW_CONFIG, createDefaultScaffoldPresetRegistry());
+  return new CliProjectScaffolder(TEST_WORKFLOW_CONFIG, ScaffoldPresetRegistry.createDefault());
 }
 
 void describe("ScaffoldProjectTool (xim_scaffold_project)", () => {
@@ -247,10 +247,22 @@ void describe("ScaffoldProjectTool (xim_scaffold_project)", () => {
       );
 
       const projectDir = path.join(tempDir, "clean-service");
-      assert.equal(await pathExists(path.join(projectDir, "tsconfig.json")), true);
-      assert.equal(await pathExists(path.join(projectDir, "eslint.config.mjs")), true);
-      assert.equal(await pathExists(path.join(projectDir, ".prettierrc.json")), true);
-      assert.equal(await pathExists(path.join(projectDir, "src", "index.ts")), true);
+      assert.equal(
+        await filesystemPathService.pathExists(path.join(projectDir, "tsconfig.json")),
+        true,
+      );
+      assert.equal(
+        await filesystemPathService.pathExists(path.join(projectDir, "eslint.config.mjs")),
+        true,
+      );
+      assert.equal(
+        await filesystemPathService.pathExists(path.join(projectDir, ".prettierrc.json")),
+        true,
+      );
+      assert.equal(
+        await filesystemPathService.pathExists(path.join(projectDir, "src", "index.ts")),
+        true,
+      );
 
       const activeBranch = await runGit(projectDir, ["symbolic-ref", "--short", "HEAD"]);
       assert.equal(activeBranch, "dev");
@@ -281,9 +293,15 @@ void describe("ScaffoldProjectTool (xim_scaffold_project)", () => {
       const monoDir = path.join(tempDir, "acme-platform");
       const workspaceYaml = await readFile(path.join(monoDir, "pnpm-workspace.yaml"), "utf8");
       assert.match(workspaceYaml, /apps\/\*/);
-      assert.equal(await pathExists(path.join(monoDir, ".git")), true);
-      assert.equal(await pathExists(path.join(monoDir, "apps", "api", ".git")), false);
-      assert.equal(await pathExists(path.join(monoDir, "packages", "shared", ".git")), false);
+      assert.equal(await filesystemPathService.pathExists(path.join(monoDir, ".git")), true);
+      assert.equal(
+        await filesystemPathService.pathExists(path.join(monoDir, "apps", "api", ".git")),
+        false,
+      );
+      assert.equal(
+        await filesystemPathService.pathExists(path.join(monoDir, "packages", "shared", ".git")),
+        false,
+      );
 
       const activeBranch = await runGit(monoDir, ["symbolic-ref", "--short", "HEAD"]);
       assert.equal(activeBranch, "dev");
@@ -296,7 +314,10 @@ void describe("ScaffoldProjectTool (xim_scaffold_project)", () => {
       });
       assert.equal(memberResponse.isError, undefined);
       assert.match(memberResponse.content[0]?.text ?? "", /git=none/);
-      assert.equal(await pathExists(path.join(monoDir, "packages", "contracts", ".git")), false);
+      assert.equal(
+        await filesystemPathService.pathExists(path.join(monoDir, "packages", "contracts", ".git")),
+        false,
+      );
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }
@@ -318,11 +339,11 @@ void describe("ScaffoldProjectTool (xim_scaffold_project)", () => {
 
       assert.equal(response.isError, undefined);
       const workspaceDir = path.join(tempDir, "platform-repos");
-      assert.equal(await pathExists(path.join(workspaceDir, ".git")), false);
+      assert.equal(await filesystemPathService.pathExists(path.join(workspaceDir, ".git")), false);
 
       for (const repoName of ["web-service", "order-service"]) {
         const repoDir = path.join(workspaceDir, repoName);
-        assert.equal(await pathExists(path.join(repoDir, ".git")), true);
+        assert.equal(await filesystemPathService.pathExists(path.join(repoDir, ".git")), true);
         const branch = await runGit(repoDir, ["symbolic-ref", "--short", "HEAD"]);
         assert.equal(branch, "dev");
         const mainSubject = await runGit(repoDir, ["log", "-1", "--pretty=%s", "main"]);

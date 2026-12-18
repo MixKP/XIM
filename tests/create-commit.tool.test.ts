@@ -6,7 +6,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { promisify } from "node:util";
 import { GitCliGateway } from "../src/adapters/class/git-cli-gateway.js";
-import { formatConventionalCommit } from "../src/domain/class/git-commit-service.js";
+import { gitCommitService } from "../src/domain/class/git-commit-service.js";
 import type { GitWorkflowConfig } from "../src/domain/model/setup-config.js";
 import { CreateCommitTool } from "../src/mcp/class/tools/create-commit-tool.js";
 
@@ -170,7 +170,7 @@ void describe("CreateCommitTool (xim_create_commit)", () => {
   });
 
   void it("strips duplicate type prefixes and enforces maximum 100-character header length", () => {
-    const normalizedScoped = formatConventionalCommit({
+    const normalizedScoped = gitCommitService.formatConventionalCommit({
       repoPath: "/tmp/demo",
       type: "feat",
       scope: "auth",
@@ -178,7 +178,7 @@ void describe("CreateCommitTool (xim_create_commit)", () => {
     });
     assert.equal(normalizedScoped.header, "feat(auth): add oauth login");
 
-    const normalizedPlain = formatConventionalCommit({
+    const normalizedPlain = gitCommitService.formatConventionalCommit({
       repoPath: "/tmp/demo",
       type: "fix",
       subject: "FIX: handle null token",
@@ -187,7 +187,7 @@ void describe("CreateCommitTool (xim_create_commit)", () => {
 
     assert.throws(
       () =>
-        formatConventionalCommit({
+        gitCommitService.formatConventionalCommit({
           repoPath: "/tmp/demo",
           type: "feat",
           scope: "platform",

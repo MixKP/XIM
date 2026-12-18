@@ -1,7 +1,7 @@
 import type { Dirent } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { resolvePlaybookSlugAlias } from "../../domain/class/knowledge-service.js";
+import { knowledgeService } from "../../domain/class/knowledge-service.js";
 import type {
   KnowledgeAuditIssue,
   KnowledgeEntry,
@@ -12,8 +12,8 @@ import type {
   PatternSearchOptions,
 } from "../../domain/model/knowledge.js";
 import type { KnowledgeRepository } from "../../domain/repository/knowledge-repository.js";
-import { isEntryCompatibleWithStack } from "../../domain/class/project-stack-service.js";
-import { parseKnowledgeMarkdown } from "../class/frontmatter-parser-service.js";
+import { projectStackService } from "../../domain/class/project-stack-service.js";
+import { frontmatterParserService } from "../class/frontmatter-parser-service.js";
 
 interface FileSnapshot {
   readonly filePath: string;
@@ -334,7 +334,7 @@ export class MarkdownKnowledgeRepository implements KnowledgeRepository {
     if (exactMatch !== undefined) {
       return exactMatch.entry;
     }
-    const resolvedAlias = resolvePlaybookSlugAlias(normalizedSlug);
+    const resolvedAlias = knowledgeService.resolvePlaybookSlugAlias(normalizedSlug);
     return (
       records.find((record) => record.entry.slug.toLowerCase() === resolvedAlias)?.entry ?? null
     );
@@ -350,7 +350,9 @@ export class MarkdownKnowledgeRepository implements KnowledgeRepository {
 
     for (const slug of slugs) {
       const normalized = slug.trim().toLowerCase();
-      const found = entryMap.get(normalized) ?? entryMap.get(resolvePlaybookSlugAlias(normalized));
+      const found =
+        entryMap.get(normalized) ??
+        entryMap.get(knowledgeService.resolvePlaybookSlugAlias(normalized));
       if (found !== undefined && !seenSlugs.has(found.slug)) {
         seenSlugs.add(found.slug);
         matched.push(found);
@@ -376,7 +378,11 @@ export class MarkdownKnowledgeRepository implements KnowledgeRepository {
     const eligibleEntries = records
       .map((record) => record.entry)
       .filter((entry) =>
-        isEntryCompatibleWithStack(entry, activeLanguageSlugs, activeFrameworkSlugs),
+        projectStackService.isEntryCompatibleWithStack(
+          entry,
+          activeLanguageSlugs,
+          activeFrameworkSlugs,
+        ),
       );
 
     const problemLower = options.problemDescription.toLowerCase();
@@ -426,7 +432,7 @@ export class MarkdownKnowledgeRepository implements KnowledgeRepository {
       for (const fileSnapshot of group.files) {
         const slug = path.basename(fileSnapshot.filePath, ".md");
         const rawMarkdown = await readFile(fileSnapshot.filePath, "utf8");
-        const parsed = parseKnowledgeMarkdown(rawMarkdown, slug);
+        const parsed = frontmatterParserService.parseKnowledgeMarkdown(rawMarkdown, slug);
 
         bySlug.set(slug, {
           hasFrontmatter: parsed.hasFrontmatter,

@@ -1,4 +1,4 @@
-export class CommandSuggestionService {
+class CommandSuggestionService {
   public computeEditDistance(left: string, right: string): number {
     const source = left.toLowerCase();
     const target = right.toLowerCase();
@@ -64,12 +64,3 @@ export class CommandSuggestionService {
 }
 
 export const commandSuggestionService = new CommandSuggestionService();
-
-export const computeEditDistance = (left: string, right: string): number =>
-  commandSuggestionService.computeEditDistance(left, right);
-
-export const suggestClosestCommand = (
-  input: string,
-  candidates: readonly string[],
-  maxDistance: number = 2,
-): string | null => commandSuggestionService.suggestClosestCommand(input, candidates, maxDistance);
