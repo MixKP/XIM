@@ -25,18 +25,21 @@ export type { ArchitectureRepository } from "./domain/repository/architecture-re
 export type { ArchitectureStudioLauncher } from "./domain/interface/architecture-studio-launcher.js";
 export { drawioXmlParserService } from "./domain/class/drawio-xml-parser-service.js";
 export { drawioXmlRendererService } from "./domain/class/drawio-xml-renderer-service.js";
-export { COMMIT_TYPES } from "./domain/model/git-commit.js";
+export { COMMIT_TYPES, MAINTENANCE_CATEGORIES, SEMVER_IMPACTS } from "./domain/model/git-commit.js";
 export { gitCommitService } from "./domain/class/git-commit-service.js";
 export type {
+  CommitMaintenanceClassification,
   CommitOutcome,
   CommitRequest,
   CommitType,
   FormattedCommitMessage,
+  MaintenanceCategory,
   MergeBranchOutcome,
   MergeBranchRequest,
   ParsedHumanCommitHeader,
   PrepareWorktreeOutcome,
   PrepareWorktreeRequest,
+  SemverImpact,
 } from "./domain/model/git-commit.js";
 export type {
   GitCommitGateway,

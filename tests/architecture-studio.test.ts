@@ -485,4 +485,46 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
     );
     assert.equal(fanOutWarnings.length, 1);
   });
+
+  void it("reverse-engineers undocumented legacy workspaces via ReadArchitectureTool shouldAutoImportIfMissing and ArchCommand show", async () => {
+    const tempWorkspace = await mkdtemp(path.join(os.tmpdir(), "xim-legacy-reveng-"));
+    try {
+      await mkdir(path.join(tempWorkspace, "src", "domain"), { recursive: true });
+      await mkdir(path.join(tempWorkspace, "src", "adapters"), { recursive: true });
+      await writeFile(
+        path.join(tempWorkspace, "src", "domain", "invoice.ts"),
+        "export interface Invoice { readonly id: string; }\n",
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempWorkspace, "src", "adapters", "invoice-store.ts"),
+        'import type { Invoice } from "../domain/invoice.js";\nexport const sample: Invoice = { id: "1" };\n',
+        "utf8",
+      );
+
+      const repository = new WorkspaceArchitectureRepository();
+      const diagramPath = path.join(tempWorkspace, "docs", "architecture.drawio");
+      const readTool = new ReadArchitectureTool(repository);
+      const mcpResponse = await readTool.execute({
+        cwd: tempWorkspace,
+        shouldAutoImportIfMissing: true,
+      });
+      const mcpText = mcpResponse.content[0]?.text ?? "";
+      assert.equal(mcpResponse.isError, undefined);
+      assert.match(mcpText, /## Layer: Domain/);
+      assert.match(mcpText, /## Layer: Adapters/);
+      assert.equal(await filesystemPathService.pathExists(diagramPath), true);
+
+      await rm(diagramPath, { force: true });
+      const archCommand = new ArchCommand(
+        repository,
+        new HttpArchitectureStudioLauncher(repository),
+      );
+      const exitCode = await archCommand.execute(["show", "--cwd", tempWorkspace]);
+      assert.equal(exitCode, 0);
+      assert.equal(await filesystemPathService.pathExists(diagramPath), true);
+    } finally {
+      await rm(tempWorkspace, { recursive: true, force: true });
+    }
+  });
 });

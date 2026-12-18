@@ -70,6 +70,12 @@ const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   "white-box": "software-testing-techniques",
   coverage: "software-testing-techniques",
   qa: "software-testing-techniques",
+  maintenance: "software-maintenance-and-scm",
+  scm: "software-maintenance-and-scm",
+  semver: "software-maintenance-and-scm",
+  release: "software-maintenance-and-scm",
+  "reverse-engineering": "software-maintenance-and-scm",
+  legacy: "software-maintenance-and-scm",
 };
 
 class KnowledgeService {
