@@ -5,10 +5,10 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { promisify } from "node:util";
-import { GitCliGateway } from "../src/adapters/git/git-cli.adapter.js";
-import { formatConventionalCommit } from "../src/domain/git/git-commit.service.js";
-import type { GitWorkflowConfig } from "../src/domain/setup/setup-config.model.js";
-import { CreateCommitTool } from "../src/mcp/tools/create-commit.tool.js";
+import { GitCliGateway } from "../src/adapters/class/git-cli-gateway.js";
+import { formatConventionalCommit } from "../src/domain/class/git-commit-service.js";
+import type { GitWorkflowConfig } from "../src/domain/model/setup-config.js";
+import { CreateCommitTool } from "../src/mcp/class/tools/create-commit-tool.js";
 
 const execFileAsync = promisify(execFile);
 

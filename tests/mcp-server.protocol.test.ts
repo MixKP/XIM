@@ -4,33 +4,33 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { HttpArchitectureStudioLauncher } from "../src/adapters/architecture/http-architecture-studio.adapter.js";
-import { WorkspaceArchitectureRepository } from "../src/adapters/architecture/workspace-architecture.repository.js";
-import { GitCliGateway } from "../src/adapters/git/git-cli.adapter.js";
-import { GitDiffVerifier } from "../src/adapters/git/git-diff-verification.adapter.js";
-import { ManifestProjectStackDetector } from "../src/adapters/knowledge/manifest-project-stack.adapter.js";
-import { MarkdownKnowledgeRepository } from "../src/adapters/knowledge/markdown-knowledge.repository.js";
-import { CliProjectScaffolder } from "../src/adapters/scaffolders/cli-project-scaffold.adapter.js";
-import { createDefaultScaffoldPresetRegistry } from "../src/adapters/scaffolders/scaffold-preset-registry.service.js";
-import { isPlainRecord } from "../src/adapters/system/filesystem-path.service.js";
+import { HttpArchitectureStudioLauncher } from "../src/adapters/class/http-architecture-studio-launcher.js";
+import { WorkspaceArchitectureRepository } from "../src/adapters/repository/workspace-architecture-repository.js";
+import { GitCliGateway } from "../src/adapters/class/git-cli-gateway.js";
+import { GitDiffVerifier } from "../src/adapters/class/git-diff-verifier.js";
+import { ManifestProjectStackDetector } from "../src/adapters/class/manifest-project-stack-detector.js";
+import { MarkdownKnowledgeRepository } from "../src/adapters/repository/markdown-knowledge-repository.js";
+import { CliProjectScaffolder } from "../src/adapters/class/cli-project-scaffolder.js";
+import { createDefaultScaffoldPresetRegistry } from "../src/adapters/class/scaffold-preset-registry.js";
+import { isPlainRecord } from "../src/adapters/class/filesystem-path-service.js";
 import {
   createDefaultXimConfig,
   JsonConfigLoader,
-} from "../src/adapters/system/json-config.repository.js";
-import type { XimConfig } from "../src/domain/setup/setup-config.model.js";
-import { XIM_VERSION } from "../src/domain/version.model.js";
-import { CreateCommitTool } from "../src/mcp/tools/create-commit.tool.js";
-import { DesignArchitectureTool } from "../src/mcp/tools/design-architecture.tool.js";
-import { DoctorTool } from "../src/mcp/tools/doctor.tool.js";
-import { GetKnowledgeTool } from "../src/mcp/tools/get-knowledge.tool.js";
-import { ListKnowledgeTool } from "../src/mcp/tools/list-knowledge.tool.js";
-import { MergeBranchTool } from "../src/mcp/tools/merge-branch.tool.js";
-import { PrepareWorktreeTool } from "../src/mcp/tools/prepare-worktree.tool.js";
-import { ReadArchitectureTool } from "../src/mcp/tools/read-architecture.tool.js";
-import { RecommendPatternTool } from "../src/mcp/tools/recommend-pattern.tool.js";
-import { ScaffoldProjectTool } from "../src/mcp/tools/scaffold-project.tool.js";
-import { VerifyChangesTool } from "../src/mcp/tools/verify-changes.tool.js";
-import { createXimMcpServer } from "../src/mcp/xim-mcp.server.js";
+} from "../src/adapters/repository/json-config-loader.js";
+import type { XimConfig } from "../src/domain/model/setup-config.js";
+import { XIM_VERSION } from "../src/domain/model/version.js";
+import { CreateCommitTool } from "../src/mcp/class/tools/create-commit-tool.js";
+import { DesignArchitectureTool } from "../src/mcp/class/tools/design-architecture-tool.js";
+import { DoctorTool } from "../src/mcp/class/tools/doctor-tool.js";
+import { GetKnowledgeTool } from "../src/mcp/class/tools/get-knowledge-tool.js";
+import { ListKnowledgeTool } from "../src/mcp/class/tools/list-knowledge-tool.js";
+import { MergeBranchTool } from "../src/mcp/class/tools/merge-branch-tool.js";
+import { PrepareWorktreeTool } from "../src/mcp/class/tools/prepare-worktree-tool.js";
+import { ReadArchitectureTool } from "../src/mcp/class/tools/read-architecture-tool.js";
+import { RecommendPatternTool } from "../src/mcp/class/tools/recommend-pattern-tool.js";
+import { ScaffoldProjectTool } from "../src/mcp/class/tools/scaffold-project-tool.js";
+import { VerifyChangesTool } from "../src/mcp/class/tools/verify-changes-tool.js";
+import { createXimMcpServer } from "../src/mcp/class/xim-mcp-server.js";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 

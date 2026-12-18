@@ -3,12 +3,12 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { ManifestProjectStackDetector } from "../src/adapters/knowledge/manifest-project-stack.adapter.js";
-import { MarkdownKnowledgeRepository } from "../src/adapters/knowledge/markdown-knowledge.repository.js";
-import { extractMarkdownSections } from "../src/domain/knowledge/markdown-section.service.js";
-import { GetKnowledgeTool } from "../src/mcp/tools/get-knowledge.tool.js";
-import { ListKnowledgeTool } from "../src/mcp/tools/list-knowledge.tool.js";
-import { RecommendPatternTool } from "../src/mcp/tools/recommend-pattern.tool.js";
+import { ManifestProjectStackDetector } from "../src/adapters/class/manifest-project-stack-detector.js";
+import { MarkdownKnowledgeRepository } from "../src/adapters/repository/markdown-knowledge-repository.js";
+import { extractMarkdownSections } from "../src/domain/class/markdown-section-service.js";
+import { GetKnowledgeTool } from "../src/mcp/class/tools/get-knowledge-tool.js";
+import { ListKnowledgeTool } from "../src/mcp/class/tools/list-knowledge-tool.js";
+import { RecommendPatternTool } from "../src/mcp/class/tools/recommend-pattern-tool.js";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");

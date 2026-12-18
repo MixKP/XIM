@@ -8,8 +8,8 @@ const SRC_ROOT = path.join(PACKAGE_ROOT, "src");
 const DOMAIN_ROOT = path.join(SRC_ROOT, "domain");
 const ADAPTERS_ROOT = path.join(SRC_ROOT, "adapters");
 const CLI_ROOT = path.join(SRC_ROOT, "cli");
-const CLI_COMMANDS_ROOT = path.join(CLI_ROOT, "commands");
-const CLI_OPTIONS_ROOT = path.join(CLI_ROOT, "options");
+const CLI_COMMANDS_ROOT = path.join(CLI_ROOT, "class", "commands");
+const CLI_OPTIONS_ROOT = path.join(CLI_ROOT, "class", "options");
 const MCP_ROOT = path.join(SRC_ROOT, "mcp");
 const KNOWLEDGE_ROOT = path.join(PACKAGE_ROOT, "knowledge");
 
@@ -18,25 +18,22 @@ const MAX_SOURCE_FILE_LINES = 650;
 const ALLOWED_SRC_ROOT_FILES: ReadonlySet<string> = new Set(["bin.ts", "index.ts"]);
 const ALLOWED_SRC_ROOT_DIRS: ReadonlySet<string> = new Set(["adapters", "cli", "domain", "mcp"]);
 
-const ALLOWED_DOMAIN_CAPABILITY_DIRS: ReadonlySet<string> = new Set([
-  "architecture",
-  "git",
-  "knowledge",
-  "scaffold",
-  "setup",
-  "shared",
-  "verification",
+const ALLOWED_DOMAIN_ROLE_DIRS: ReadonlySet<string> = new Set([
+  "class",
+  "interface",
+  "model",
+  "repository",
 ]);
 
-const ALLOWED_ADAPTER_CAPABILITY_DIRS: ReadonlySet<string> = new Set([
-  "architecture",
-  "git",
-  "installers",
-  "knowledge",
-  "scaffolders",
-  "shared",
-  "system",
+const ALLOWED_ADAPTER_ROLE_DIRS: ReadonlySet<string> = new Set([
+  "class",
+  "interface",
+  "model",
+  "repository",
 ]);
+
+const ALLOWED_CLI_ROLE_DIRS: ReadonlySet<string> = new Set(["class", "interface", "model"]);
+const ALLOWED_MCP_ROLE_DIRS: ReadonlySet<string> = new Set(["class", "interface", "model"]);
 
 const BANNED_JUNK_DRAWER_FILENAMES: ReadonlySet<string> = new Set([
   "utils.ts",
@@ -47,21 +44,24 @@ const BANNED_JUNK_DRAWER_FILENAMES: ReadonlySet<string> = new Set([
 ]);
 
 const EXPECTED_CLI_OPTIONS_FILES: readonly string[] = [
-  "arch.options.ts",
-  "base-cli.options.ts",
-  "commit.options.ts",
-  "doctor.options.ts",
-  "get.options.ts",
-  "init.options.ts",
-  "list.options.ts",
-  "mcp.options.ts",
-  "merge.options.ts",
-  "recommend.options.ts",
-  "scaffold.options.ts",
-  "verify.options.ts",
-  "worktree.options.ts",
+  "arch-options.ts",
+  "base-cli-options.ts",
+  "commit-options.ts",
+  "doctor-options.ts",
+  "get-options.ts",
+  "init-options.ts",
+  "list-options.ts",
+  "mcp-options.ts",
+  "merge-options.ts",
+  "recommend-options.ts",
+  "scaffold-options.ts",
+  "verify-options.ts",
+  "worktree-options.ts",
 ];
 
+const PURE_KEBAB_FILENAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*\.ts$/;
+const FORBIDDEN_TYPES_FILENAME_PATTERN = /-types\.ts$/;
+const RUNTIME_CLASS_DECLARATION_PATTERN = /^\s*(?:export\s+)?(?:abstract\s+)?class\s+/m;
 const STANDALONE_FUNCTION_PATTERN = /^function\s+/m;
 const MANUAL_INDEX_LOOP_PATTERN = /for\s*\(\s*let\s+index\b/;
 const ABSTRACT_BASE_OPTIONS_PATTERN = /export\s+abstract\s+class\s+BaseCliOptions\b/;
@@ -83,12 +83,6 @@ const ALLOWED_KNOWLEDGE_CATEGORY_DIRS: ReadonlySet<string> = new Set([
   "principles",
   "workflow",
 ]);
-
-const FORBIDDEN_TYPES_FILENAME_PATTERN = /(?:-types|\.types)\.ts$/;
-const ALLOWED_DOMAIN_ROLE_SUFFIX_PATTERN = /\.(?:model|repository|service)\.ts$/;
-const ALLOWED_ADAPTER_ROLE_SUFFIX_PATTERN = /\.(?:model|repository|adapter|service)\.ts$/;
-const ALLOWED_CLI_ROLE_SUFFIX_PATTERN = /\.(?:model|router|command|options|service)\.ts$/;
-const ALLOWED_MCP_ROLE_SUFFIX_PATTERN = /\.(?:model|server|tool|service)\.ts$/;
 
 const TOP_LEVEL_FUNCTION_DECLARATION_PATTERN = /^(?:export\s+)?(?:async\s+)?function\s+/m;
 const FORBIDDEN_DOMAIN_IMPORT_PATTERN =
@@ -120,53 +114,33 @@ async function collectFilesRecursively(
   return collected.sort((left, right) => left.localeCompare(right));
 }
 
-void describe("Architectural & file organization conformance (Option A)", () => {
-  void it("organizes src/domain/ by capability with zero node/MCP imports and zero cli- filenames", async () => {
-    const rootEntries = await readdir(DOMAIN_ROOT, { withFileTypes: true });
-    for (const entry of rootEntries) {
-      if (entry.isFile()) {
+void describe("Architectural & role-folder conformance (Hexagonal + model/repository/interface/class)", () => {
+  void it("organizes each hexagonal layer strictly into model/, repository/, interface/, and class/ folders with zero loose root files", async () => {
+    const layerFolderRules: ReadonlyArray<{
+      readonly dir: string;
+      readonly allowed: ReadonlySet<string>;
+      readonly label: string;
+    }> = [
+      { dir: DOMAIN_ROOT, allowed: ALLOWED_DOMAIN_ROLE_DIRS, label: "src/domain" },
+      { dir: ADAPTERS_ROOT, allowed: ALLOWED_ADAPTER_ROLE_DIRS, label: "src/adapters" },
+      { dir: CLI_ROOT, allowed: ALLOWED_CLI_ROLE_DIRS, label: "src/cli" },
+      { dir: MCP_ROOT, allowed: ALLOWED_MCP_ROLE_DIRS, label: "src/mcp" },
+    ];
+
+    for (const rule of layerFolderRules) {
+      const entries = await readdir(rule.dir, { withFileTypes: true });
+      assert.ok(entries.length > 0, `Expected role folders inside ${rule.label}`);
+      for (const entry of entries) {
         assert.equal(
-          entry.name,
-          "version.model.ts",
-          `Unexpected loose file in src/domain/: ${entry.name}`,
+          entry.isDirectory(),
+          true,
+          `Loose file '${entry.name}' at ${rule.label}/ root must live inside model/, repository/, interface/, or class/`,
         );
-      } else if (entry.isDirectory()) {
         assert.ok(
-          ALLOWED_DOMAIN_CAPABILITY_DIRS.has(entry.name),
-          `Unexpected domain folder: ${entry.name}`,
+          rule.allowed.has(entry.name),
+          `Unexpected folder '${entry.name}' inside ${rule.label}/`,
         );
       }
-    }
-
-    const domainFiles = await collectFilesRecursively(DOMAIN_ROOT, ".ts");
-    for (const filePath of domainFiles) {
-      const baseName = path.basename(filePath);
-      assert.equal(
-        baseName.startsWith("cli-"),
-        false,
-        `Domain file '${baseName}' must not carry CLI delivery naming`,
-      );
-      const content = await readFile(filePath, "utf8");
-      assert.equal(
-        FORBIDDEN_DOMAIN_IMPORT_PATTERN.test(content),
-        false,
-        `Domain file '${path.relative(PACKAGE_ROOT, filePath)}' must not import node:* or MCP SDK`,
-      );
-    }
-  });
-
-  void it("organizes src/adapters/ by capability with zero loose root files", async () => {
-    const rootEntries = await readdir(ADAPTERS_ROOT, { withFileTypes: true });
-    for (const entry of rootEntries) {
-      assert.equal(
-        entry.isDirectory(),
-        true,
-        `Loose file '${entry.name}' at src/adapters/ root must live in a capability subfolder`,
-      );
-      assert.ok(
-        ALLOWED_ADAPTER_CAPABILITY_DIRS.has(entry.name),
-        `Unexpected adapters subfolder: ${entry.name}`,
-      );
     }
   });
 
@@ -184,6 +158,51 @@ void describe("Architectural & file organization conformance (Option A)", () => 
           `Unexpected directory at src/ root: ${entry.name}`,
         );
       }
+    }
+  });
+
+  void it("enforces pure dot-free kebab-case.ts filenames, zero -types.ts, zero junk-drawer names, and model/interface purity", async () => {
+    const allSourceFiles = await collectFilesRecursively(SRC_ROOT, ".ts");
+    for (const filePath of allSourceFiles) {
+      const baseName = path.basename(filePath);
+      const relPath = path.relative(PACKAGE_ROOT, filePath).replace(/\\/g, "/");
+
+      assert.equal(
+        PURE_KEBAB_FILENAME_PATTERN.test(baseName),
+        true,
+        `${relPath} must use pure single-dot kebab-case.ts without dot-suffixes (.service.ts, .model.ts, .command.ts, etc.)`,
+      );
+      assert.equal(
+        FORBIDDEN_TYPES_FILENAME_PATTERN.test(baseName),
+        false,
+        `${relPath} must not use vague '-types.ts' naming`,
+      );
+      assert.equal(
+        BANNED_JUNK_DRAWER_FILENAMES.has(baseName),
+        false,
+        `Junk-drawer filename '${baseName}' is forbidden (${relPath})`,
+      );
+
+      if (relPath.includes("/model/") || relPath.includes("/interface/")) {
+        const content = await readFile(filePath, "utf8");
+        assert.equal(
+          RUNTIME_CLASS_DECLARATION_PATTERN.test(content),
+          false,
+          `${relPath} inside model/ or interface/ must not declare runtime classes`,
+        );
+      }
+    }
+  });
+
+  void it("keeps src/domain/ pure (zero node:*, MCP SDK, outer-layer imports, or cli- filenames)", async () => {
+    const domainFiles = await collectFilesRecursively(DOMAIN_ROOT, ".ts");
+    for (const filePath of domainFiles) {
+      const content = await readFile(filePath, "utf8");
+      assert.equal(
+        FORBIDDEN_DOMAIN_IMPORT_PATTERN.test(content),
+        false,
+        `Domain file '${path.relative(PACKAGE_ROOT, filePath)}' must not import node:*, MCP SDK, or outer layers`,
+      );
     }
   });
 
@@ -236,43 +255,6 @@ void describe("Architectural & file organization conformance (Option A)", () => 
     }
   });
 
-  void it("enforces Java-style role suffixes (.model, .repository, .service, .adapter, .command, .options, .router, .tool, .server) and forbids -types.ts across src/", async () => {
-    const allSourceFiles = await collectFilesRecursively(SRC_ROOT, ".ts");
-    for (const filePath of allSourceFiles) {
-      const baseName = path.basename(filePath);
-      const relPath = path.relative(PACKAGE_ROOT, filePath);
-      assert.equal(
-        FORBIDDEN_TYPES_FILENAME_PATTERN.test(baseName),
-        false,
-        `${relPath} must not use vague '-types.ts' naming; use '.model.ts' or '.repository.ts'`,
-      );
-    }
-
-    const layerSuffixRules: ReadonlyArray<{
-      readonly dir: string;
-      readonly pattern: RegExp;
-      readonly label: string;
-    }> = [
-      { dir: DOMAIN_ROOT, pattern: ALLOWED_DOMAIN_ROLE_SUFFIX_PATTERN, label: "src/domain" },
-      { dir: ADAPTERS_ROOT, pattern: ALLOWED_ADAPTER_ROLE_SUFFIX_PATTERN, label: "src/adapters" },
-      { dir: CLI_ROOT, pattern: ALLOWED_CLI_ROLE_SUFFIX_PATTERN, label: "src/cli" },
-      { dir: MCP_ROOT, pattern: ALLOWED_MCP_ROLE_SUFFIX_PATTERN, label: "src/mcp" },
-    ];
-
-    for (const rule of layerSuffixRules) {
-      const files = await collectFilesRecursively(rule.dir, ".ts");
-      for (const filePath of files) {
-        const baseName = path.basename(filePath);
-        const relPath = path.relative(PACKAGE_ROOT, filePath);
-        assert.equal(
-          rule.pattern.test(baseName),
-          true,
-          `${relPath} in ${rule.label} must use an explicit role suffix matching ${rule.pattern.source}`,
-        );
-      }
-    }
-  });
-
   void it("enforces SRP file size ceiling (<= 650 lines) across src/", async () => {
     const sourceFiles = await collectFilesRecursively(SRC_ROOT, ".ts");
     for (const filePath of sourceFiles) {
@@ -300,32 +282,8 @@ void describe("Architectural & file organization conformance (Option A)", () => 
     }
   });
 
-  void it("forbids junk-drawer filenames inside domain, adapter, and cli shared folders", async () => {
-    const sharedDirs = [
-      path.join(DOMAIN_ROOT, "shared"),
-      path.join(ADAPTERS_ROOT, "shared"),
-      path.join(CLI_ROOT, "shared"),
-    ];
-
-    for (const sharedDir of sharedDirs) {
-      const sharedFiles = await collectFilesRecursively(sharedDir, ".ts");
-      assert.ok(
-        sharedFiles.length > 0,
-        `Expected at least one responsibility-named module in ${path.relative(PACKAGE_ROOT, sharedDir)}`,
-      );
-      for (const filePath of sharedFiles) {
-        const baseName = path.basename(filePath);
-        assert.equal(
-          BANNED_JUNK_DRAWER_FILENAMES.has(baseName),
-          false,
-          `Junk-drawer filename '${baseName}' is forbidden in ${path.relative(PACKAGE_ROOT, sharedDir)}`,
-        );
-      }
-    }
-  });
-
-  void it("keeps every src/cli/commands/*.command.ts free of standalone functions and manual index loops", async () => {
-    const commandFiles = await collectFilesRecursively(CLI_COMMANDS_ROOT, ".command.ts");
+  void it("keeps every src/cli/class/commands/*-command.ts free of standalone functions and manual index loops", async () => {
+    const commandFiles = await collectFilesRecursively(CLI_COMMANDS_ROOT, "-command.ts");
     assert.ok(
       commandFiles.length >= 12,
       `Expected at least 12 command files, found ${commandFiles.length}`,
@@ -348,7 +306,7 @@ void describe("Architectural & file organization conformance (Option A)", () => 
   });
 
   void it("defines BaseCliOptions and 12 TypeScript OOP CLI Options classes with getX/setX methods and zero #private syntax", async () => {
-    const optionFiles = await collectFilesRecursively(CLI_OPTIONS_ROOT, ".options.ts");
+    const optionFiles = await collectFilesRecursively(CLI_OPTIONS_ROOT, "-options.ts");
     const optionBaseNames = optionFiles.map((filePath) => path.basename(filePath));
     assert.deepEqual(optionBaseNames, EXPECTED_CLI_OPTIONS_FILES);
 
@@ -357,7 +315,7 @@ void describe("Architectural & file organization conformance (Option A)", () => 
       const baseName = path.basename(filePath);
       const relPath = path.relative(PACKAGE_ROOT, filePath);
 
-      if (baseName === "base-cli.options.ts") {
+      if (baseName === "base-cli-options.ts") {
         assert.equal(
           ABSTRACT_BASE_OPTIONS_PATTERN.test(content),
           true,

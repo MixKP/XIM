@@ -3,19 +3,19 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { HttpArchitectureStudioLauncher } from "../src/adapters/architecture/http-architecture-studio.adapter.js";
-import { WorkspaceArchitectureRepository } from "../src/adapters/architecture/workspace-architecture.repository.js";
-import { isPlainRecord } from "../src/adapters/system/filesystem-path.service.js";
-import { ArchCommand } from "../src/cli/commands/arch.command.js";
-import { auditArchitectureBoundaries } from "../src/domain/architecture/architecture-audit.service.js";
-import type { ArchitectureDiagramSpec } from "../src/domain/architecture/architecture-diagram.model.js";
-import { parseDrawioXml } from "../src/domain/architecture/drawio-xml-parser.service.js";
+import { HttpArchitectureStudioLauncher } from "../src/adapters/class/http-architecture-studio-launcher.js";
+import { WorkspaceArchitectureRepository } from "../src/adapters/repository/workspace-architecture-repository.js";
+import { isPlainRecord } from "../src/adapters/class/filesystem-path-service.js";
+import { ArchCommand } from "../src/cli/class/commands/arch-command.js";
+import { auditArchitectureBoundaries } from "../src/domain/class/architecture-audit-service.js";
+import type { ArchitectureDiagramSpec } from "../src/domain/model/architecture-diagram.js";
+import { parseDrawioXml } from "../src/domain/class/drawio-xml-parser-service.js";
 import {
   renderDrawioCustomLibraryXml,
   renderDrawioXml,
-} from "../src/domain/architecture/drawio-xml-renderer.service.js";
-import { DesignArchitectureTool } from "../src/mcp/tools/design-architecture.tool.js";
-import { ReadArchitectureTool } from "../src/mcp/tools/read-architecture.tool.js";
+} from "../src/domain/class/drawio-xml-renderer-service.js";
+import { DesignArchitectureTool } from "../src/mcp/class/tools/design-architecture-tool.js";
+import { ReadArchitectureTool } from "../src/mcp/class/tools/read-architecture-tool.js";
 
 void describe("Native draw.io architecture engine, xim arch popup studio & MCP tools", () => {
   void it("renders deterministic non-overlapping draw.io XML, round-trips cleanly, and flags Domain -> Database inversions", () => {

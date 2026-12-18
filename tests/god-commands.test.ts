@@ -3,31 +3,29 @@ import { access, mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { AntigravityPluginInstallerStrategy } from "../src/adapters/installers/antigravity-plugin-installer.adapter.js";
-import { ClientInstallerRegistry } from "../src/adapters/installers/client-installer-registry.service.js";
-import { McpAndSkillInstallerStrategy } from "../src/adapters/installers/mcp-and-skill-installer.adapter.js";
-import { CliProjectScaffolder } from "../src/adapters/scaffolders/cli-project-scaffold.adapter.js";
-import { createDefaultScaffoldPresetRegistry } from "../src/adapters/scaffolders/scaffold-preset-registry.service.js";
+import { AntigravityPluginInstallerStrategy } from "../src/adapters/class/antigravity-plugin-installer-strategy.js";
+import { ClientInstallerRegistry } from "../src/adapters/class/client-installer-registry.js";
+import { McpAndSkillInstallerStrategy } from "../src/adapters/class/mcp-and-skill-installer-strategy.js";
+import { CliProjectScaffolder } from "../src/adapters/class/cli-project-scaffolder.js";
+import { createDefaultScaffoldPresetRegistry } from "../src/adapters/class/scaffold-preset-registry.js";
 import {
   isPlainRecord,
   readValidatedJsonObject,
-} from "../src/adapters/system/filesystem-path.service.js";
-import { JsonConfigLoader } from "../src/adapters/system/json-config.repository.js";
-import { CliRouter } from "../src/cli/cli.router.js";
-import { InitCommand } from "../src/cli/commands/init.command.js";
-import { ScaffoldCommand } from "../src/cli/commands/scaffold.command.js";
-import type { GitWorkflowConfig } from "../src/domain/setup/setup-config.model.js";
+} from "../src/adapters/class/filesystem-path-service.js";
+import { JsonConfigLoader } from "../src/adapters/repository/json-config-loader.js";
+import { CliRouter } from "../src/cli/class/cli-router.js";
+import { InitCommand } from "../src/cli/class/commands/init-command.js";
+import { ScaffoldCommand } from "../src/cli/class/commands/scaffold-command.js";
+import type { GitWorkflowConfig } from "../src/domain/model/setup-config.js";
+import type { EnvironmentAuditResult } from "../src/domain/model/environment-check.js";
+import type { EnvironmentChecker } from "../src/domain/interface/environment-checker.js";
+import type { CliPrompter } from "../src/domain/interface/cli-prompter.js";
 import type {
-  EnvironmentAuditResult,
-  EnvironmentChecker,
-} from "../src/domain/setup/environment-check.service.js";
-import type {
-  CliPrompter,
   MultiSelectPromptRequest,
   SelectPromptRequest,
   TextPromptRequest,
-} from "../src/domain/setup/interactive-prompt.service.js";
-import { ScaffoldProjectTool } from "../src/mcp/tools/scaffold-project.tool.js";
+} from "../src/domain/model/interactive-prompt.js";
+import { ScaffoldProjectTool } from "../src/mcp/class/tools/scaffold-project-tool.js";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 
