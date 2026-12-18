@@ -16,6 +16,13 @@ import { architectureStudioPageService } from "./architecture-studio-page-servic
 
 const LOOPBACK_HOST = "127.0.0.1";
 
+interface StudioRequestContext {
+  readonly diagramFilePath: string;
+  readonly htmlPage: string;
+  readonly studioUrl: string;
+  readonly closeServer: () => Promise<void>;
+}
+
 export class HttpArchitectureStudioLauncher implements ArchitectureStudioLauncher {
   private readonly repository: ArchitectureRepository;
   private activeCloseHandler: (() => Promise<void>) | null = null;
@@ -77,8 +84,14 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
       }
     };
 
+    let studioUrl = "";
     httpServer = createServer((req, res) => {
-      void this.handleRequest(req, res, diagramFilePath, htmlPage, closeServer);
+      void this.handleRequest(req, res, {
+        diagramFilePath,
+        htmlPage,
+        studioUrl,
+        closeServer,
+      });
     });
 
     const listenPort = request.port ?? 0;
@@ -92,7 +105,7 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
     const addressInfo = httpServer.address();
     const boundPort =
       addressInfo !== null && typeof addressInfo !== "string" ? addressInfo.port : listenPort;
-    const studioUrl = `http://${LOOPBACK_HOST}:${boundPort}`;
+    studioUrl = `http://${LOOPBACK_HOST}:${boundPort}`;
 
     this.activeCloseHandler = closeServer;
 
@@ -116,19 +129,27 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
   private async handleRequest(
     request: IncomingMessage,
     response: ServerResponse,
-    diagramFilePath: string,
-    htmlPage: string,
-    closeServer: () => Promise<void>,
+    context: StudioRequestContext,
   ): Promise<void> {
     const requestUrl = request.url ?? "/";
     const method = request.method ?? "GET";
+
+    if (method === "PUT" || method === "POST") {
+      const originHeader = request.headers.origin;
+      if (originHeader !== undefined && originHeader !== context.studioUrl) {
+        httpJsonService.sendJsonResponse(response, 403, {
+          error: "Forbidden cross-origin studio mutation.",
+        });
+        return;
+      }
+    }
 
     if (method === "GET" && (requestUrl === "/" || requestUrl.startsWith("/?"))) {
       response.writeHead(200, {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-store",
       });
-      response.end(htmlPage);
+      response.end(context.htmlPage);
       return;
     }
 
@@ -143,29 +164,29 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
     }
 
     if (method === "GET" && requestUrl === "/api/diagram") {
-      const xml = (await this.repository.readDiagramXml(diagramFilePath)) ?? "";
+      const xml = (await this.repository.readDiagramXml(context.diagramFilePath)) ?? "";
       httpJsonService.sendJsonResponse(response, 200, {
         xml,
-        title: path.basename(diagramFilePath),
-        filePath: diagramFilePath,
+        title: path.basename(context.diagramFilePath),
+        filePath: context.diagramFilePath,
       });
       return;
     }
 
     if (method === "PUT" && requestUrl === "/api/diagram") {
-      await this.handleSaveDiagram(request, response, diagramFilePath);
+      await this.handleSaveDiagram(request, response, context.diagramFilePath);
       return;
     }
 
     if (method === "POST" && requestUrl === "/api/nodes") {
-      await this.handleAppendNode(request, response, diagramFilePath);
+      await this.handleAppendNode(request, response, context.diagramFilePath);
       return;
     }
 
     if (method === "POST" && requestUrl === "/api/close") {
       httpJsonService.sendJsonResponse(response, 200, { ok: true });
       setImmediate(() => {
-        void closeServer();
+        void context.closeServer();
       });
       return;
     }

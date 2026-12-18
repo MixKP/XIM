@@ -17,6 +17,7 @@ import type { ScaffoldPresetResolver } from "../interface/scaffold-preset-strate
 
 const PROJECT_NAME_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const MAX_PROCESS_BUFFER_BYTES = 1024 * 1024 * 8;
+const SCAFFOLD_PROCESS_TIMEOUT_MS = 300_000;
 
 const NON_INTERACTIVE_ENV_DEFAULTS: Readonly<Record<string, string>> = {
   CI: "true",
@@ -68,6 +69,7 @@ const runNonInteractiveProcess = (
       {
         cwd,
         maxBuffer: MAX_PROCESS_BUFFER_BYTES,
+        timeout: SCAFFOLD_PROCESS_TIMEOUT_MS,
         env: {
           ...process.env,
           ...NON_INTERACTIVE_ENV_DEFAULTS,

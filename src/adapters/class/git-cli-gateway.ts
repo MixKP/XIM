@@ -570,7 +570,7 @@ export class GitCliGateway implements GitWorkflowGateway {
 
   private async hasBinary(binaryName: string): Promise<boolean> {
     try {
-      await execFileAsync("which", [binaryName]);
+      await execFileAsync("which", [binaryName], { timeout: 5_000 });
       return true;
     } catch {
       return false;
@@ -590,6 +590,7 @@ export class GitCliGateway implements GitWorkflowGateway {
       const { stdout } = await execFileAsync(binary, [...args], {
         cwd: repoPath,
         maxBuffer: 1024 * 1024 * 4,
+        timeout: 60_000,
       });
       return stdout;
     } catch (error: unknown) {

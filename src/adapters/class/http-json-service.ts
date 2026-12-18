@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 const DEFAULT_MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024;
+const SAFE_BROWSER_URL_PATTERN = /^https?:\/\/[^\s"&|<>^`]+$/i;
 
 class HttpJsonService {
   public readJsonRequestBody(
@@ -45,6 +46,9 @@ class HttpJsonService {
   }
 
   public openUrlInDefaultBrowser(targetUrl: string): void {
+    if (!SAFE_BROWSER_URL_PATTERN.test(targetUrl)) {
+      throw new Error("Refusing to open non-HTTP(S) URL in browser.");
+    }
     const platform = process.platform;
     let command: string;
     let args: readonly string[];
