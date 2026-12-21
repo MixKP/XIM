@@ -3,6 +3,8 @@ import type { KnowledgeCategory } from "../model/knowledge.js";
 const LANGUAGE_ALIASES: Readonly<Record<string, string>> = {
   ts: "typescript-best-practices",
   typescript: "typescript-best-practices",
+  html: "html-best-practices",
+  html5: "html-best-practices",
   java: "java-best-practices",
   py: "python-best-practices",
   python: "python-best-practices",
@@ -40,6 +42,21 @@ const FRAMEWORK_ALIASES: Readonly<Record<string, string>> = {
   "go-http": "go-http-frameworks-best-practices",
 };
 
+const FRONTEND_FRAMEWORK_SLUGS: ReadonlySet<string> = new Set([
+  "vue-best-practices",
+  "angular-best-practices",
+  "react-nextjs-best-practices",
+]);
+
+const hasFrontendFramework = (activeFrameworkSlugs: ReadonlySet<string>): boolean => {
+  for (const slug of FRONTEND_FRAMEWORK_SLUGS) {
+    if (activeFrameworkSlugs.has(slug)) {
+      return true;
+    }
+  }
+  return false;
+};
+
 class ProjectStackService {
   public normalizeLanguageSlug(rawInput: string): string {
     const normalized = rawInput.trim().toLowerCase();
@@ -65,6 +82,9 @@ class ProjectStackService {
     activeFrameworkSlugs: ReadonlySet<string>,
   ): boolean {
     if (entry.category === "language" && activeLanguageSlugs.size > 0) {
+      if (entry.slug === "html-best-practices" && hasFrontendFramework(activeFrameworkSlugs)) {
+        return true;
+      }
       return activeLanguageSlugs.has(entry.slug);
     }
     if (entry.category === "framework" && activeFrameworkSlugs.size > 0) {

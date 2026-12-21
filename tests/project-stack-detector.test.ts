@@ -9,6 +9,7 @@ void describe("ManifestProjectStackDetector", () => {
   void it("detects TypeScript and Vue from tsconfig.json and package.json", async () => {
     const tempDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-vue-"));
     const vueRouterDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-vue-router-"));
+    const htmlDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-html-"));
     try {
       await writeFile(path.join(tempDir, "tsconfig.json"), "{}\n", "utf8");
       await writeFile(
@@ -24,6 +25,7 @@ void describe("ManifestProjectStackDetector", () => {
         JSON.stringify({ dependencies: { "vue-router": "^4.5.0" } }),
         "utf8",
       );
+      await writeFile(path.join(htmlDir, "index.html"), "<!DOCTYPE html><html></html>\n", "utf8");
 
       const detector = new ManifestProjectStackDetector();
       const stack = await detector.detect(tempDir);
@@ -33,9 +35,14 @@ void describe("ManifestProjectStackDetector", () => {
 
       const vueRouterStack = await detector.detect(vueRouterDir);
       assert.deepEqual(vueRouterStack.frameworkSlugs, ["vue-best-practices"]);
+
+      const htmlStack = await detector.detect(htmlDir);
+      assert.deepEqual(htmlStack.languageSlugs, ["html-best-practices"]);
+      assert.deepEqual(htmlStack.frameworkSlugs, []);
     } finally {
       await rm(tempDir, { recursive: true, force: true });
       await rm(vueRouterDir, { recursive: true, force: true });
+      await rm(htmlDir, { recursive: true, force: true });
     }
   });
 

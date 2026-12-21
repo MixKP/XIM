@@ -1174,4 +1174,99 @@ void describe("xim MCP tools", () => {
     assert.match(sectionText, /Bellman-Ford/);
     assert.match(sectionText, /Tabulation/);
   });
+
+  void it("recommends comprehensive HTML5 head/metadata, semantic landmarks/dialog, links/iframes/images, tables/lists, forms/validation, SVG/Canvas/media, Web APIs, and ARIA accessibility rules", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+    const getTool = new GetKnowledgeTool(repository);
+
+    const headResponse = await tool.execute({
+      taskOrSmell:
+        "missing html lang attribute UTF-8 charset viewport render-blocking script in head",
+      language: "html",
+    });
+    assert.match(
+      headResponse.content[0]?.text ?? "",
+      /Document Head, UTF-8 Charset, Viewport, Script Defer\/Module & Style Guide \[HTML Idiom\]/,
+    );
+
+    const semanticsResponse = await tool.execute({
+      taskOrSmell:
+        "div soup instead of semantic main nav header skipped h1 h3 heading modal dialog details",
+      language: "html",
+    });
+    assert.match(
+      semanticsResponse.content[0]?.text ?? "",
+      /Semantic Landmarks, Heading Hierarchy & Native Interactive Elements \(<dialog> \/ <details>\) \[HTML Idiom\]/,
+    );
+
+    const linksMediaImgResponse = await tool.execute({
+      taskOrSmell:
+        "target _blank without rel noopener unsandboxed iframe CLS layout shift img width height picture srcset",
+      language: "html5",
+    });
+    assert.match(
+      linksMediaImgResponse.content[0]?.text ?? "",
+      /Safe Hyperlinks, Sandboxed Iframes & Responsive CLS-Free Images \(<picture> \/ srcset\) \[HTML Idiom\]/,
+    );
+
+    const tableListResponse = await tool.execute({
+      taskOrSmell:
+        "using html table for page layout missing th scope caption dl dt dd description list",
+      language: "html5",
+    });
+    assert.match(
+      tableListResponse.content[0]?.text ?? "",
+      /Accessible Data Tables \(<caption>, <th scope>\) & Semantic Lists \(<ul>, <ol>, <dl>\) \[HTML Idiom\]/,
+    );
+
+    const formsResponse = await tool.execute({
+      taskOrSmell:
+        "input missing explicit label placeholder used like label button inside form missing type autocomplete",
+      language: "html",
+    });
+    assert.match(
+      formsResponse.content[0]?.text ?? "",
+      /Accessible Forms, Explicit <label>, Fieldsets, Autocomplete & Input Constraints \[HTML Idiom\]/,
+    );
+
+    const graphicsMediaResponse = await tool.execute({
+      taskOrSmell:
+        "blurry canvas missing devicePixelRatio SVG icon viewBox video missing track captions unmuted autoplay",
+      language: "html",
+    });
+    assert.match(
+      graphicsMediaResponse.content[0]?.text ?? "",
+      /Vector SVG vs HiDPI Canvas Graphics & Accessible Captioned Media \(<video> \/ <audio>\) \[HTML Idiom\]/,
+    );
+
+    const webApisResponse = await tool.execute({
+      taskOrSmell:
+        "storing JWT access token in localStorage XSS main-thread freeze Web Worker EventSource SSE geolocation",
+      language: "html",
+    });
+    assert.match(
+      webApisResponse.content[0]?.text ?? "",
+      /HTML5 Web APIs Hygiene: Web Storage XSS Rule, Web Workers, SSE & Geolocation \[HTML Idiom\]/,
+    );
+
+    const ariaResponse = await tool.execute({
+      taskOrSmell:
+        "div with role button tabindex=1 positive focus order missing skip link aria-live aria-describedby",
+      framework: "react",
+    });
+    assert.match(
+      ariaResponse.content[0]?.text ?? "",
+      /First Rule of ARIA, Keyboard Focus Order & WCAG Contrast \/ Landmark Accessibility \[HTML Idiom\]/,
+    );
+
+    const sectionResponse = await getTool.execute({
+      slug: "a11y",
+      sections: ["Accessible Forms", "Web APIs"],
+    });
+    assert.equal(sectionResponse.isError, undefined);
+    const sectionText = sectionResponse.content[0]?.text ?? "";
+    assert.match(sectionText, /fieldset/);
+    assert.match(sectionText, /HttpOnly/);
+  });
 });

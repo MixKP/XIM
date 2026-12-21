@@ -370,6 +370,17 @@ void describe("Phase 4 Software Testing Techniques (EP, Decision Table, State Tr
       projectStackService.isEntryCompatibleWithStack(reactEntry, emptySet, vueFrameworkSet),
       false,
     );
+
+    const htmlEntry = makeEntry("html-best-practices", "language");
+    const goLangSet = new Set<string>(["go-best-practices"]);
+    assert.equal(
+      projectStackService.isEntryCompatibleWithStack(htmlEntry, goLangSet, emptySet),
+      false,
+    );
+    assert.equal(
+      projectStackService.isEntryCompatibleWithStack(htmlEntry, tsLangSet, vueFrameworkSet),
+      true,
+    );
   });
 
   void it("applies Top-Down Port Stubs & Error-Path Coverage across Inbound MCP Tools", async () => {
