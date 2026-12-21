@@ -306,6 +306,7 @@ void describe("SemVer auto-tagger, multi-stage Docker build, Trivy & optional So
     assert.match(sonarProps, /^sonar\.javascript\.lcov\.reportPaths=coverage\/lcov\.info$/m);
 
     assert.match(workflowYml, /push:/);
+    assert.match(workflowYml, /^\s*name:\s*Verify Quality Gates\s*$/m);
     assert.match(workflowYml, /"v\*\.\*\.\*"/);
     assert.match(workflowYml, /npm run test:coverage:lcov/);
     assert.match(

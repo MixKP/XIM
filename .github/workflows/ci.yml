@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   verify:
-    name: Verify Quality Gates & Coverage
+    name: Verify Quality Gates
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
