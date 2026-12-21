@@ -423,5 +423,9 @@ void describe("SemVer auto-tagger, multi-stage Docker build, Trivy & optional So
     assert.match(readme, /Auto-Tag/i);
     assert.match(readme, /Trusted Publisher/);
     assert.match(readme, /--provenance/);
+    assert.match(
+      readme,
+      /\[!\[Socket Badge\]\(https:\/\/badge\.socket\.dev\/npm\/package\/@mixkp\/xim\)\]\(https:\/\/socket\.dev\/npm\/package\/@mixkp\/xim\)/,
+    );
   });
 });

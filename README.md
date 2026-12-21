@@ -2,6 +2,7 @@
 
 [![CI/CD](https://github.com/MixKP/XIM/actions/workflows/ci.yml/badge.svg)](https://github.com/MixKP/XIM/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/@mixkp/xim.svg)](https://www.npmjs.com/package/@mixkp/xim)
+[![Socket Badge](https://badge.socket.dev/npm/package/@mixkp/xim)](https://socket.dev/npm/package/@mixkp/xim)
 [![Docker GHCR](https://img.shields.io/badge/docker-ghcr.io%2Fmixkp%2Fxim-blue)](https://github.com/MixKP/XIM/pkgs/container/xim)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](https://nodejs.org)
