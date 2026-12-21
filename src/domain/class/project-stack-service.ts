@@ -17,6 +17,8 @@ const FRAMEWORK_ALIASES: Readonly<Record<string, string>> = {
   vue3: "vue-best-practices",
   nuxt: "vue-best-practices",
   angular: "angular-best-practices",
+  angularjs: "angular-best-practices",
+  ng: "angular-best-practices",
   react: "react-nextjs-best-practices",
   next: "react-nextjs-best-practices",
   nextjs: "react-nextjs-best-practices",

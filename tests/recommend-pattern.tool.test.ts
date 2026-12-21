@@ -951,4 +951,72 @@ void describe("xim MCP tools", () => {
     assert.match(sectionText, /useCallback/);
     assert.match(sectionText, /useSearchParams/);
   });
+
+  void it("recommends comprehensive Modern Angular pipes/defer, HttpClient/router, typed forms, and Legacy AngularJS 1.x maintenance/migration rules", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+    const getTool = new GetKnowledgeTool(repository);
+
+    const pipesDeferResponse = await tool.execute({
+      taskOrSmell:
+        "impure filter orderBy pipe inside angular template expression hostDirectives defer viewport",
+      language: "typescript",
+      framework: "angular",
+    });
+    assert.match(
+      pipesDeferResponse.content[0]?.text ?? "",
+      /Pure Pipes, Host\/Attribute Directives & Deferrable Views \(@defer\) \[Angular Idiom\]/,
+    );
+
+    const httpRouterResponse = await tool.execute({
+      taskOrSmell:
+        "legacy HttpClientModule class-based HttpInterceptor ActivatedRoute paramMap subscribe CanActivateFn",
+      language: "typescript",
+      framework: "angular",
+    });
+    assert.match(
+      httpRouterResponse.content[0]?.text ?? "",
+      /Functional HttpClient Interceptors, Lazy Router & Component Input Binding \[Angular Idiom\]/,
+    );
+
+    const formsResponse = await tool.execute({
+      taskOrSmell:
+        "untyped FormGroup nullable reset presentational component injecting HttpClient mixing ngModel reactive form",
+      language: "typescript",
+      framework: "angular",
+    });
+    assert.match(
+      formsResponse.content[0]?.text ?? "",
+      /Strictly Typed Non-Nullable Reactive Forms & Smart\/Presentational Split \[Angular Idiom\]/,
+    );
+
+    const firewallResponse = await tool.execute({
+      taskOrSmell:
+        "mixing AngularJS $scope ng-controller ng-repeat ng-model into modern Angular UpgradeModule migration",
+      framework: "angularjs",
+    });
+    assert.match(
+      firewallResponse.content[0]?.text ?? "",
+      /AngularJS 1\.x vs Modern Angular Firewall & Strangler-Fig Migration \(@angular\/upgrade\) \[Angular Idiom\]/,
+    );
+
+    const legacyMaintenanceResponse = await tool.execute({
+      taskOrSmell:
+        "angularjs $scope prototype dot-rule bug slow digest cycle ng-repeat table track by ng-options $sce",
+      framework: "angularjs",
+    });
+    assert.match(
+      legacyMaintenanceResponse.content[0]?.text ?? "",
+      /Legacy AngularJS 1\.x Maintenance: \.component\(\) controllerAs, track by & \$sce Hygiene \[Angular Idiom\]/,
+    );
+
+    const sectionResponse = await getTool.execute({
+      slug: "angularjs",
+      sections: ["Reactive Forms", "Legacy AngularJS 1.x"],
+    });
+    assert.equal(sectionResponse.isError, undefined);
+    const sectionText = sectionResponse.content[0]?.text ?? "";
+    assert.match(sectionText, /NonNullableFormBuilder/);
+    assert.match(sectionText, /controllerAs/);
+  });
 });

@@ -175,6 +175,11 @@ const NODE_ECOSYSTEM_RULES: readonly NodeEcosystemRule[] = [
     frameworkSlug: "angular-best-practices",
   },
   {
+    packages: ["angular", "angular-route", "@uirouter/angularjs"],
+    frameworkSlug: "angular-best-practices",
+    labelOrder: ["angular"],
+  },
+  {
     packages: ["react", "react-dom", "next", "@remix-run/react", "gatsby"],
     frameworkSlug: "react-nextjs-best-practices",
     labelOrder: ["next", "react"],
