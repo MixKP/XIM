@@ -12,11 +12,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 27 catalog/language/framework/workflow guides, and all 180 classified rules", async () => {
+  void it("loads all 8 core playbooks, 38 catalog/language/framework/workflow guides, and all 268 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 35);
+    assert.equal(allSummaries.length, 46);
     assert.ok(
       allSummaries.every((summary) => summary.tags.length > 0),
       "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
@@ -39,13 +39,13 @@ void describe("MarkdownKnowledgeRepository", () => {
     assert.ok(antiSlopSummaries.some((summary) => summary.slug === "technical-debt-management"));
 
     const principleSummaries = await repository.findSummaries({ category: "principle" });
-    assert.equal(principleSummaries.length, 4);
+    assert.equal(principleSummaries.length, 5);
 
     const languageSummaries = await repository.findSummaries({ category: "language" });
-    assert.equal(languageSummaries.length, 6);
+    assert.equal(languageSummaries.length, 13);
 
     const frameworkSummaries = await repository.findSummaries({ category: "framework" });
-    assert.equal(frameworkSummaries.length, 8);
+    assert.equal(frameworkSummaries.length, 9);
 
     const microservicesMatches = await repository.findSummaries({ tag: "microservices" });
     assert.equal(microservicesMatches.length, 1);
@@ -105,6 +105,21 @@ void describe("MarkdownKnowledgeRepository", () => {
         expectedClassification: "DSA & Complexity Practice",
       },
       {
+        slug: "data-science-and-ai-engineering",
+        expectedCount: 8,
+        expectedClassification: "Data Science & AI Idiom",
+      },
+      {
+        slug: "database-sql-nosql-best-practices",
+        expectedCount: 8,
+        expectedClassification: "Database & Query Idiom",
+      },
+      {
+        slug: "cloud-aws-and-data-interchange",
+        expectedCount: 8,
+        expectedClassification: "Cloud & Data Format Idiom",
+      },
+      {
         slug: "typescript-best-practices",
         expectedCount: 8,
         expectedClassification: "TypeScript Idiom",
@@ -113,6 +128,41 @@ void describe("MarkdownKnowledgeRepository", () => {
         slug: "html-best-practices",
         expectedCount: 8,
         expectedClassification: "HTML Idiom",
+      },
+      {
+        slug: "css-styling-best-practices",
+        expectedCount: 8,
+        expectedClassification: "CSS & Styling Idiom",
+      },
+      {
+        slug: "javascript-best-practices",
+        expectedCount: 8,
+        expectedClassification: "JavaScript Idiom",
+      },
+      {
+        slug: "c-cpp-best-practices",
+        expectedCount: 8,
+        expectedClassification: "C / C++ Idiom",
+      },
+      {
+        slug: "csharp-dotnet-best-practices",
+        expectedCount: 8,
+        expectedClassification: "C# / .NET Idiom",
+      },
+      {
+        slug: "php-best-practices",
+        expectedCount: 8,
+        expectedClassification: "PHP Idiom",
+      },
+      {
+        slug: "kotlin-best-practices",
+        expectedCount: 8,
+        expectedClassification: "Kotlin Idiom",
+      },
+      {
+        slug: "bash-shell-best-practices",
+        expectedCount: 8,
+        expectedClassification: "Bash / Shell Idiom",
       },
       {
         slug: "java-best-practices",
@@ -168,6 +218,11 @@ void describe("MarkdownKnowledgeRepository", () => {
         slug: "fastapi-best-practices",
         expectedCount: 3,
         expectedClassification: "FastAPI Idiom",
+      },
+      {
+        slug: "django-best-practices",
+        expectedCount: 8,
+        expectedClassification: "Django Idiom",
       },
       {
         slug: "go-http-frameworks-best-practices",
@@ -245,7 +300,75 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 180);
+    assert.equal(totalPatternCount, 268);
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("css"), "css-styling-best-practices");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("sass"), "css-styling-best-practices");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("tailwind"),
+      "css-styling-best-practices",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("bootstrap5"),
+      "css-styling-best-practices",
+    );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("js"), "javascript-best-practices");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("jquery"), "javascript-best-practices");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("nodejs"), "javascript-best-practices");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("sql"),
+      "database-sql-nosql-best-practices",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("mysql"),
+      "database-sql-nosql-best-practices",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("postgresql"),
+      "database-sql-nosql-best-practices",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("mongodb"),
+      "database-sql-nosql-best-practices",
+    );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("c"), "c-cpp-best-practices");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("cpp"), "c-cpp-best-practices");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("csharp"),
+      "csharp-dotnet-best-practices",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("dotnet"),
+      "csharp-dotnet-best-practices",
+    );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("php"), "php-best-practices");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("kotlin"), "kotlin-best-practices");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("django"), "django-best-practices");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("numpy"),
+      "data-science-and-ai-engineering",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("pandas"),
+      "data-science-and-ai-engineering",
+    );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("r"), "data-science-and-ai-engineering");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("genai"),
+      "data-science-and-ai-engineering",
+    );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("bash"), "bash-shell-best-practices");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("aws"),
+      "cloud-aws-and-data-interchange",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("xml"),
+      "cloud-aws-and-data-interchange",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("json"),
+      "cloud-aws-and-data-interchange",
+    );
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("html"), "html-best-practices");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("html5"), "html-best-practices");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("a11y"), "html-best-practices");
@@ -375,7 +498,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 36);
+      assert.equal(summaries.length, 47);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });
@@ -595,6 +718,62 @@ void describe("MarkdownKnowledgeRepository", () => {
 
       const afterViolations = await markdownLintService.lintWorkspaceFiles(tempDir, [], true);
       assert.deepEqual(afterViolations, []);
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  void it("ranks exact multi-word problemSignal phrase matches above repeated prose token overlap", async () => {
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "xim-rank-phrase-"));
+    try {
+      await writeFile(
+        path.join(tempDir, "exact-signal.md"),
+        [
+          "---",
+          "title: Exact Signal Guide",
+          "category: principle",
+          "tags: [principle, exact]",
+          "summary: Exact phrase match guide.",
+          "isCore: false",
+          "patterns:",
+          "  - patternName: Boundary Parser",
+          "    classification: Principle",
+          '    problemSignals: ["repeated defensive null and type validation checks scattered"]',
+          "    whenToUse: Parse once at boundary.",
+          "    stopRule: Avoid wrapper noise.",
+          "---",
+          "",
+          "# Exact Signal Guide",
+        ].join("\n"),
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempDir, "verbose-prose.md"),
+        [
+          "---",
+          "title: Verbose Prose Guide",
+          "category: principle",
+          "tags: [principle, verbose]",
+          "summary: Verbose prose overlap guide.",
+          "isCore: false",
+          "patterns:",
+          "  - patternName: Type Validation Form",
+          "    classification: Principle",
+          '    problemSignals: ["unrelated form check"]',
+          "    whenToUse: Use type type type validation validation check check scattered across inner.",
+          "    stopRule: Keep forms simple.",
+          "---",
+          "",
+          "# Verbose Prose Guide",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const repository = new MarkdownKnowledgeRepository([tempDir]);
+      const ranked = await repository.recommendPatterns({
+        problemDescription: "repeated defensive null and type validation checks scattered",
+      });
+      assert.equal(ranked[0]?.patternName, "Boundary Parser");
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }

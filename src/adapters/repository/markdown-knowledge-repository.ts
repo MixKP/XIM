@@ -223,11 +223,11 @@ const scorePatternRule = (
 
     if (isPhraseMatch || overlapCount > 0) {
       matchedSignals.push(signal);
-      score += isPhraseMatch ? 6 : overlapCount * 2;
+      score += isPhraseMatch ? 6 + overlapCount * 2 : overlapCount * 2;
     }
   }
 
-  for (const token of tokenizeSearchTerms(rule.whenToUse)) {
+  for (const token of new Set(tokenizeSearchTerms(rule.whenToUse))) {
     if (queryTokens.has(token)) {
       score += 1;
     }

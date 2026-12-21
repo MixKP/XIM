@@ -179,4 +179,68 @@ void describe("ManifestProjectStackDetector", () => {
       await rm(monoRoot, { recursive: true, force: true });
     }
   });
+
+  void it("detects C/C++, C#/.NET, PHP, Kotlin, Django, JavaScript/jQuery, and CSS/Tailwind manifests", async () => {
+    const cppDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-cpp-"));
+    const csharpDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-csharp-"));
+    const phpDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-php-"));
+    const kotlinDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-kotlin-"));
+    const djangoDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-django-"));
+    const webJsCssDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-jscss-"));
+
+    try {
+      await writeFile(path.join(cppDir, "CMakeLists.txt"), "project(engine)\n", "utf8");
+      await writeFile(
+        path.join(csharpDir, "Billing.csproj"),
+        '<Project Sdk="Microsoft.NET.Sdk"></Project>\n',
+        "utf8",
+      );
+      await writeFile(path.join(phpDir, "composer.json"), '{"name":"acme/app"}\n', "utf8");
+      await writeFile(
+        path.join(kotlinDir, "build.gradle.kts"),
+        'plugins { kotlin("jvm") version "2.1.0" }\n// spring-boot\n',
+        "utf8",
+      );
+      await writeFile(
+        path.join(djangoDir, "pyproject.toml"),
+        'dependencies = ["django>=5.1"]\n',
+        "utf8",
+      );
+      await writeFile(path.join(webJsCssDir, "jsconfig.json"), "{}\n", "utf8");
+      await writeFile(
+        path.join(webJsCssDir, "package.json"),
+        JSON.stringify({ dependencies: { jquery: "^3.7.1", tailwindcss: "^4.0.0" } }),
+        "utf8",
+      );
+
+      const detector = new ManifestProjectStackDetector();
+
+      assert.deepEqual((await detector.detect(cppDir)).languageSlugs, ["c-cpp-best-practices"]);
+      assert.deepEqual((await detector.detect(csharpDir)).languageSlugs, [
+        "csharp-dotnet-best-practices",
+      ]);
+      assert.deepEqual((await detector.detect(phpDir)).languageSlugs, ["php-best-practices"]);
+
+      const kotlinStack = await detector.detect(kotlinDir);
+      assert.deepEqual(kotlinStack.languageSlugs, ["java-best-practices", "kotlin-best-practices"]);
+      assert.deepEqual(kotlinStack.frameworkSlugs, ["spring-boot-best-practices"]);
+
+      const djangoStack = await detector.detect(djangoDir);
+      assert.deepEqual(djangoStack.languageSlugs, ["python-best-practices"]);
+      assert.deepEqual(djangoStack.frameworkSlugs, ["django-best-practices"]);
+
+      const webStack = await detector.detect(webJsCssDir);
+      assert.deepEqual(webStack.languageSlugs, [
+        "css-styling-best-practices",
+        "javascript-best-practices",
+      ]);
+    } finally {
+      await rm(cppDir, { recursive: true, force: true });
+      await rm(csharpDir, { recursive: true, force: true });
+      await rm(phpDir, { recursive: true, force: true });
+      await rm(kotlinDir, { recursive: true, force: true });
+      await rm(djangoDir, { recursive: true, force: true });
+      await rm(webJsCssDir, { recursive: true, force: true });
+    }
+  });
 });

@@ -32,6 +32,7 @@ const WORKSPACE_CONTAINER_DIRS: ReadonlySet<string> = new Set([
 const ROOT_MANIFEST_FILES: readonly string[] = [
   "package.json",
   "tsconfig.json",
+  "jsconfig.json",
   "index.html",
   "pnpm-workspace.yaml",
   "pom.xml",
@@ -45,6 +46,10 @@ const ROOT_MANIFEST_FILES: readonly string[] = [
   "go.mod",
   "go.work",
   "Cargo.toml",
+  "composer.json",
+  "CMakeLists.txt",
+  "meson.build",
+  "Directory.Build.props",
 ];
 
 const MAX_ANCESTOR_WALK_DEPTH = 6;
@@ -58,6 +63,8 @@ const PACKAGE_DEPENDENCY_SECTIONS = [
 const JAVA_MANIFEST_FILES = ["pom.xml", "build.gradle", "build.gradle.kts"] as const;
 
 const HTML_ENTRY_FILES = ["index.html", "public/index.html", "src/index.html"] as const;
+
+const C_CPP_MANIFEST_FILES = ["CMakeLists.txt", "meson.build"] as const;
 
 const PYTHON_MANIFEST_FILES = [
   "pyproject.toml",
@@ -113,13 +120,29 @@ const listChildDirectories = async (parentDir: string): Promise<readonly string[
   return dirs.sort((left, right) => left.localeCompare(right));
 };
 
+const findDotNetProjectFile = async (dirPath: string): Promise<string | null> => {
+  if (await filesystemPathService.pathExists(path.join(dirPath, "Directory.Build.props"))) {
+    return "Directory.Build.props";
+  }
+  let entries: Dirent[];
+  try {
+    entries = await readdir(dirPath, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+  const matched = entries.find(
+    (entry) => entry.isFile() && (entry.name.endsWith(".csproj") || entry.name.endsWith(".sln")),
+  );
+  return matched?.name ?? null;
+};
+
 const hasAnyManifest = async (dirPath: string): Promise<boolean> => {
   for (const fileName of ROOT_MANIFEST_FILES) {
     if (await filesystemPathService.pathExists(path.join(dirPath, fileName))) {
       return true;
     }
   }
-  return false;
+  return (await findDotNetProjectFile(dirPath)) !== null;
 };
 
 const hasWorkspaceMarker = async (dirPath: string): Promise<boolean> => {
@@ -166,6 +189,16 @@ const NODE_ECOSYSTEM_RULES: readonly NodeEcosystemRule[] = [
   {
     packages: ["typescript"],
     languageSlug: "typescript-best-practices",
+  },
+  {
+    packages: ["tailwindcss", "sass", "bootstrap"],
+    languageSlug: "css-styling-best-practices",
+    labelOrder: ["tailwindcss", "sass", "bootstrap"],
+  },
+  {
+    packages: ["jquery"],
+    languageSlug: "javascript-best-practices",
+    labelOrder: ["jquery"],
   },
   {
     packages: ["vue", "nuxt", "pinia", "vitepress", "@vuejs/core", "vue-router"],
@@ -239,6 +272,9 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
       await this.detectGoEcosystem(workspacePath, scanDir, languages, frameworks, signals);
       await this.detectRustEcosystem(workspacePath, scanDir, languages, signals);
       await this.detectHtmlEcosystem(workspacePath, scanDir, languages, signals);
+      await this.detectPhpEcosystem(workspacePath, scanDir, languages, signals);
+      await this.detectCCppEcosystem(workspacePath, scanDir, languages, signals);
+      await this.detectDotNetEcosystem(workspacePath, scanDir, languages, signals);
     }
 
     return {
@@ -318,6 +354,11 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
       signals.push(formatSignalLabel(workspaceRoot, scanDir, "tsconfig.json"));
     }
 
+    if (await filesystemPathService.pathExists(path.join(scanDir, "jsconfig.json"))) {
+      languages.add("javascript-best-practices");
+      signals.push(formatSignalLabel(workspaceRoot, scanDir, "jsconfig.json"));
+    }
+
     const rawPackageJson = await filesystemPathService.readTextFileIfPresent(
       path.join(scanDir, "package.json"),
     );
@@ -355,6 +396,9 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
         continue;
       }
       languages.add("java-best-practices");
+      if (/\bkotlin\b/i.test(content)) {
+        languages.add("kotlin-best-practices");
+      }
       const hasSpringBoot =
         content.includes("spring-boot") || content.includes("org.springframework.boot");
       if (hasSpringBoot) {
@@ -381,10 +425,16 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
         continue;
       }
       languages.add("python-best-practices");
-      if (content.toLowerCase().includes("fastapi")) {
+      const lowerContent = content.toLowerCase();
+      if (lowerContent.includes("fastapi")) {
         frameworks.add("fastapi-best-practices");
         signals.push(formatSignalLabel(workspaceRoot, scanDir, `${fileName}:fastapi`));
-      } else {
+      }
+      if (lowerContent.includes("django")) {
+        frameworks.add("django-best-practices");
+        signals.push(formatSignalLabel(workspaceRoot, scanDir, `${fileName}:django`));
+      }
+      if (!lowerContent.includes("fastapi") && !lowerContent.includes("django")) {
         signals.push(formatSignalLabel(workspaceRoot, scanDir, fileName));
       }
     }
@@ -435,6 +485,46 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
         signals.push(formatSignalLabel(workspaceRoot, scanDir, relativeHtmlPath));
         return;
       }
+    }
+  }
+
+  private async detectPhpEcosystem(
+    workspaceRoot: string,
+    scanDir: string,
+    languages: Set<string>,
+    signals: string[],
+  ): Promise<void> {
+    if (await filesystemPathService.pathExists(path.join(scanDir, "composer.json"))) {
+      languages.add("php-best-practices");
+      signals.push(formatSignalLabel(workspaceRoot, scanDir, "composer.json"));
+    }
+  }
+
+  private async detectCCppEcosystem(
+    workspaceRoot: string,
+    scanDir: string,
+    languages: Set<string>,
+    signals: string[],
+  ): Promise<void> {
+    for (const fileName of C_CPP_MANIFEST_FILES) {
+      if (await filesystemPathService.pathExists(path.join(scanDir, fileName))) {
+        languages.add("c-cpp-best-practices");
+        signals.push(formatSignalLabel(workspaceRoot, scanDir, fileName));
+        return;
+      }
+    }
+  }
+
+  private async detectDotNetEcosystem(
+    workspaceRoot: string,
+    scanDir: string,
+    languages: Set<string>,
+    signals: string[],
+  ): Promise<void> {
+    const projectFile = await findDotNetProjectFile(scanDir);
+    if (projectFile !== null) {
+      languages.add("csharp-dotnet-best-practices");
+      signals.push(formatSignalLabel(workspaceRoot, scanDir, projectFile));
     }
   }
 }
