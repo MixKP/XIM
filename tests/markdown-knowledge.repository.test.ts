@@ -12,7 +12,7 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 25 catalog/language/framework/workflow guides, and all 144 classified rules", async () => {
+  void it("loads all 8 core playbooks, 25 catalog/language/framework/workflow guides, and all 149 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
@@ -101,7 +101,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       },
       {
         slug: "typescript-best-practices",
-        expectedCount: 3,
+        expectedCount: 8,
         expectedClassification: "TypeScript Idiom",
       },
       {
@@ -235,7 +235,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 144);
+    assert.equal(totalPatternCount, 149);
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("design"),
       "software-design-and-modeling",

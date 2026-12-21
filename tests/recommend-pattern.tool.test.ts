@@ -816,4 +816,69 @@ void describe("xim MCP tools", () => {
     assert.match(sectionText, /Entry/);
     assert.match(sectionText, /BufReader/);
   });
+
+  void it("recommends comprehensive TypeScript primitives/nullish, arrays/tuples/enums, functions/classes, generics/utility-types, and NodeNext/tsconfig rules", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+    const getTool = new GetKnowledgeTool(repository);
+
+    const primitivesResponse = await tool.execute({
+      taskOrSmell:
+        "logical OR clobbering 0 empty string nullish coalescing unknown vs void evolving let bigint",
+      language: "typescript",
+    });
+    assert.match(
+      primitivesResponse.content[0]?.text ?? "",
+      /Primitive, Special \(unknown\/never\/void\) & Nullish Coalescing \(\?\?\) Discipline \[TypeScript Idiom\]/,
+    );
+
+    const collectionsResponse = await tool.execute({
+      taskOrSmell:
+        "typescript numeric enum reverse mapping unchecked array index access mutating array parameter labeled tuple",
+      language: "typescript",
+    });
+    assert.match(
+      collectionsResponse.content[0]?.text ?? "",
+      /Readonly Arrays, Labeled Tuples, noUncheckedIndexedAccess & as const Over enum \[TypeScript Idiom\]/,
+    );
+
+    const oopFnResponse = await tool.execute({
+      taskOrSmell:
+        "missing explicit return type module boundary hungarian interface prefix missing override keyword function overload",
+      language: "typescript",
+    });
+    assert.match(
+      oopFnResponse.content[0]?.text ?? "",
+      /Explicit Module-Boundary Function Types, Interfaces vs Type Aliases & Classes \[TypeScript Idiom\]/,
+    );
+
+    const genericsResponse = await tool.execute({
+      taskOrSmell:
+        "single-use unconstrained generic type parameter hand-duplicating partial picked interface keyof template literal",
+      language: "typescript",
+    });
+    assert.match(
+      genericsResponse.content[0]?.text ?? "",
+      /Constrained Generics, Built-In Utility Types, keyof & Template Literal Types \[TypeScript Idiom\]/,
+    );
+
+    const esmResponse = await tool.execute({
+      taskOrSmell:
+        "missing .js extension relative ESM imports NodeNext circular value import catch error DefinitelyTyped @types",
+      language: "typescript",
+    });
+    assert.match(
+      esmResponse.content[0]?.text ?? "",
+      /Strict tsconfig, import type, NodeNext ESM & DefinitelyTyped \(@types\) Hygiene \[TypeScript Idiom\]/,
+    );
+
+    const sectionResponse = await getTool.execute({
+      slug: "typescript-best-practices",
+      sections: ["Utility Types", "DefinitelyTyped"],
+    });
+    assert.equal(sectionResponse.isError, undefined);
+    const sectionText = sectionResponse.content[0]?.text ?? "";
+    assert.match(sectionText, /ReturnType/);
+    assert.match(sectionText, /noUncheckedIndexedAccess/);
+  });
 });
