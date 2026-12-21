@@ -558,4 +558,68 @@ void describe("xim MCP tools", () => {
       /Lehman's Laws & Proactive Complexity Decay Prevention \(Belady-Lehman Model\)/,
     );
   });
+
+  void it("recommends comprehensive Java fundamentals, OOP, collections, NIO files, java.time, and concurrency rules", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+    const getTool = new GetKnowledgeTool(repository);
+
+    const primitiveResponse = await tool.execute({
+      taskOrSmell: "java == wrapper comparison autoboxing BigDecimal money StringBuilder loop",
+      language: "java",
+    });
+    assert.match(
+      primitiveResponse.content[0]?.text ?? "",
+      /Primitive vs Wrapper Discipline, BigDecimal Money & StringBuilder Loops \[Java Idiom\]/,
+    );
+
+    const oopResponse = await tool.execute({
+      taskOrSmell:
+        "magic int string status constants deep java inheritance abstract class vs interface",
+      language: "java",
+    });
+    assert.match(
+      oopResponse.content[0]?.text ?? "",
+      /OOP Pillars: Interfaces, Rich Enums, Composition & Encapsulation \[Java Idiom\]/,
+    );
+
+    const collectionsResponse = await tool.execute({
+      taskOrSmell:
+        "java ArrayList vs LinkedList HashMap HashSet ConcurrentModificationException comparator sorting",
+      language: "java",
+    });
+    assert.match(
+      collectionsResponse.content[0]?.text ?? "",
+      /Java Collections, Generics \(PECS\) & Comparator Sorting \[Java Idiom\]/,
+    );
+
+    const ioTimeResponse = await tool.execute({
+      taskOrSmell:
+        "java FileInputStream BufferedReader java.io.File try-with-resources SimpleDateFormat",
+      language: "java",
+    });
+    assert.match(
+      ioTimeResponse.content[0]?.text ?? "",
+      /Try-With-Resources, NIO\.2 Files\/Path & java\.time Discipline \[Java Idiom\]/,
+    );
+
+    const concurrencyResponse = await tool.execute({
+      taskOrSmell:
+        "spawning raw new Thread race condition shared mutable state ExecutorService virtual threads",
+      language: "java",
+    });
+    assert.match(
+      concurrencyResponse.content[0]?.text ?? "",
+      /Thread-Safe Concurrency, ExecutorService & Java 21\+ Virtual Threads \[Java Idiom\]/,
+    );
+
+    const sectionResponse = await getTool.execute({
+      slug: "java-best-practices",
+      sections: ["Collections", "Files"],
+    });
+    assert.equal(sectionResponse.isError, undefined);
+    const sectionText = sectionResponse.content[0]?.text ?? "";
+    assert.match(sectionText, /ArrayList/);
+    assert.match(sectionText, /java\.nio\.file\.Files/);
+  });
 });
