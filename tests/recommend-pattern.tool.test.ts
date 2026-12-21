@@ -1019,4 +1019,73 @@ void describe("xim MCP tools", () => {
     assert.match(sectionText, /NonNullableFormBuilder/);
     assert.match(sectionText, /controllerAs/);
   });
+
+  void it("recommends comprehensive Vue 3.5+ directives, events/forms/fallthrough, slots/KeepAlive/Teleport, lifecycle/useTemplateRef/provide-inject, and HTTP/Router/Transition rules", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+    const getTool = new GetKnowledgeTool(repository);
+
+    const directivesResponse = await tool.execute({
+      taskOrSmell: "placing v-if and v-for on the same element vue template v-html XSS v-show",
+      language: "typescript",
+      framework: "vue",
+    });
+    assert.match(
+      directivesResponse.content[0]?.text ?? "",
+      /Template Directives Hygiene: Keyed v-for, v-if vs v-show & Safe Bindings \[Vue Idiom\]/,
+    );
+
+    const eventsFormsResponse = await tool.execute({
+      taskOrSmell:
+        "div with @click instead of semantic form @submit.prevent fallthrough inheritAttrs scoped CSS",
+      language: "typescript",
+      framework: "vue",
+    });
+    assert.match(
+      eventsFormsResponse.content[0]?.text ?? "",
+      /Event Modifiers, Semantic Form Inputs, v-model Modifiers & Scoped Fallthrough \[Vue Idiom\]/,
+    );
+
+    const slotsDynamicResponse = await tool.execute({
+      taskOrSmell:
+        "scoped slots defineSlots dynamic component shallowRef unbounded KeepAlive modal Teleport",
+      language: "typescript",
+      framework: "vuejs",
+    });
+    assert.match(
+      slotsDynamicResponse.content[0]?.text ?? "",
+      /Typed Slots \(defineSlots\), Dynamic Components, KeepAlive & Teleport \[Vue Idiom\]/,
+    );
+
+    const lifecycleProvideResponse = await tool.execute({
+      taskOrSmell:
+        "registering Vue onMounted after await missing onUnmounted cleanup useTemplateRef InjectionKey provide inject",
+      language: "typescript",
+      framework: "vuejs",
+    });
+    assert.match(
+      lifecycleProvideResponse.content[0]?.text ?? "",
+      /Lifecycle Cleanup, useTemplateRef & Typed InjectionKey Provide\/Inject \[Vue Idiom\]/,
+    );
+
+    const httpRouterTransitionResponse = await tool.execute({
+      taskOrSmell:
+        "race condition fetch inside Vue onMounted AbortController legacy next() Vue Router guard TransitionGroup",
+      language: "typescript",
+      framework: "pinia",
+    });
+    assert.match(
+      httpRouterTransitionResponse.content[0]?.text ?? "",
+      /Abortable Async HTTP, Lazy Vue Router Guards & Accessible Transitions \[Vue Idiom\]/,
+    );
+
+    const sectionResponse = await getTool.execute({
+      slug: "vuejs",
+      sections: ["Slots", "Vue Router"],
+    });
+    assert.equal(sectionResponse.isError, undefined);
+    const sectionText = sectionResponse.content[0]?.text ?? "";
+    assert.match(sectionText, /defineSlots/);
+    assert.match(sectionText, /beforeEach/);
+  });
 });

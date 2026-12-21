@@ -165,7 +165,7 @@ const NODE_ECOSYSTEM_RULES: readonly NodeEcosystemRule[] = [
     languageSlug: "typescript-best-practices",
   },
   {
-    packages: ["vue", "nuxt", "pinia", "vitepress", "@vuejs/core"],
+    packages: ["vue", "nuxt", "pinia", "vitepress", "@vuejs/core", "vue-router"],
     frameworkSlug: "vue-best-practices",
     labelOrder: ["vue"],
   },
