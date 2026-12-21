@@ -12,11 +12,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 41 catalog/language/framework/workflow guides, and all 292 classified rules", async () => {
+  void it("loads all 8 core playbooks, 42 catalog/language/framework/workflow guides, and all 300 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 49);
+    assert.equal(allSummaries.length, 50);
     assert.ok(
       allSummaries.every((summary) => summary.tags.length > 0),
       "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
@@ -45,7 +45,7 @@ void describe("MarkdownKnowledgeRepository", () => {
     assert.equal(languageSummaries.length, 14);
 
     const frameworkSummaries = await repository.findSummaries({ category: "framework" });
-    assert.equal(frameworkSummaries.length, 10);
+    assert.equal(frameworkSummaries.length, 11);
 
     const microservicesMatches = await repository.findSummaries({ tag: "microservices" });
     assert.equal(microservicesMatches.length, 1);
@@ -215,6 +215,11 @@ void describe("MarkdownKnowledgeRepository", () => {
         expectedClassification: "Bootstrap Idiom",
       },
       {
+        slug: "asp-aspnet-best-practices",
+        expectedCount: 8,
+        expectedClassification: "ASP / ASP.NET Idiom",
+      },
+      {
         slug: "nestjs-best-practices",
         expectedCount: 3,
         expectedClassification: "NestJS Idiom",
@@ -315,7 +320,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 292);
+    assert.equal(totalPatternCount, 300);
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("howto"),
       "ui-components-and-howto-recipes",
@@ -387,6 +392,30 @@ void describe("MarkdownKnowledgeRepository", () => {
       knowledgeService.resolvePlaybookSlugAlias("dotnet"),
       "csharp-dotnet-best-practices",
     );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("asp"), "asp-aspnet-best-practices");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("classic-asp"),
+      "asp-aspnet-best-practices",
+    );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("aspnet"), "asp-aspnet-best-practices");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("aspnetcore"),
+      "asp-aspnet-best-practices",
+    );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("razor"), "asp-aspnet-best-practices");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("razor-pages"),
+      "asp-aspnet-best-practices",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("webpages"),
+      "asp-aspnet-best-practices",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("webforms"),
+      "asp-aspnet-best-practices",
+    );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("blazor"), "asp-aspnet-best-practices");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("php"), "php-best-practices");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("kotlin"), "kotlin-best-practices");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("django"), "django-best-practices");
@@ -545,7 +574,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 50);
+      assert.equal(summaries.length, 51);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });

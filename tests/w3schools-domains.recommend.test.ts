@@ -300,4 +300,76 @@ void describe("W3Schools full-domain playbooks (CSS, JS, DB, C/C++, C#, PHP, Kot
     assert.match(sectionText, /GIN/);
     assert.match(sectionText, /BRIN/);
   });
+
+  void it("recommends ASP.NET Core Razor Pages & legacy Classic ASP / WebForms / Web Pages / MVC 5 layout, security, data, and Strangler-Fig refactoring rules", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+    const getTool = new GetKnowledgeTool(repository);
+
+    const eraFirewallResponse = await tool.execute({
+      taskOrSmell:
+        "Classic ASP VBScript WebForms ViewState ASP.NET Web Pages Razor MVC 5 vs ASP.NET Core syntax mixing",
+      framework: "aspnet",
+    });
+    assert.match(eraFirewallResponse.content[0]?.text ?? "", /\[ASP \/ ASP\.NET Idiom\]/);
+
+    const layoutResponse = await tool.execute({
+      taskOrSmell:
+        "_Layout.cshtml _PageStart.cshtml RenderBody RenderPage RenderSection ChildAction ViewComponent partial Tag Helper",
+      framework: "razor",
+    });
+    assert.match(layoutResponse.content[0]?.text ?? "", /\[ASP \/ ASP\.NET Idiom\]/);
+
+    const xssViewResponse = await tool.execute({
+      taskOrSmell:
+        "inline SQL inside cshtml view Classic ASP Server.HTMLEncode Html.Raw XSS script data island",
+      framework: "webpages",
+    });
+    assert.match(xssViewResponse.content[0]?.text ?? "", /\[ASP \/ ASP\.NET Idiom\]/);
+
+    const startupConfigResponse = await tool.execute({
+      taskOrSmell:
+        "Global.asa Global.asax _AppStart App_Code App_Data Web.config appSettings IOptions Program.cs",
+      framework: "aspnet",
+    });
+    assert.match(startupConfigResponse.content[0]?.text ?? "", /\[ASP \/ ASP\.NET Idiom\]/);
+
+    const formsPostbackResponse = await tool.execute({
+      taskOrSmell:
+        "WebForms ViewState postback untyped Request.Form over-posting PageModel BindProperty AntiForgery Post-Redirect-Get",
+      framework: "webforms",
+    });
+    assert.match(formsPostbackResponse.content[0]?.text ?? "", /\[ASP \/ ASP\.NET Idiom\]/);
+
+    const dataHelpersResponse = await tool.execute({
+      taskOrSmell:
+        "Classic ASP ADODB string concatenation Database.Open WebGrid memory paging WebMail blocking SMTP",
+      framework: "asp",
+    });
+    assert.match(dataHelpersResponse.content[0]?.text ?? "", /\[ASP \/ ASP\.NET Idiom\]/);
+
+    const authSessionResponse = await tool.execute({
+      taskOrSmell:
+        "IIS in-process Session UserId SimpleMembership WebSecurity Cookie authentication claims Option Explicit",
+      framework: "classic-asp",
+    });
+    assert.match(authSessionResponse.content[0]?.text ?? "", /\[ASP \/ ASP\.NET Idiom\]/);
+
+    const stranglerResponse = await tool.execute({
+      taskOrSmell:
+        "big-bang rewrite legacy Classic ASP WebForms MVC 5 YARP ReverseProxy SystemWebAdapters incremental migration",
+      framework: "aspnetcore",
+    });
+    assert.match(stranglerResponse.content[0]?.text ?? "", /\[ASP \/ ASP\.NET Idiom\]/);
+
+    const sectionResponse = await getTool.execute({
+      slug: "razor",
+      sections: ["Layout Architecture", "Strangler-Fig"],
+    });
+    assert.equal(sectionResponse.isError, undefined);
+    const sectionText = sectionResponse.content[0]?.text ?? "";
+    assert.match(sectionText, /RenderBody/);
+    assert.match(sectionText, /ViewComponent/);
+    assert.match(sectionText, /YARP/);
+  });
 });
