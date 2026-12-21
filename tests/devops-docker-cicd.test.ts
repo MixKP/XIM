@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { promisify } from "node:util";
+import { filesystemPathService } from "../src/adapters/class/filesystem-path-service.js";
 import { semverTagService } from "../src/domain/class/semver-tag-service.js";
+import { XIM_VERSION } from "../src/domain/model/version.js";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const RESOLVE_SEMVER_SCRIPT = path.join(PACKAGE_ROOT, "scripts", "resolve-semver-tag.ts");
+const SYNC_VERSION_SCRIPT = path.join(PACKAGE_ROOT, "scripts", "sync-package-version.ts");
 const execFileAsync = promisify(execFile);
 
 void describe("SemVer auto-tagger, multi-stage Docker build, Trivy & optional SonarCloud CI/CD", () => {
@@ -256,14 +259,89 @@ void describe("SemVer auto-tagger, multi-stage Docker build, Trivy & optional So
     }
   });
 
+  void it("synchronizes package.json, package-lock.json, and XIM_VERSION atomically via scripts/sync-package-version.ts", async () => {
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "xim-sync-version-"));
+    try {
+      const versionModuleDir = path.join(tempDir, "src", "domain", "model");
+      await mkdir(versionModuleDir, { recursive: true });
+      await writeFile(
+        path.join(tempDir, "package.json"),
+        `${JSON.stringify({ name: "@mixkp/xim", version: "0.1.0" }, null, 2)}\n`,
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempDir, "package-lock.json"),
+        `${JSON.stringify(
+          {
+            name: "@mixkp/xim",
+            version: "0.1.0",
+            packages: { "": { name: "@mixkp/xim", version: "0.1.0" } },
+          },
+          null,
+          2,
+        )}\n`,
+        "utf8",
+      );
+      await writeFile(
+        path.join(versionModuleDir, "version.ts"),
+        'export const XIM_PACKAGE_NAME = "@mixkp/xim";\nexport const XIM_VERSION = "0.1.0";\n',
+        "utf8",
+      );
+
+      await execFileAsync(
+        process.execPath,
+        ["--import", "tsx", SYNC_VERSION_SCRIPT, "--cwd", tempDir, "--version", "v0.3.5"],
+        { cwd: PACKAGE_ROOT },
+      );
+
+      const updatedPkg: unknown = JSON.parse(
+        await readFile(path.join(tempDir, "package.json"), "utf8"),
+      );
+      assert.ok(filesystemPathService.isPlainRecord(updatedPkg));
+      assert.equal(updatedPkg["version"], "0.3.5");
+
+      const updatedLock: unknown = JSON.parse(
+        await readFile(path.join(tempDir, "package-lock.json"), "utf8"),
+      );
+      assert.ok(filesystemPathService.isPlainRecord(updatedLock));
+      assert.equal(updatedLock["version"], "0.3.5");
+      const lockPackages = updatedLock["packages"];
+      assert.ok(filesystemPathService.isPlainRecord(lockPackages));
+      const rootLockPkg = lockPackages[""];
+      assert.ok(filesystemPathService.isPlainRecord(rootLockPkg));
+      assert.equal(rootLockPkg["version"], "0.3.5");
+
+      const updatedVersionTs = await readFile(path.join(versionModuleDir, "version.ts"), "utf8");
+      assert.match(updatedVersionTs, /export const XIM_VERSION = "0\.3\.5";/);
+
+      await assert.rejects(
+        () =>
+          execFileAsync(
+            process.execPath,
+            ["--import", "tsx", SYNC_VERSION_SCRIPT, "--cwd", tempDir, "--version", "invalid"],
+            { cwd: PACKAGE_ROOT },
+          ),
+        /Invalid SemVer version/,
+      );
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
   void it("defines a hardened 4-stage BuildKit Dockerfile, clean .dockerignore, SonarCloud config, CI/CD workflow, and docs", async () => {
-    const [dockerfile, dockerignore, sonarProps, workflowYml, readme] = await Promise.all([
+    const [dockerfile, dockerignore, sonarProps, workflowYml, readme, rawPkg] = await Promise.all([
       readFile(path.join(PACKAGE_ROOT, "Dockerfile"), "utf8"),
       readFile(path.join(PACKAGE_ROOT, ".dockerignore"), "utf8"),
       readFile(path.join(PACKAGE_ROOT, "sonar-project.properties"), "utf8"),
       readFile(path.join(PACKAGE_ROOT, ".github", "workflows", "ci.yml"), "utf8"),
       readFile(path.join(PACKAGE_ROOT, "README.md"), "utf8"),
+      readFile(path.join(PACKAGE_ROOT, "package.json"), "utf8"),
     ]);
+
+    const parsedPkg: unknown = JSON.parse(rawPkg);
+    assert.ok(filesystemPathService.isPlainRecord(parsedPkg));
+    assert.equal(parsedPkg["version"], "0.2.0");
+    assert.equal(XIM_VERSION, "0.2.0");
 
     assert.ok(dockerfile.startsWith("# syntax=docker/dockerfile:1.7"));
     assert.match(dockerfile, /FROM node:22-alpine AS deps/);
@@ -320,10 +398,18 @@ void describe("SemVer auto-tagger, multi-stage Docker build, Trivy & optional So
     assert.match(workflowYml, /cache-from:\s*type=gha/);
     assert.match(workflowYml, /cache-to:\s*type=gha,mode=max/);
     assert.match(workflowYml, /ghcr\.io/);
+    assert.match(workflowYml, /^ {2}npm-publish:/m);
+    assert.match(workflowYml, /id-token:\s*write/);
+    assert.match(workflowYml, /npm install -g npm@latest/);
+    assert.match(workflowYml, /scripts\/sync-package-version\.ts/);
+    assert.match(workflowYml, /npm publish --provenance --access public/);
+    assert.doesNotMatch(workflowYml, /registry-url:/);
 
     assert.match(readme, /ghcr\.io\/mixkp\/xim/);
     assert.match(readme, /Trivy/);
     assert.match(readme, /SonarCloud/);
     assert.match(readme, /Auto-Tag/i);
+    assert.match(readme, /Trusted Publisher/);
+    assert.match(readme, /--provenance/);
   });
 });

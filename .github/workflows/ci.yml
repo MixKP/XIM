@@ -261,3 +261,82 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
+
+  npm-publish:
+    name: Auto-Publish SemVer Release to npm (OIDC Provenance)
+    needs:
+      - verify
+      - trivy-source
+      - auto-tag
+    if: >-
+      always() &&
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) &&
+      needs.verify.result == 'success' &&
+      needs.trivy-source.result == 'success' &&
+      (needs.auto-tag.result == 'success' || needs.auto-tag.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24 (npm >= 11.5.1 for OIDC Trusted Publishing)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Ensure latest npm CLI for OIDC Trusted Publishing
+        run: npm install -g npm@latest
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Resolve target publish version and check npm registry idempotency
+        id: target
+        env:
+          AUTO_TAG_VERSION: ${{ needs.auto-tag.outputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if [ "${REF_TYPE}" = "tag" ]; then
+            PUBLISH_VERSION="${REF_NAME#v}"
+          else
+            PUBLISH_VERSION="${AUTO_TAG_VERSION}"
+          fi
+          if [ -z "${PUBLISH_VERSION}" ]; then
+            echo "No target SemVer resolved; skipping npm publish."
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "version=${PUBLISH_VERSION}" >> "$GITHUB_OUTPUT"
+          if npm view "@mixkp/xim@${PUBLISH_VERSION}" version >/dev/null 2>&1; then
+            echo "@mixkp/xim@${PUBLISH_VERSION} is already published on npm; skipping."
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Sync package.json, package-lock.json, and XIM_VERSION to release version
+        if: steps.target.outputs.should_publish == 'true'
+        run: npx tsx scripts/sync-package-version.ts --version "${{ steps.target.outputs.version }}"
+
+      - name: Build and verify package before publishing
+        if: steps.target.outputs.should_publish == 'true'
+        run: npm run build && npx tsx --test tests/mcp-server.protocol.test.ts
+
+      - name: Configure optional NPM_TOKEN fallback when secret is provided
+        if: steps.target.outputs.should_publish == 'true'
+        env:
+          FALLBACK_NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "${FALLBACK_NPM_TOKEN:-}" ]; then
+            printf '//registry.npmjs.org/:_authToken=%s\n' "${FALLBACK_NPM_TOKEN}" >> "${HOME}/.npmrc"
+          fi
+
+      - name: Publish @mixkp/xim to npm with SLSA Provenance
+        if: steps.target.outputs.should_publish == 'true'
+        run: npm publish --provenance --access public
