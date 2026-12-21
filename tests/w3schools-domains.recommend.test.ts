@@ -214,4 +214,50 @@ void describe("W3Schools full-domain playbooks (CSS, JS, DB, C/C++, C#, PHP, Kot
     assert.match(sectionText, /clipboard\.writeText/);
     assert.match(sectionText, /IntersectionObserver/);
   });
+
+  void it("recommends Bootstrap 5, 4 & 3 version firewall, grid/RTL utilities, floating forms, vanilla JS instances, dark-mode theming, and legacy BS3/BS4 migration rules", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+    const getTool = new GetKnowledgeTool(repository);
+
+    const firewallResponse = await tool.execute({
+      taskOrSmell:
+        "mixing Bootstrap 3 col-xs panel btn-default or Bootstrap 4 ml-auto data-toggle sr-only into Bootstrap 5",
+      framework: "bootstrap5",
+    });
+    assert.match(
+      firewallResponse.content[0]?.text ?? "",
+      /Bootstrap 3 vs 4 vs 5 Version Firewall & Class\/Attribute Translation \[Bootstrap Idiom\]/,
+    );
+
+    const gridRtlResponse = await tool.execute({
+      taskOrSmell:
+        "Bootstrap 5 grid col-xxl row-cols gutter g-3 ms-auto me-2 text-end text-bg-primary",
+      framework: "bootstrap",
+    });
+    assert.match(gridRtlResponse.content[0]?.text ?? "", /\[Bootstrap Idiom\]/);
+
+    const formsJsResponse = await tool.execute({
+      taskOrSmell:
+        "Bootstrap 5 form-floating label order form-select form-switch data-bs-toggle getOrCreateInstance dispose without jQuery",
+      framework: "bootstrap5",
+    });
+    assert.match(formsJsResponse.content[0]?.text ?? "", /\[Bootstrap Idiom\]/);
+
+    const themeLegacyResponse = await tool.execute({
+      taskOrSmell:
+        "Bootstrap 5.3 data-bs-theme dark --bs- CSS variables legacy Bootstrap 3 Bootstrap 4 jQuery Popper upgrade migration",
+      framework: "bootstrap4",
+    });
+    assert.match(themeLegacyResponse.content[0]?.text ?? "", /\[Bootstrap Idiom\]/);
+
+    const sectionResponse = await getTool.execute({
+      slug: "bootstrap5",
+      sections: ["Version Firewall", "Forms"],
+    });
+    assert.equal(sectionResponse.isError, undefined);
+    const sectionText = sectionResponse.content[0]?.text ?? "";
+    assert.match(sectionText, /data-bs-toggle/);
+    assert.match(sectionText, /form-floating/);
+  });
 });
