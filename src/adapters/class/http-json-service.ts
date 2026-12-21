@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import type { ReadJsonBodyOutcome } from "../model/http-json-body-outcome.js";
 
 const DEFAULT_MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024;
 const SAFE_BROWSER_URL_PATTERN = /^https?:\/\/[^\s"&|<>^`]+$/i;
@@ -8,15 +9,24 @@ class HttpJsonService {
   public readJsonRequestBody(
     request: IncomingMessage,
     maxBytes: number = DEFAULT_MAX_REQUEST_BODY_BYTES,
-  ): Promise<unknown> {
-    return new Promise((resolve, reject) => {
+  ): Promise<ReadJsonBodyOutcome> {
+    return new Promise((resolve) => {
       const chunks: Buffer[] = [];
       let totalBytes = 0;
+      let isSettled = false;
+
+      const finish = (outcome: ReadJsonBodyOutcome): void => {
+        if (isSettled) {
+          return;
+        }
+        isSettled = true;
+        resolve(outcome);
+      };
 
       request.on("data", (chunk: Buffer) => {
         totalBytes += chunk.length;
         if (totalBytes > maxBytes) {
-          reject(new Error("Diagram payload exceeds 2 MB limit."));
+          finish({ status: "payload_too_large" });
           request.destroy();
           return;
         }
@@ -24,15 +34,21 @@ class HttpJsonService {
       });
 
       request.on("end", () => {
+        if (isSettled) {
+          return;
+        }
         try {
           const rawText = Buffer.concat(chunks).toString("utf8");
-          resolve(rawText.length > 0 ? JSON.parse(rawText) : {});
-        } catch (error: unknown) {
-          reject(error instanceof Error ? error : new Error(String(error)));
+          const parsed: unknown = rawText.length > 0 ? JSON.parse(rawText) : {};
+          finish({ status: "ok", body: parsed });
+        } catch {
+          finish({ status: "invalid_json" });
         }
       });
 
-      request.on("error", reject);
+      request.on("error", () => {
+        finish({ status: "stream_error" });
+      });
     });
   }
 

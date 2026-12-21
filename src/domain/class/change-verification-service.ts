@@ -9,10 +9,26 @@ const BANNED_FILENAME_PATTERN =
 const CODE_FILE_EXTENSION_PATTERN = /\.(?:ts|tsx|js|jsx|mjs|cjs|py|go|rs|java)$/i;
 const MARKDOWN_FILE_EXTENSION_PATTERN = /\.mdx?$/i;
 const TYPESCRIPT_FILE_EXTENSION_PATTERN = /\.tsx?$/i;
-const DOMAIN_SOURCE_PATH_PATTERN = /(?:^|\/)src\/domain\/.+\.ts$/;
-const CLI_SOURCE_PATH_PATTERN = /(?:^|\/)src\/cli\/.+\.ts$/;
-const MCP_SOURCE_PATH_PATTERN = /(?:^|\/)src\/mcp\/.+\.ts$/;
-const ADAPTER_SOURCE_PATH_PATTERN = /(?:^|\/)src\/adapters\/.+\.ts$/;
+
+const isHexagonalLayerTypeScriptPath = (
+  normalizedPath: string,
+  layerName: "domain" | "cli" | "mcp" | "adapters",
+): boolean => {
+  if (
+    !normalizedPath.endsWith(".ts") ||
+    normalizedPath.includes("\n") ||
+    normalizedPath.includes("\r")
+  ) {
+    return false;
+  }
+  const rootPrefix = `src/${layerName}/`;
+  if (normalizedPath.startsWith(rootPrefix)) {
+    return normalizedPath.length > rootPrefix.length + 3;
+  }
+  const nestedSegment = `/src/${layerName}/`;
+  const nestedIndex = normalizedPath.indexOf(nestedSegment);
+  return nestedIndex !== -1 && normalizedPath.length > nestedIndex + nestedSegment.length + 3;
+};
 
 const FORBIDDEN_DOMAIN_IMPORT_PATTERN =
   /from\s+["'](?:node:|@modelcontextprotocol\/|[^"']*(?:adapters|cli|mcp)\/|[^"']*\/(?:bin|index)\.js["'])/;
@@ -229,7 +245,8 @@ class ChangeVerificationService {
     lineNumber: number,
     lineContent: string,
   ): ChangeViolation | null {
-    if (CLI_SOURCE_PATH_PATTERN.test(normalizedPath) && lineContent.includes("adapters/")) {
+    const isCliSource = isHexagonalLayerTypeScriptPath(normalizedPath, "cli");
+    if (isCliSource && lineContent.includes("adapters/")) {
       return {
         ruleId: "cli-adapter-import",
         severity: "error",
@@ -240,7 +257,7 @@ class ChangeVerificationService {
     }
 
     if (
-      DOMAIN_SOURCE_PATH_PATTERN.test(normalizedPath) &&
+      isHexagonalLayerTypeScriptPath(normalizedPath, "domain") &&
       FORBIDDEN_DOMAIN_IMPORT_PATTERN.test(lineContent)
     ) {
       return {
@@ -253,10 +270,7 @@ class ChangeVerificationService {
       };
     }
 
-    if (
-      CLI_SOURCE_PATH_PATTERN.test(normalizedPath) &&
-      FORBIDDEN_CLI_BOUNDARY_IMPORT_PATTERN.test(lineContent)
-    ) {
+    if (isCliSource && FORBIDDEN_CLI_BOUNDARY_IMPORT_PATTERN.test(lineContent)) {
       return {
         ruleId: "hexagonal-boundary-violation",
         severity: "error",
@@ -268,7 +282,7 @@ class ChangeVerificationService {
     }
 
     if (
-      MCP_SOURCE_PATH_PATTERN.test(normalizedPath) &&
+      isHexagonalLayerTypeScriptPath(normalizedPath, "mcp") &&
       FORBIDDEN_MCP_IMPORT_PATTERN.test(lineContent)
     ) {
       return {
@@ -282,7 +296,7 @@ class ChangeVerificationService {
     }
 
     if (
-      ADAPTER_SOURCE_PATH_PATTERN.test(normalizedPath) &&
+      isHexagonalLayerTypeScriptPath(normalizedPath, "adapters") &&
       FORBIDDEN_ADAPTER_IMPORT_PATTERN.test(lineContent)
     ) {
       return {
