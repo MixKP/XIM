@@ -253,4 +253,60 @@ void describe("ManifestProjectStackDetector", () => {
       await rm(bootstrapDir, { recursive: true, force: true });
     }
   });
+
+  void it("detects ASP.NET Core Web SDK, legacy ASP.NET Web Pages, and Classic ASP manifests without misclassifying plain .NET libraries", async () => {
+    const plainNetDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-plainnet-"));
+    const aspNetCoreDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-aspnetcore-"));
+    const webPagesDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-webpages-"));
+    const classicAspDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-classicasp-"));
+
+    try {
+      await writeFile(
+        path.join(plainNetDir, "Billing.csproj"),
+        '<Project Sdk="Microsoft.NET.Sdk"></Project>\n',
+        "utf8",
+      );
+      await writeFile(
+        path.join(aspNetCoreDir, "Portal.csproj"),
+        '<Project Sdk="Microsoft.NET.Sdk.Web"></Project>\n',
+        "utf8",
+      );
+      await writeFile(
+        path.join(webPagesDir, "_PageStart.cshtml"),
+        '@{ Layout = "~/Shared/_Layout.cshtml"; }\n',
+        "utf8",
+      );
+      await writeFile(
+        path.join(webPagesDir, "Web.config"),
+        "<configuration></configuration>\n",
+        "utf8",
+      );
+      await writeFile(
+        path.join(classicAspDir, "Global.asa"),
+        '<script language="vbscript" runat="server"></script>\n',
+        "utf8",
+      );
+
+      const detector = new ManifestProjectStackDetector();
+
+      const plainNetStack = await detector.detect(plainNetDir);
+      assert.deepEqual(plainNetStack.languageSlugs, ["csharp-dotnet-best-practices"]);
+      assert.deepEqual(plainNetStack.frameworkSlugs, []);
+
+      const aspNetCoreStack = await detector.detect(aspNetCoreDir);
+      assert.deepEqual(aspNetCoreStack.languageSlugs, ["csharp-dotnet-best-practices"]);
+      assert.deepEqual(aspNetCoreStack.frameworkSlugs, ["asp-aspnet-best-practices"]);
+
+      const webPagesStack = await detector.detect(webPagesDir);
+      assert.deepEqual(webPagesStack.frameworkSlugs, ["asp-aspnet-best-practices"]);
+
+      const classicAspStack = await detector.detect(classicAspDir);
+      assert.deepEqual(classicAspStack.frameworkSlugs, ["asp-aspnet-best-practices"]);
+    } finally {
+      await rm(plainNetDir, { recursive: true, force: true });
+      await rm(aspNetCoreDir, { recursive: true, force: true });
+      await rm(webPagesDir, { recursive: true, force: true });
+      await rm(classicAspDir, { recursive: true, force: true });
+    }
+  });
 });

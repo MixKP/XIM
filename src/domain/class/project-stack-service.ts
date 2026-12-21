@@ -64,6 +64,20 @@ const FRAMEWORK_ALIASES: Readonly<Record<string, string>> = {
   bs4: "bootstrap-best-practices",
   bs3: "bootstrap-best-practices",
   twbs: "bootstrap-best-practices",
+  asp: "asp-aspnet-best-practices",
+  "classic-asp": "asp-aspnet-best-practices",
+  vbscript: "asp-aspnet-best-practices",
+  aspnet: "asp-aspnet-best-practices",
+  "asp.net": "asp-aspnet-best-practices",
+  aspnetcore: "asp-aspnet-best-practices",
+  "aspnet-core": "asp-aspnet-best-practices",
+  razor: "asp-aspnet-best-practices",
+  "razor-pages": "asp-aspnet-best-practices",
+  webpages: "asp-aspnet-best-practices",
+  "web-pages": "asp-aspnet-best-practices",
+  webforms: "asp-aspnet-best-practices",
+  "web-forms": "asp-aspnet-best-practices",
+  blazor: "asp-aspnet-best-practices",
   nest: "nestjs-best-practices",
   nestjs: "nestjs-best-practices",
   hono: "express-hono-best-practices",
@@ -86,6 +100,7 @@ const FRONTEND_FRAMEWORK_SLUGS: ReadonlySet<string> = new Set([
   "angular-best-practices",
   "react-nextjs-best-practices",
   "bootstrap-best-practices",
+  "asp-aspnet-best-practices",
 ]);
 
 const WEB_COMPANION_LANGUAGE_SLUGS: ReadonlySet<string> = new Set([
