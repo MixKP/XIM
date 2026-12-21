@@ -881,4 +881,74 @@ void describe("xim MCP tools", () => {
     assert.match(sectionText, /ReturnType/);
     assert.match(sectionText, /noUncheckedIndexedAccess/);
   });
+
+  void it("recommends comprehensive React JSX/keys/conditionals, hooks (useState/useReducer/useRef/useEffect/useContext), forms/router, and memoization rules", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+    const getTool = new GetKnowledgeTool(repository);
+
+    const jsxResponse = await tool.execute({
+      taskOrSmell:
+        "array index key on dynamic reorderable react list numeric 0 leaked into DOM nested child component",
+      language: "typescript",
+      framework: "react-nextjs",
+    });
+    assert.match(
+      jsxResponse.content[0]?.text ?? "",
+      /JSX Purity, Stable List Keys & Safe Conditional Rendering \[React \/ Next\.js Idiom\]/,
+    );
+
+    const stateHooksResponse = await tool.execute({
+      taskOrSmell:
+        "stale closure bug setCount coupled useState booleans useReducer timer id useRef",
+      language: "typescript",
+      framework: "react-nextjs",
+    });
+    assert.match(
+      stateHooksResponse.content[0]?.text ?? "",
+      /Functional State Updates, useReducer State Machines & useRef Non-Render State \[React \/ Next\.js Idiom\]/,
+    );
+
+    const effectResponse = await tool.execute({
+      taskOrSmell:
+        "missing AbortController subscription cleanup react useEffect infinite re-render exhaustive-deps",
+      language: "typescript",
+      framework: "react-nextjs",
+    });
+    assert.match(
+      effectResponse.content[0]?.text ?? "",
+      /External-Only useEffect Synchronization, Cleanup & key-Based State Reset \[React \/ Next\.js Idiom\]/,
+    );
+
+    const contextMemoResponse = await tool.execute({
+      taskOrSmell:
+        "giant monolithic React Context re-rendering prop drilling useMemo useCallback Custom Hooks",
+      language: "typescript",
+      framework: "react-nextjs",
+    });
+    assert.match(
+      contextMemoResponse.content[0]?.text ?? "",
+      /Focused Contexts \(useContext\), Custom Hooks & Measured Memoization \[React \/ Next\.js Idiom\]/,
+    );
+
+    const formsRouterResponse = await tool.execute({
+      taskOrSmell:
+        "div with onClick instead of semantic button form onSubmit pagination filter URL search params CSS Modules XSS",
+      language: "typescript",
+      framework: "react-nextjs",
+    });
+    assert.match(
+      formsRouterResponse.content[0]?.text ?? "",
+      /Accessible Forms, URL-Driven Router State & Scoped CSS Styling \[React \/ Next\.js Idiom\]/,
+    );
+
+    const sectionResponse = await getTool.execute({
+      slug: "react-nextjs-best-practices",
+      sections: ["Memoization", "Forms"],
+    });
+    assert.equal(sectionResponse.isError, undefined);
+    const sectionText = sectionResponse.content[0]?.text ?? "";
+    assert.match(sectionText, /useCallback/);
+    assert.match(sectionText, /useSearchParams/);
+  });
 });
