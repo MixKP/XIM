@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { KnowledgeRepositoryFactory } from "../../../domain/repository/knowledge-repository.js";
 import type { ProjectStackDetector } from "../../../domain/interface/project-stack-detector.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
-import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse } from "../../model/mcp-tool-response.js";
+import type { McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";
 
 const DOCTOR_INPUT_SCHEMA = {
@@ -39,10 +39,16 @@ export class DoctorTool implements McpTool {
 
   public register(server: McpServer): void {
     server.registerTool(
-      this.name,
+      "xim_doctor",
       {
+        title: "Diagnose Workspace & Playbook Health",
         description: this.description,
-        annotations: READ_ONLY_TOOL_ANNOTATIONS,
+        annotations: {
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
         inputSchema: DOCTOR_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),

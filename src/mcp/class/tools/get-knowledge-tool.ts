@@ -3,7 +3,7 @@ import { z } from "zod";
 import { knowledgeService } from "../../../domain/class/knowledge-service.js";
 import type { KnowledgeRepository } from "../../../domain/repository/knowledge-repository.js";
 import { markdownSectionService } from "../../../domain/class/markdown-section-service.js";
-import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse } from "../../model/mcp-tool-response.js";
+import type { McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";
 
 const GET_KNOWLEDGE_INPUT_SCHEMA = {
@@ -14,10 +14,12 @@ const GET_KNOWLEDGE_INPUT_SCHEMA = {
     .describe("Single playbook slug (for example: 'naming-conventions')."),
   slugs: z
     .array(z.string().min(1))
+    .max(64)
     .optional()
     .describe("Multiple playbook slugs to fetch in a single call."),
   sections: z
     .array(z.string().min(1))
+    .max(32)
     .optional()
     .describe(
       "Optional markdown heading or pattern keywords to extract only matching sections and save tokens.",
@@ -48,10 +50,16 @@ export class GetKnowledgeTool implements McpTool {
 
   public register(server: McpServer): void {
     server.registerTool(
-      this.name,
+      "xim_get_knowledge",
       {
+        title: "Read Engineering Playbooks",
         description: this.description,
-        annotations: READ_ONLY_TOOL_ANNOTATIONS,
+        annotations: {
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
         inputSchema: GET_KNOWLEDGE_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),

@@ -2,10 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { gitCommitService } from "../../../domain/class/git-commit-service.js";
 import type { GitMergeGateway } from "../../../domain/repository/git-workflow-gateway.js";
-import {
-  GIT_MUTATION_TOOL_ANNOTATIONS,
-  type McpTextResponse,
-} from "../../model/mcp-tool-response.js";
+import type { McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";
 
 const MERGE_BRANCH_INPUT_SCHEMA = {
@@ -46,10 +43,16 @@ export class MergeBranchTool implements McpTool {
 
   public register(server: McpServer): void {
     server.registerTool(
-      this.name,
+      "xim_merge_branch",
       {
+        title: "Rebase and Merge Branch into dev",
         description: this.description,
-        annotations: GIT_MUTATION_TOOL_ANNOTATIONS,
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: false,
+          openWorldHint: false,
+        },
         inputSchema: MERGE_BRANCH_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { promisify } from "node:util";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { HttpArchitectureStudioLauncher } from "../src/adapters/class/http-architecture-studio-launcher.js";
@@ -30,6 +33,105 @@ import { VerifyChangesTool } from "../src/mcp/class/tools/verify-changes-tool.js
 import { ximMcpServerService } from "../src/mcp/class/xim-mcp-server.js";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
+const execFileAsync = promisify(execFile);
+
+const EXPECTED_TOOL_ANNOTATIONS: Readonly<
+  Record<
+    string,
+    {
+      readonly readOnlyHint: boolean;
+      readonly destructiveHint: boolean;
+      readonly idempotentHint: boolean;
+      readonly openWorldHint: boolean;
+    }
+  >
+> = {
+  xim_list_knowledge: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  xim_get_knowledge: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  xim_recommend_pattern: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  xim_doctor: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  xim_verify_changes: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  xim_read_architecture: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  xim_design_architecture: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  xim_prepare_worktree: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  xim_create_commit: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
+  xim_merge_branch: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
+  xim_scaffold_project: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: true,
+  },
+};
+
+function compareSemverAtLeast(
+  actual: string,
+  minMajor: number,
+  minMinor: number,
+  minPatch: number,
+): boolean {
+  const parts = actual.split(".").map((part) => Number.parseInt(part, 10));
+  const major = parts[0] ?? 0;
+  const minor = parts[1] ?? 0;
+  const patch = parts[2] ?? 0;
+  if (major !== minMajor) {
+    return major > minMajor;
+  }
+  if (minor !== minMinor) {
+    return minor > minMinor;
+  }
+  return patch >= minPatch;
+}
 
 function extractFirstTextContent(content: unknown): string {
   if (!Array.isArray(content)) {
@@ -93,41 +195,21 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
       assert.equal(serverVersion?.version, XIM_VERSION);
 
       const { tools: listedTools } = await client.listTools();
+      assert.equal(listedTools.length, 11);
       const toolMap = new Map(listedTools.map((tool) => [tool.name, tool]));
 
-      for (const readOnlyName of [
-        "xim_list_knowledge",
-        "xim_get_knowledge",
-        "xim_recommend_pattern",
-        "xim_doctor",
-        "xim_verify_changes",
-        "xim_read_architecture",
-      ]) {
-        const listed = toolMap.get(readOnlyName);
-        assert.ok(listed !== undefined, `Missing tool ${readOnlyName}`);
-        assert.equal(listed.annotations?.readOnlyHint, true);
-        assert.equal(listed.annotations?.destructiveHint, false);
-        assert.equal(listed.annotations?.idempotentHint, true);
-        assert.equal(listed.annotations?.openWorldHint, false);
+      for (const [toolName, expectedHints] of Object.entries(EXPECTED_TOOL_ANNOTATIONS)) {
+        const listed = toolMap.get(toolName);
+        assert.ok(listed !== undefined, `Missing tool ${toolName}`);
+        assert.equal(typeof listed.annotations?.readOnlyHint, "boolean");
+        assert.equal(typeof listed.annotations?.destructiveHint, "boolean");
+        assert.equal(typeof listed.annotations?.idempotentHint, "boolean");
+        assert.equal(typeof listed.annotations?.openWorldHint, "boolean");
+        assert.equal(listed.annotations?.readOnlyHint, expectedHints.readOnlyHint);
+        assert.equal(listed.annotations?.destructiveHint, expectedHints.destructiveHint);
+        assert.equal(listed.annotations?.idempotentHint, expectedHints.idempotentHint);
+        assert.equal(listed.annotations?.openWorldHint, expectedHints.openWorldHint);
       }
-
-      for (const gitToolName of [
-        "xim_create_commit",
-        "xim_merge_branch",
-        "xim_prepare_worktree",
-        "xim_design_architecture",
-      ]) {
-        const listed = toolMap.get(gitToolName);
-        assert.ok(listed !== undefined, `Missing tool ${gitToolName}`);
-        assert.equal(listed.annotations?.readOnlyHint, false);
-        assert.equal(listed.annotations?.destructiveHint, false);
-        assert.equal(listed.annotations?.openWorldHint, false);
-      }
-
-      const scaffoldTool = toolMap.get("xim_scaffold_project");
-      assert.ok(scaffoldTool !== undefined);
-      assert.equal(scaffoldTool.annotations?.readOnlyHint, false);
-      assert.equal(scaffoldTool.annotations?.openWorldHint, true);
 
       const { resources } = await client.listResources();
       assert.ok(resources.some((resource) => resource.uri === "xim://playbooks/core"));
@@ -193,6 +275,206 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
       assert.match(responseText, /## Strategy \[GoF Behavioral\]/);
     } finally {
       await Promise.all([client.close(), server.close()]);
+    }
+  });
+
+  void it("pins patched zod >= 4.6.6, registers all 11 tools with inline boolean hints, and invokes all 11 tools end-to-end by name", async () => {
+    const rawLockfile = await readFile(path.join(PACKAGE_ROOT, "package-lock.json"), "utf8");
+    const parsedLockfile: unknown = JSON.parse(rawLockfile);
+    assert.ok(filesystemPathService.isPlainRecord(parsedLockfile));
+    const packages = parsedLockfile["packages"];
+    assert.ok(filesystemPathService.isPlainRecord(packages));
+    const zodPkg = packages["node_modules/zod"];
+    assert.ok(filesystemPathService.isPlainRecord(zodPkg));
+    const zodVersion = typeof zodPkg["version"] === "string" ? zodPkg["version"] : "";
+    assert.equal(
+      compareSemverAtLeast(zodVersion, 4, 6, 6),
+      true,
+      `Expected resolved zod >= 4.6.6 (GHSA-mrhx-c7xc-m3w5), got '${zodVersion}'`,
+    );
+
+    const katexPkg = packages["node_modules/katex"];
+    assert.ok(filesystemPathService.isPlainRecord(katexPkg));
+    const katexVersion = typeof katexPkg["version"] === "string" ? katexPkg["version"] : "";
+    assert.equal(
+      compareSemverAtLeast(katexVersion, 0, 18, 2),
+      true,
+      `Expected resolved katex >= 0.18.2 (GHSA-238p-pmpm-9mq7), got '${katexVersion}'`,
+    );
+
+    const toolsDir = path.join(PACKAGE_ROOT, "src", "mcp", "class", "tools");
+    const toolFiles = (await readdir(toolsDir))
+      .filter((name) => name.endsWith("-tool.ts"))
+      .sort((left, right) => left.localeCompare(right));
+    assert.equal(toolFiles.length, 11);
+
+    for (const fileName of toolFiles) {
+      const content = await readFile(path.join(toolsDir, fileName), "utf8");
+      assert.match(
+        content,
+        /server\.registerTool\(\s*"xim_[a-z_]+"/,
+        `${fileName} must pass literal tool name to server.registerTool(...)`,
+      );
+      assert.match(
+        content,
+        /annotations:\s*\{[\s\S]*readOnlyHint:\s*(?:true|false)[\s\S]*destructiveHint:\s*(?:true|false)[\s\S]*idempotentHint:\s*(?:true|false)[\s\S]*openWorldHint:\s*(?:true|false)[\s\S]*\}/,
+        `${fileName} must declare all 4 explicit boolean annotations inline in server.registerTool(...)`,
+      );
+    }
+
+    const tempRepo = await mkdtemp(path.join(os.tmpdir(), "xim-mcp-e2e-repo-"));
+    const tempWorktree = path.join(os.tmpdir(), `xim-mcp-e2e-wt-${Date.now()}`);
+    const configLoader = new JsonConfigLoader(PACKAGE_ROOT);
+    const config = JsonConfigLoader.createDefaultConfig(PACKAGE_ROOT);
+    const createRepo = (loadedConfig: XimConfig): MarkdownKnowledgeRepository =>
+      new MarkdownKnowledgeRepository(
+        loadedConfig.knowledgeDirs,
+        loadedConfig.antiSlop.corePlaybooks,
+      );
+    const repository = createRepo(config);
+    const stackDetector = new ManifestProjectStackDetector();
+    const gitGateway = new GitCliGateway(config.gitWorkflow);
+    const changeVerifier = new GitDiffVerifier();
+    const architectureRepository = new WorkspaceArchitectureRepository();
+    const architectureStudio = new HttpArchitectureStudioLauncher(architectureRepository);
+    const scaffolder = new CliProjectScaffolder(
+      config.gitWorkflow,
+      ScaffoldPresetRegistry.createDefault(),
+    );
+
+    const tools = [
+      new ListKnowledgeTool(repository),
+      new GetKnowledgeTool(repository),
+      new RecommendPatternTool(repository, stackDetector),
+      new DoctorTool(configLoader, createRepo, stackDetector),
+      new VerifyChangesTool(changeVerifier),
+      new ReadArchitectureTool(architectureRepository),
+      new DesignArchitectureTool(architectureRepository, architectureStudio),
+      new CreateCommitTool(gitGateway, changeVerifier),
+      new MergeBranchTool(gitGateway),
+      new PrepareWorktreeTool(gitGateway),
+      new ScaffoldProjectTool(scaffolder),
+    ];
+
+    const server = ximMcpServerService.createXimMcpServer(config, tools, { repository });
+    const client = new Client({ name: "xim-e2e-client", version: "1.0.0" });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    try {
+      await execFileAsync("git", ["init", "-b", "main"], { cwd: tempRepo });
+      await execFileAsync("git", ["config", "user.name", "Xim Test"], { cwd: tempRepo });
+      await execFileAsync("git", ["config", "user.email", "xim@example.com"], { cwd: tempRepo });
+      await writeFile(path.join(tempRepo, "README.md"), "# Demo\n", "utf8");
+      await execFileAsync("git", ["add", "-A"], { cwd: tempRepo });
+      await execFileAsync("git", ["commit", "-m", "chore: initial commit"], { cwd: tempRepo });
+      await execFileAsync("git", ["checkout", "-b", "dev"], { cwd: tempRepo });
+
+      const listRes = await client.callTool({
+        name: "xim_list_knowledge",
+        arguments: { onlyCore: true },
+      });
+      assert.notEqual(listRes.isError, true);
+      assert.match(extractFirstTextContent(listRes.content), /naming-conventions/);
+
+      const getRes = await client.callTool({
+        name: "xim_get_knowledge",
+        arguments: { slug: "naming-conventions" },
+      });
+      assert.notEqual(getRes.isError, true);
+      assert.match(extractFirstTextContent(getRes.content), /Naming Conventions/i);
+
+      const recRes = await client.callTool({
+        name: "xim_recommend_pattern",
+        arguments: { taskOrSmell: "strategy pattern multiple target installers" },
+      });
+      assert.notEqual(recRes.isError, true);
+      assert.match(extractFirstTextContent(recRes.content), /Strategy/);
+
+      const docRes = await client.callTool({
+        name: "xim_doctor",
+        arguments: { cwd: PACKAGE_ROOT },
+      });
+      assert.notEqual(docRes.isError, true);
+      assert.match(extractFirstTextContent(docRes.content), /Health audit: OK/);
+
+      const verifyRes = await client.callTool({
+        name: "xim_verify_changes",
+        arguments: { cwd: tempRepo },
+      });
+      assert.notEqual(verifyRes.isError, true);
+      assert.match(extractFirstTextContent(verifyRes.content), /0 violations/);
+
+      const designRes = await client.callTool({
+        name: "xim_design_architecture",
+        arguments: {
+          title: "Billing Architecture",
+          cwd: tempRepo,
+          layers: [{ id: "domain", label: "Domain", kind: "domain" }],
+          nodes: [{ id: "order", label: "Order", layerId: "domain", kind: "domain" }],
+        },
+      });
+      assert.notEqual(designRes.isError, true);
+      assert.match(extractFirstTextContent(designRes.content), /Billing Architecture/);
+
+      const readRes = await client.callTool({
+        name: "xim_read_architecture",
+        arguments: { cwd: tempRepo },
+      });
+      assert.notEqual(readRes.isError, true);
+      assert.match(extractFirstTextContent(readRes.content), /Order/);
+
+      const worktreeRes = await client.callTool({
+        name: "xim_prepare_worktree",
+        arguments: {
+          cwd: tempRepo,
+          branch: "feat/worktree-check",
+          worktreePath: tempWorktree,
+        },
+      });
+      assert.notEqual(worktreeRes.isError, true);
+      assert.match(extractFirstTextContent(worktreeRes.content), /feat\/worktree-check/);
+
+      await writeFile(path.join(tempRepo, "billing.ts"), "export const total = 42;\n", "utf8");
+      const commitRes = await client.callTool({
+        name: "xim_create_commit",
+        arguments: {
+          cwd: tempRepo,
+          branch: "feat/protocol-commit",
+          type: "feat",
+          subject: "add billing entity",
+        },
+      });
+      assert.notEqual(commitRes.isError, true);
+      assert.match(extractFirstTextContent(commitRes.content), /feat: add billing entity/);
+
+      const mergeRes = await client.callTool({
+        name: "xim_merge_branch",
+        arguments: {
+          cwd: tempRepo,
+          branch: "feat/protocol-commit",
+          shouldDeleteBranch: true,
+        },
+      });
+      assert.notEqual(mergeRes.isError, true);
+      assert.match(extractFirstTextContent(mergeRes.content), /merged/i);
+
+      const scaffoldRes = await client.callTool({
+        name: "xim_scaffold_project",
+        arguments: {
+          projectName: "demo-app",
+          parentDir: tempRepo,
+          preset: "vite",
+          template: "react-ts",
+          isDryRun: true,
+        },
+      });
+      assert.notEqual(scaffoldRes.isError, true);
+      assert.match(extractFirstTextContent(scaffoldRes.content), /demo-app/);
+    } finally {
+      await Promise.all([client.close(), server.close()]);
+      await rm(tempWorktree, { recursive: true, force: true });
+      await rm(tempRepo, { recursive: true, force: true });
     }
   });
 });

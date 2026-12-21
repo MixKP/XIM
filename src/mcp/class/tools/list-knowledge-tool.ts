@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { KNOWLEDGE_CATEGORIES, type KnowledgeCategory } from "../../../domain/model/knowledge.js";
 import type { KnowledgeRepository } from "../../../domain/repository/knowledge-repository.js";
-import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse } from "../../model/mcp-tool-response.js";
+import type { McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";
 
 const LIST_KNOWLEDGE_INPUT_SCHEMA = {
@@ -35,10 +35,16 @@ export class ListKnowledgeTool implements McpTool {
 
   public register(server: McpServer): void {
     server.registerTool(
-      this.name,
+      "xim_list_knowledge",
       {
+        title: "List Engineering Playbooks",
         description: this.description,
-        annotations: READ_ONLY_TOOL_ANNOTATIONS,
+        annotations: {
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
         inputSchema: LIST_KNOWLEDGE_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),

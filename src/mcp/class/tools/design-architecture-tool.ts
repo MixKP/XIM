@@ -12,10 +12,7 @@ import {
 import type { ArchitectureRepository } from "../../../domain/repository/architecture-repository.js";
 import type { ArchitectureStudioLauncher } from "../../../domain/interface/architecture-studio-launcher.js";
 import { drawioXmlRendererService } from "../../../domain/class/drawio-xml-renderer-service.js";
-import {
-  GIT_MUTATION_TOOL_ANNOTATIONS,
-  type McpTextResponse,
-} from "../../model/mcp-tool-response.js";
+import type { McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";
 
 export interface DesignArchitectureInput {
@@ -72,9 +69,13 @@ const edgeSchema = z.object({
 
 const DESIGN_ARCHITECTURE_INPUT_SCHEMA = {
   title: z.string().min(1).describe("Architecture diagram title."),
-  layers: z.array(layerSchema).optional().describe("Horizontal swimlane layers."),
-  nodes: z.array(nodeSchema).min(1).describe("Architecture components/modules."),
-  edges: z.array(edgeSchema).optional().describe("Directed connections between components."),
+  layers: z.array(layerSchema).max(32).optional().describe("Horizontal swimlane layers."),
+  nodes: z.array(nodeSchema).min(1).max(250).describe("Architecture components/modules."),
+  edges: z
+    .array(edgeSchema)
+    .max(500)
+    .optional()
+    .describe("Directed connections between components."),
   filePath: z
     .string()
     .min(1)
@@ -118,10 +119,16 @@ export class DesignArchitectureTool implements McpTool {
 
   public register(server: McpServer): void {
     server.registerTool(
-      this.name,
+      "xim_design_architecture",
       {
+        title: "Design Architecture Diagram",
         description: this.description,
-        annotations: GIT_MUTATION_TOOL_ANNOTATIONS,
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
         inputSchema: DESIGN_ARCHITECTURE_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),
