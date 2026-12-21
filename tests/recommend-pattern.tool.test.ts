@@ -622,4 +622,68 @@ void describe("xim MCP tools", () => {
     assert.match(sectionText, /ArrayList/);
     assert.match(sectionText, /java\.nio\.file\.Files/);
   });
+
+  void it("recommends comprehensive Go fundamentals, slices, maps, structs, defer/io, and concurrency/testing rules", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+    const getTool = new GetKnowledgeTool(repository);
+
+    const varsResponse = await tool.execute({
+      taskOrSmell:
+        "go variable shadowing := magic integer constants typed iota utf8 rune indexing slog",
+      language: "go",
+    });
+    assert.match(
+      varsResponse.content[0]?.text ?? "",
+      /Variables, Typed Constants \(iota\), Runes & Structured Logging \[Go Idiom\]/,
+    );
+
+    const slicesMapsResponse = await tool.execute({
+      taskOrSmell:
+        "panic assignment to entry in nil map go slice append shared backing array preallocate make",
+      language: "go",
+    });
+    assert.match(
+      slicesMapsResponse.content[0]?.text ?? "",
+      /Slice Capacity Preallocation, Backing-Array Aliasing & Nil-Map Safety \[Go Idiom\]/,
+    );
+
+    const structsResponse = await tool.execute({
+      taskOrSmell:
+        "mixing value and pointer receivers go struct copying sync.Mutex struct embedding",
+      language: "go",
+    });
+    assert.match(
+      structsResponse.content[0]?.text ?? "",
+      /Structs, Value vs Pointer Receivers & Composition Embedding \[Go Idiom\]/,
+    );
+
+    const deferIoResponse = await tool.execute({
+      taskOrSmell: "defer file.Close inside go loop naked return streaming io.Reader io.Writer",
+      language: "go",
+    });
+    assert.match(
+      deferIoResponse.content[0]?.text ?? "",
+      /Functions, Defer Loop Hygiene & Streaming io\.Reader\/io\.Writer \[Go Idiom\]/,
+    );
+
+    const concurrencyResponse = await tool.execute({
+      taskOrSmell:
+        "closing go channel from receiver concurrent map data race mutex vs channel table-driven t.Run",
+      language: "go",
+    });
+    assert.match(
+      concurrencyResponse.content[0]?.text ?? "",
+      /Channel Ownership, Mutex vs Channel Choice & Table-Driven Subtests \[Go Idiom\]/,
+    );
+
+    const sectionResponse = await getTool.execute({
+      slug: "go-best-practices",
+      sections: ["Slices", "Maps"],
+    });
+    assert.equal(sectionResponse.isError, undefined);
+    const sectionText = sectionResponse.content[0]?.text ?? "";
+    assert.match(sectionText, /slices\.Clone/);
+    assert.match(sectionText, /make\(map/);
+  });
 });
