@@ -5,6 +5,10 @@ const KNOWLEDGE_CATEGORY_SET: ReadonlySet<string> = new Set(KNOWLEDGE_CATEGORIES
 const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   ts: "typescript-best-practices",
   typescript: "typescript-best-practices",
+  html: "html-best-practices",
+  html5: "html-best-practices",
+  a11y: "html-best-practices",
+  aria: "html-best-practices",
   java: "java-best-practices",
   py: "python-best-practices",
   python: "python-best-practices",

@@ -12,11 +12,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 26 catalog/language/framework/workflow guides, and all 172 classified rules", async () => {
+  void it("loads all 8 core playbooks, 27 catalog/language/framework/workflow guides, and all 180 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 34);
+    assert.equal(allSummaries.length, 35);
     assert.ok(
       allSummaries.every((summary) => summary.tags.length > 0),
       "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
@@ -42,7 +42,7 @@ void describe("MarkdownKnowledgeRepository", () => {
     assert.equal(principleSummaries.length, 4);
 
     const languageSummaries = await repository.findSummaries({ category: "language" });
-    assert.equal(languageSummaries.length, 5);
+    assert.equal(languageSummaries.length, 6);
 
     const frameworkSummaries = await repository.findSummaries({ category: "framework" });
     assert.equal(frameworkSummaries.length, 8);
@@ -108,6 +108,11 @@ void describe("MarkdownKnowledgeRepository", () => {
         slug: "typescript-best-practices",
         expectedCount: 8,
         expectedClassification: "TypeScript Idiom",
+      },
+      {
+        slug: "html-best-practices",
+        expectedCount: 8,
+        expectedClassification: "HTML Idiom",
       },
       {
         slug: "java-best-practices",
@@ -240,7 +245,11 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 172);
+    assert.equal(totalPatternCount, 180);
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("html"), "html-best-practices");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("html5"), "html-best-practices");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("a11y"), "html-best-practices");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("aria"), "html-best-practices");
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("dsa"),
       "data-structures-and-algorithms",
@@ -366,7 +375,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 35);
+      assert.equal(summaries.length, 36);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });

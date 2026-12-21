@@ -32,6 +32,7 @@ const WORKSPACE_CONTAINER_DIRS: ReadonlySet<string> = new Set([
 const ROOT_MANIFEST_FILES: readonly string[] = [
   "package.json",
   "tsconfig.json",
+  "index.html",
   "pnpm-workspace.yaml",
   "pom.xml",
   "build.gradle",
@@ -55,6 +56,8 @@ const PACKAGE_DEPENDENCY_SECTIONS = [
 ] as const;
 
 const JAVA_MANIFEST_FILES = ["pom.xml", "build.gradle", "build.gradle.kts"] as const;
+
+const HTML_ENTRY_FILES = ["index.html", "public/index.html", "src/index.html"] as const;
 
 const PYTHON_MANIFEST_FILES = [
   "pyproject.toml",
@@ -235,6 +238,7 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
       await this.detectPythonEcosystem(workspacePath, scanDir, languages, frameworks, signals);
       await this.detectGoEcosystem(workspacePath, scanDir, languages, frameworks, signals);
       await this.detectRustEcosystem(workspacePath, scanDir, languages, signals);
+      await this.detectHtmlEcosystem(workspacePath, scanDir, languages, signals);
     }
 
     return {
@@ -416,6 +420,21 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
     if (await filesystemPathService.pathExists(path.join(scanDir, "Cargo.toml"))) {
       languages.add("rust-best-practices");
       signals.push(formatSignalLabel(workspaceRoot, scanDir, "Cargo.toml"));
+    }
+  }
+
+  private async detectHtmlEcosystem(
+    workspaceRoot: string,
+    scanDir: string,
+    languages: Set<string>,
+    signals: string[],
+  ): Promise<void> {
+    for (const relativeHtmlPath of HTML_ENTRY_FILES) {
+      if (await filesystemPathService.pathExists(path.join(scanDir, relativeHtmlPath))) {
+        languages.add("html-best-practices");
+        signals.push(formatSignalLabel(workspaceRoot, scanDir, relativeHtmlPath));
+        return;
+      }
     }
   }
 }
