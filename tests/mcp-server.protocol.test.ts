@@ -279,6 +279,13 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
   });
 
   void it("pins patched zod >= 4.6.6, registers all 11 tools with inline boolean hints, and invokes all 11 tools end-to-end by name", async () => {
+    const rawManifest = await readFile(path.join(PACKAGE_ROOT, "package.json"), "utf8");
+    const parsedManifest: unknown = JSON.parse(rawManifest);
+    assert.ok(filesystemPathService.isPlainRecord(parsedManifest));
+    const manifestBin = parsedManifest["bin"];
+    assert.ok(filesystemPathService.isPlainRecord(manifestBin));
+    assert.equal(manifestBin["xim"], "dist/bin.js");
+
     const rawLockfile = await readFile(path.join(PACKAGE_ROOT, "package-lock.json"), "utf8");
     const parsedLockfile: unknown = JSON.parse(rawLockfile);
     assert.ok(filesystemPathService.isPlainRecord(parsedLockfile));
