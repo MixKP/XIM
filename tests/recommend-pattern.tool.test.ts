@@ -686,4 +686,69 @@ void describe("xim MCP tools", () => {
     assert.match(sectionText, /slices\.Clone/);
     assert.match(sectionText, /make\(map/);
   });
+
+  void it("recommends comprehensive Python fundamentals, match/functions, collections/generators, classes/StrEnum, and pathlib/datetime/venv rules", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+    const getTool = new GetKnowledgeTool(repository);
+
+    const typesResponse = await tool.execute({
+      taskOrSmell:
+        "python is vs == truthiness zero treated like None float Decimal currency string loop",
+      language: "python",
+    });
+    assert.match(
+      typesResponse.content[0]?.text ?? "",
+      /Types, Truthiness \(is None\), Decimal Money & f-String Safety \[Python Idiom\]/,
+    );
+
+    const controlResponse = await tool.execute({
+      taskOrSmell:
+        "mutable default list argument python def late binding closure match case keyword-only",
+      language: "python",
+    });
+    assert.match(
+      controlResponse.content[0]?.text ?? "",
+      /Control Flow, Structural Pattern Matching \(match\/case\) & Safe Function Signatures \[Python Idiom\]/,
+    );
+
+    const collectionsResponse = await tool.execute({
+      taskOrSmell:
+        "membership check in python list instead of set modifying dict while iterating generator yield deque",
+      language: "python",
+    });
+    assert.match(
+      collectionsResponse.content[0]?.text ?? "",
+      /Collections \(list, tuple, set, dict, deque\), Comprehensions & Lazy Generators \[Python Idiom\]/,
+    );
+
+    const classesResponse = await tool.execute({
+      taskOrSmell:
+        "class attribute mutable list shared across python instances StrEnum diamond inheritance",
+      language: "python",
+    });
+    assert.match(
+      classesResponse.content[0]?.text ?? "",
+      /Classes, Frozen Dataclasses, StrEnum & Composition Over Deep Inheritance \[Python Idiom\]/,
+    );
+
+    const ioDateResponse = await tool.execute({
+      taskOrSmell:
+        "naive python datetime.now utcnow open encoding utf-8 pathlib path traversal venv uv",
+      language: "python",
+    });
+    assert.match(
+      ioDateResponse.content[0]?.text ?? "",
+      /Pathlib UTF-8 File I\/O, Timezone-Aware UTC Datetimes, Safe JSON\/RegEx & VirtualEnvs \[Python Idiom\]/,
+    );
+
+    const sectionResponse = await getTool.execute({
+      slug: "python-best-practices",
+      sections: ["Collections", "File Handling"],
+    });
+    assert.equal(sectionResponse.isError, undefined);
+    const sectionText = sectionResponse.content[0]?.text ?? "";
+    assert.match(sectionText, /collections\.deque/);
+    assert.match(sectionText, /is_relative_to/);
+  });
 });
