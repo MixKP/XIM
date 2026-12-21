@@ -35,7 +35,7 @@ void describe("W3Schools full-domain playbooks (CSS, JS, DB, C/C++, C#, PHP, Kot
     assert.match(dbResponse.content[0]?.text ?? "", /\[Database & Query Idiom\]/);
 
     const dbSections = await getTool.execute({
-      slug: "postgresql",
+      slug: "sql",
       sections: ["Keyset", "MongoDB"],
     });
     assert.equal(dbSections.isError, undefined);
@@ -259,5 +259,45 @@ void describe("W3Schools full-domain playbooks (CSS, JS, DB, C/C++, C#, PHP, Kot
     const sectionText = sectionResponse.content[0]?.text ?? "";
     assert.match(sectionText, /data-bs-toggle/);
     assert.match(sectionText, /form-floating/);
+  });
+
+  void it("recommends dedicated PostgreSQL 16/17+ identity/types, ON CONFLICT RETURNING, ILIKE pg_trgm/DISTINCT ON, FILTER aggregates, LATERAL/NOT EXISTS, GIN/GiST/BRIN indexes, NOT VALID DDL, and RLS/PgBouncer rules", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+    const getTool = new GetKnowledgeTool(repository);
+
+    const typesDmlResponse = await tool.execute({
+      taskOrSmell:
+        "PostgreSQL SERIAL float money TIMESTAMP WITHOUT TIME ZONE manual check-then-insert race without ON CONFLICT RETURNING",
+    });
+    assert.match(typesDmlResponse.content[0]?.text ?? "", /\[PostgreSQL Idiom\]/);
+
+    const queryFilterResponse = await tool.execute({
+      taskOrSmell:
+        "PostgreSQL BETWEEN timestamp boundary bug slow ILIKE leading wildcard pg_trgm DISTINCT ON FILTER WHERE NULLIF",
+    });
+    assert.match(queryFilterResponse.content[0]?.text ?? "", /\[PostgreSQL Idiom\]/);
+
+    const joinIndexResponse = await tool.execute({
+      taskOrSmell:
+        "PostgreSQL NOT IN nullable subquery bug LATERAL top-N JSONB GIN index GiST EXCLUDE overlap BRIN append-only",
+    });
+    assert.match(joinIndexResponse.content[0]?.text ?? "", /\[PostgreSQL Idiom\]/);
+
+    const ddlOpsResponse = await tool.execute({
+      taskOrSmell:
+        "PostgreSQL ALTER TABLE ADD CONSTRAINT ACCESS EXCLUSIVE lock outage without lock_timeout CONCURRENTLY NOT VALID MVCC autovacuum PgBouncer RLS",
+    });
+    assert.match(ddlOpsResponse.content[0]?.text ?? "", /\[PostgreSQL Idiom\]/);
+
+    const sectionResponse = await getTool.execute({
+      slug: "psql",
+      sections: ["IDENTITY", "Index Families"],
+    });
+    assert.equal(sectionResponse.isError, undefined);
+    const sectionText = sectionResponse.content[0]?.text ?? "";
+    assert.match(sectionText, /GENERATED ALWAYS AS IDENTITY/);
+    assert.match(sectionText, /GIN/);
+    assert.match(sectionText, /BRIN/);
   });
 });
