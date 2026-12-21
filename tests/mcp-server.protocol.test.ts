@@ -304,13 +304,14 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
     assert.ok(filesystemPathService.isPlainRecord(katexPkg));
     const katexVersion = typeof katexPkg["version"] === "string" ? katexPkg["version"] : "";
     assert.equal(
-      compareSemverAtLeast(katexVersion, 0, 18, 2),
+      compareSemverAtLeast(katexVersion, 0, 19, 1),
       true,
-      `Expected resolved katex >= 0.18.2 (GHSA-238p-pmpm-9mq7), got '${katexVersion}'`,
+      `Expected resolved katex >= 0.19.1 (0.18.11 deprecated upstream), got '${katexVersion}'`,
     );
 
     const manifestOverrides = parsedManifest["overrides"];
     assert.ok(filesystemPathService.isPlainRecord(manifestOverrides));
+    assert.equal(manifestOverrides["katex"], "^0.19.1");
     const requiredSocketOverrides: readonly string[] = [
       "es-define-property",
       "function-bind",
