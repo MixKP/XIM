@@ -194,13 +194,43 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
     httpJsonService.sendJsonResponse(response, 404, { error: "Not found" });
   }
 
+  private async readValidatedJsonBody(
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): Promise<{ readonly isOk: true; readonly body: unknown } | { readonly isOk: false }> {
+    const outcome = await httpJsonService.readJsonRequestBody(request);
+    if (outcome.status === "ok") {
+      return { isOk: true, body: outcome.body };
+    }
+    if (outcome.status === "payload_too_large") {
+      httpJsonService.sendJsonResponse(response, 413, {
+        error: "Diagram payload exceeds 2 MB limit.",
+      });
+      return { isOk: false };
+    }
+    if (outcome.status === "invalid_json") {
+      httpJsonService.sendJsonResponse(response, 400, {
+        error: "Invalid JSON request body.",
+      });
+      return { isOk: false };
+    }
+    httpJsonService.sendJsonResponse(response, 400, {
+      error: "Failed to read request body.",
+    });
+    return { isOk: false };
+  }
+
   private async handleSaveDiagram(
     request: IncomingMessage,
     response: ServerResponse,
     diagramFilePath: string,
   ): Promise<void> {
     try {
-      const body = await httpJsonService.readJsonRequestBody(request);
+      const bodyResult = await this.readValidatedJsonBody(request, response);
+      if (!bodyResult.isOk) {
+        return;
+      }
+      const body = bodyResult.body;
       if (!filesystemPathService.isPlainRecord(body) || typeof body["xml"] !== "string") {
         httpJsonService.sendJsonResponse(response, 400, {
           error: "Expected JSON body with string 'xml'.",
@@ -208,6 +238,12 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
         return;
       }
       const xml = body["xml"];
+      if (!xml.includes("<mxfile") && !xml.includes("<mxGraphModel")) {
+        httpJsonService.sendJsonResponse(response, 400, {
+          error: "Invalid draw.io XML: expected '<mxfile' or '<mxGraphModel'.",
+        });
+        return;
+      }
       const parsedSpec = drawioXmlParserService.parseDrawioXml(xml);
       const warnings = architectureAuditService.auditArchitectureBoundaries(parsedSpec);
       await this.repository.saveDiagramXml(diagramFilePath, xml);
@@ -217,9 +253,10 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
         edgeCount: parsedSpec.edges.length,
         warningCount: warnings.length,
       });
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      httpJsonService.sendJsonResponse(response, 400, { error: message });
+    } catch {
+      httpJsonService.sendJsonResponse(response, 500, {
+        error: "Failed to save architecture diagram.",
+      });
     }
   }
 
@@ -229,7 +266,11 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
     diagramFilePath: string,
   ): Promise<void> {
     try {
-      const body = await httpJsonService.readJsonRequestBody(request);
+      const bodyResult = await this.readValidatedJsonBody(request, response);
+      if (!bodyResult.isOk) {
+        return;
+      }
+      const body = bodyResult.body;
       if (!filesystemPathService.isPlainRecord(body) || typeof body["tech"] !== "string") {
         httpJsonService.sendJsonResponse(response, 400, {
           error: "Expected JSON body with string 'tech'.",
@@ -265,9 +306,10 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
         edgeCount: updatedSpec.edges.length,
         warningCount: warnings.length,
       });
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      httpJsonService.sendJsonResponse(response, 400, { error: message });
+    } catch {
+      httpJsonService.sendJsonResponse(response, 500, {
+        error: "Failed to update architecture diagram.",
+      });
     }
   }
 }

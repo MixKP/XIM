@@ -46,8 +46,8 @@ const COMMIT_TYPE_PREFIX_PATTERNS: Readonly<Record<CommitType, RegExp>> = {
 };
 
 const COMMIT_TYPE_SET: ReadonlySet<string> = new Set(COMMIT_TYPES);
-const CONVENTIONAL_HEADER_PATTERN =
-  /^(feat|fix|refactor|docs|style|perf|test|build|ci|chore)(?:\(([^)]+)\))?(!)?\s*:\s*(.+)$/i;
+const CONVENTIONAL_HEADER_PREFIX_PATTERN =
+  /^(feat|fix|refactor|docs|style|perf|test|build|ci|chore)(?:\(([^)\r\n]+)\))?(!)?[ \t]*:/i;
 const BREAKING_FOOTER_PATTERN = /(?:^|\n)BREAKING[ -]CHANGE:\s*\S/;
 
 const MAINTENANCE_BY_COMMIT_TYPE: Readonly<Record<CommitType, MaintenanceCategory>> = {
@@ -89,6 +89,33 @@ const SUBJECT_INFERENCE_RULES: ReadonlyArray<{
   { pattern: /^(?:tests?|spec|coverage|bva)\b/, type: "test" },
   { pattern: /^(?:refactor|rename|extract|simplify|cleanup|decouple)\b/, type: "refactor" },
 ];
+
+const parseConventionalHeaderLine = (
+  rawMessage: string,
+): {
+  readonly matchedType: string;
+  readonly matchedScope: string | undefined;
+  readonly hasBang: boolean;
+  readonly matchedSubject: string;
+} | null => {
+  if (rawMessage.includes("\n") || rawMessage.includes("\r")) {
+    return null;
+  }
+  const prefixMatch = CONVENTIONAL_HEADER_PREFIX_PATTERN.exec(rawMessage);
+  if (prefixMatch === null) {
+    return null;
+  }
+  const matchedSubject = rawMessage.slice(prefixMatch[0].length).trim();
+  if (matchedSubject.length === 0) {
+    return null;
+  }
+  return {
+    matchedType: (prefixMatch[1] ?? "").toLowerCase(),
+    matchedScope: prefixMatch[2]?.trim(),
+    hasBang: prefixMatch[3] === "!",
+    matchedSubject,
+  };
+};
 
 class GitCommitService {
   public formatCommitReceipt(outcome: CommitOutcome): string {
@@ -172,12 +199,9 @@ class GitCommitService {
       }
     }
 
-    const headerMatch = CONVENTIONAL_HEADER_PATTERN.exec(rawMessage);
-    if (headerMatch !== null) {
-      const matchedType = (headerMatch[1] ?? "").toLowerCase();
-      const matchedScope = headerMatch[2]?.trim();
-      const hasBang = headerMatch[3] === "!";
-      const matchedSubject = (headerMatch[4] ?? "").trim();
+    const parsedHeader = parseConventionalHeaderLine(rawMessage);
+    if (parsedHeader !== null) {
+      const { matchedType, matchedScope, hasBang, matchedSubject } = parsedHeader;
 
       if (resolvedType === undefined && this.isValidCommitType(matchedType)) {
         resolvedType = matchedType;
@@ -207,7 +231,7 @@ class GitCommitService {
 
   public formatConventionalCommit(request: CommitRequest): FormattedCommitMessage {
     const strippedSubject = this.stripDuplicateCommitPrefix(request.subject.trim(), request.type);
-    const normalizedSubject = strippedSubject.replace(/\.+$/, "").trim();
+    const normalizedSubject = pathTextService.trimTrailingCharacter(strippedSubject, ".").trim();
     if (normalizedSubject.length === 0) {
       throw new Error("Commit subject is required.");
     }

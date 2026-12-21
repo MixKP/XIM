@@ -1,3 +1,52 @@
+const XML_ENTITY_MAP: Readonly<Record<string, string>> = {
+  "&quot;": '"',
+  "&#39;": "'",
+  "&apos;": "'",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&nbsp;": " ",
+  "&amp;": "&",
+};
+
+const XML_ENTITY_PATTERN = /&(?:quot|#39|apos|lt|gt|nbsp|amp);/g;
+
+const BLOCK_OR_BREAK_TAGS: ReadonlySet<string> = new Set(["br", "br/", "/div", "/p", "/li", "/tr"]);
+
+const isLineBreakOrBlockCloseTag = (rawTagBody: string): boolean => {
+  const normalized = rawTagBody.trim().toLowerCase();
+  if (BLOCK_OR_BREAK_TAGS.has(normalized)) {
+    return true;
+  }
+  return normalized.startsWith("br ") || normalized.startsWith("br\t");
+};
+
+const scanHtmlTagsToPlainSegments = (htmlValue: string): string => {
+  const segments: string[] = [];
+  let cursor = 0;
+
+  while (cursor < htmlValue.length) {
+    const openBracket = htmlValue.indexOf("<", cursor);
+    if (openBracket === -1) {
+      segments.push(htmlValue.slice(cursor));
+      break;
+    }
+    if (openBracket > cursor) {
+      segments.push(htmlValue.slice(cursor, openBracket));
+    }
+    const closeBracket = htmlValue.indexOf(">", openBracket + 1);
+    if (closeBracket === -1) {
+      break;
+    }
+    const tagBody = htmlValue.slice(openBracket + 1, closeBracket);
+    if (isLineBreakOrBlockCloseTag(tagBody)) {
+      segments.push(" ");
+    }
+    cursor = closeBracket + 1;
+  }
+
+  return segments.join("");
+};
+
 class XmlTextService {
   public escapeXml(rawValue: string): string {
     return rawValue
@@ -13,23 +62,12 @@ class XmlTextService {
   }
 
   public unescapeXmlOnce(rawValue: string): string {
-    return rawValue
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;|&apos;/g, "'")
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&nbsp;/g, " ")
-      .replace(/&amp;/g, "&");
+    return rawValue.replace(XML_ENTITY_PATTERN, (entity) => XML_ENTITY_MAP[entity] ?? entity);
   }
 
   public stripHtmlTagsToText(htmlValue: string): string {
-    const withoutLineBreaks = htmlValue
-      .replace(/<br\s*\/?>/gi, " ")
-      .replace(/<\/(?:div|p|li|tr)>/gi, " ");
-
-    return this.unescapeXmlOnce(withoutLineBreaks.replace(/<[^>]+>/g, ""))
-      .replace(/\s+/g, " ")
-      .trim();
+    const stripped = scanHtmlTagsToPlainSegments(htmlValue);
+    return this.unescapeXmlOnce(stripped).replace(/[<>]/g, "").replace(/\s+/g, " ").trim();
   }
 
   public unescapeXmlAndHtml(rawValue: string): string {
