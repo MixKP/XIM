@@ -309,6 +309,65 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
       `Expected resolved katex >= 0.18.2 (GHSA-238p-pmpm-9mq7), got '${katexVersion}'`,
     );
 
+    const manifestOverrides = parsedManifest["overrides"];
+    assert.ok(filesystemPathService.isPlainRecord(manifestOverrides));
+    const requiredSocketOverrides: readonly string[] = [
+      "es-define-property",
+      "function-bind",
+      "gopd",
+      "has-symbols",
+      "hasown",
+      "object-assign",
+      "safer-buffer",
+      "side-channel",
+    ];
+    for (const overrideName of requiredSocketOverrides) {
+      const overrideSpec: unknown = manifestOverrides[overrideName];
+      assert.equal(
+        typeof overrideSpec === "string" && overrideSpec.startsWith("npm:@socketregistry/"),
+        true,
+        `Expected package.json override for '${overrideName}' to target @socketregistry`,
+      );
+    }
+
+    const eslintPkg = packages["node_modules/eslint"];
+    assert.ok(filesystemPathService.isPlainRecord(eslintPkg));
+    const eslintVersion = typeof eslintPkg["version"] === "string" ? eslintPkg["version"] : "";
+    assert.equal(
+      compareSemverAtLeast(eslintVersion, 10, 0, 0),
+      true,
+      `Expected resolved eslint >= 10.0.0, got '${eslintVersion}'`,
+    );
+
+    const deprecatedEntries: string[] = [];
+    for (const [pkgKey, pkgValue] of Object.entries(packages)) {
+      if (
+        filesystemPathService.isPlainRecord(pkgValue) &&
+        typeof pkgValue["deprecated"] === "string" &&
+        pkgValue["deprecated"].length > 0
+      ) {
+        deprecatedEntries.push(pkgKey);
+      }
+    }
+    assert.deepEqual(deprecatedEntries, []);
+
+    const activeSocketLockEntries: readonly string[] = [
+      "node_modules/es-define-property",
+      "node_modules/object-assign",
+      "node_modules/safer-buffer",
+      "node_modules/side-channel",
+    ];
+    for (const lockKey of activeSocketLockEntries) {
+      const entry: unknown = packages[lockKey];
+      assert.ok(filesystemPathService.isPlainRecord(entry), `Expected lockfile entry '${lockKey}'`);
+      const resolvedUrl = typeof entry["resolved"] === "string" ? entry["resolved"] : "";
+      assert.equal(
+        resolvedUrl.includes("/@socketregistry/"),
+        true,
+        `Expected '${lockKey}' to resolve from @socketregistry, got '${resolvedUrl}'`,
+      );
+    }
+
     const toolsDir = path.join(PACKAGE_ROOT, "src", "mcp", "class", "tools");
     const toolFiles = (await readdir(toolsDir))
       .filter((name) => name.endsWith("-tool.ts"))
