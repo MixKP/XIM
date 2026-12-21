@@ -444,4 +444,62 @@ void describe("W3Schools full-domain playbooks (CSS, JS, DB, C/C++, C#, PHP, Kot
     assert.match(sectionText, /Scaffold-DbContext/);
     assert.match(sectionText, /learn\.microsoft\.com/);
   });
+
+  void it("recommends complete W3Schools C# syllabus rules across types/decimal/TryParse/Ordinal strings, arrays/switch/collections, methods/overloading, OOP/sealed/enums, and exceptions/System.IO files", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+    const getTool = new GetKnowledgeTool(repository);
+
+    const basicsResponse = await tool.execute({
+      taskOrSmell:
+        "C# double floating point money bug int.Parse Console.ReadLine crash const vs static readonly StringComparison.Ordinal Turkish I",
+      language: "csharp",
+    });
+    assert.match(basicsResponse.content[0]?.text ?? "", /\[C# \/ \.NET Idiom\]/);
+
+    const arraysSwitchResponse = await tool.execute({
+      taskOrSmell:
+        "C# switch fall-through multidimensional array jagged array collection expression Dictionary ContainsKey double lookup TryGetValue",
+      language: "cs",
+    });
+    assert.match(arraysSwitchResponse.content[0]?.text ?? "", /\[C# \/ \.NET Idiom\]/);
+
+    const methodsResponse = await tool.execute({
+      taskOrSmell:
+        "C# optional default parameter binary versioning vs method overloading named arguments ThrowIfNull params ReadOnlySpan TryParse",
+      language: "csharp",
+    });
+    assert.match(methodsResponse.content[0]?.text ?? "", /\[C# \/ \.NET Idiom\]/);
+
+    const oopResponse = await tool.execute({
+      taskOrSmell:
+        "C# sealed class primary constructor required init properties virtual override hiding with new Enum.IsDefined cast 999",
+      language: "csharp",
+    });
+    assert.match(oopResponse.content[0]?.text ?? "", /\[C# \/ \.NET Idiom\]/);
+
+    const exceptionsIoResponse = await tool.execute({
+      taskOrSmell:
+        "C# throw ex resetting stack trace vs throw; File.ReadAllText large file ReadLinesAsync Path.GetFullPath path traversal new HttpClient",
+      language: "csharp",
+    });
+    assert.match(exceptionsIoResponse.content[0]?.text ?? "", /\[C# \/ \.NET Idiom\]/);
+
+    const sectionResponse = await getTool.execute({
+      slug: "cs",
+      sections: [
+        "Types, Strings",
+        "Methods, Parameters",
+        "OOP Pillars",
+        "Exceptions, Disposal & System.IO",
+      ],
+    });
+    assert.equal(sectionResponse.isError, undefined);
+    const sectionText = sectionResponse.content[0]?.text ?? "";
+    assert.match(sectionText, /CultureInfo\.InvariantCulture/);
+    assert.match(sectionText, /StringComparison\.Ordinal/);
+    assert.match(sectionText, /ThrowIfNull/);
+    assert.match(sectionText, /Enum\.IsDefined/);
+    assert.match(sectionText, /ReadLinesAsync/);
+  });
 });
