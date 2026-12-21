@@ -191,9 +191,14 @@ const NODE_ECOSYSTEM_RULES: readonly NodeEcosystemRule[] = [
     languageSlug: "typescript-best-practices",
   },
   {
-    packages: ["tailwindcss", "sass", "bootstrap"],
+    packages: ["tailwindcss", "sass"],
     languageSlug: "css-styling-best-practices",
-    labelOrder: ["tailwindcss", "sass", "bootstrap"],
+    labelOrder: ["tailwindcss", "sass"],
+  },
+  {
+    packages: ["bootstrap", "react-bootstrap", "@ng-bootstrap/ng-bootstrap", "bootstrap-vue-next"],
+    frameworkSlug: "bootstrap-best-practices",
+    labelOrder: ["bootstrap"],
   },
   {
     packages: ["jquery"],

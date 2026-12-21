@@ -27,7 +27,7 @@ Before writing code, confirm you are building an engineered **Software Product**
 
 Call `xim_recommend_pattern` with `taskOrSmell`, `cwd` (the target project root or subdirectory), and optionally `includeExcerpts: true` to inline targeted playbook excerpts in a single round-trip:
 
-- Auto-detects the repository's languages and frameworks across single repos, monorepo workspaces, and subdirectories (`typescript`, `javascript`, `html`, `css-styling`, `ui-components-and-howto-recipes`, `java`, `kotlin`, `csharp-dotnet`, `python`, `go`, `rust`, `c-cpp`, `php`, `bash-shell`, `vue`, `angular`, `react-nextjs`, `nestjs`, `express-hono`, `spring-boot`, `fastapi`, `django`, `go-http-frameworks`) and filters out irrelevant foreign idioms.
+- Auto-detects the repository's languages and frameworks across single repos, monorepo workspaces, and subdirectories (`typescript`, `javascript`, `html`, `css-styling`, `ui-components-and-howto-recipes`, `java`, `kotlin`, `csharp-dotnet`, `python`, `go`, `rust`, `c-cpp`, `php`, `bash-shell`, `vue`, `angular`, `react-nextjs`, `bootstrap`, `nestjs`, `express-hono`, `spring-boot`, `fastapi`, `django`, `go-http-frameworks`) and filters out irrelevant foreign idioms.
 - Matches both **Macro** Architectural Styles (`architectural-styles`) and **Micro** GoF Design Patterns / Principles / Language & Framework idioms—always obey every returned **YAGNI Stop-Rule**.
 - Returns the exact minimal `slugs` list (or inline excerpts when `includeExcerpts: true`).
 

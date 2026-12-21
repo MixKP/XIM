@@ -187,6 +187,7 @@ void describe("ManifestProjectStackDetector", () => {
     const kotlinDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-kotlin-"));
     const djangoDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-django-"));
     const webJsCssDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-jscss-"));
+    const bootstrapDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-bootstrap-"));
 
     try {
       await writeFile(path.join(cppDir, "CMakeLists.txt"), "project(engine)\n", "utf8");
@@ -212,6 +213,11 @@ void describe("ManifestProjectStackDetector", () => {
         JSON.stringify({ dependencies: { jquery: "^3.7.1", tailwindcss: "^4.0.0" } }),
         "utf8",
       );
+      await writeFile(
+        path.join(bootstrapDir, "package.json"),
+        JSON.stringify({ dependencies: { bootstrap: "^5.3.3" } }),
+        "utf8",
+      );
 
       const detector = new ManifestProjectStackDetector();
 
@@ -234,6 +240,9 @@ void describe("ManifestProjectStackDetector", () => {
         "css-styling-best-practices",
         "javascript-best-practices",
       ]);
+
+      const bootstrapStack = await detector.detect(bootstrapDir);
+      assert.deepEqual(bootstrapStack.frameworkSlugs, ["bootstrap-best-practices"]);
     } finally {
       await rm(cppDir, { recursive: true, force: true });
       await rm(csharpDir, { recursive: true, force: true });
@@ -241,6 +250,7 @@ void describe("ManifestProjectStackDetector", () => {
       await rm(kotlinDir, { recursive: true, force: true });
       await rm(djangoDir, { recursive: true, force: true });
       await rm(webJsCssDir, { recursive: true, force: true });
+      await rm(bootstrapDir, { recursive: true, force: true });
     }
   });
 });

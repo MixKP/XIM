@@ -12,11 +12,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 39 catalog/language/framework/workflow guides, and all 276 classified rules", async () => {
+  void it("loads all 8 core playbooks, 40 catalog/language/framework/workflow guides, and all 284 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 47);
+    assert.equal(allSummaries.length, 48);
     assert.ok(
       allSummaries.every((summary) => summary.tags.length > 0),
       "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
@@ -45,7 +45,7 @@ void describe("MarkdownKnowledgeRepository", () => {
     assert.equal(languageSummaries.length, 14);
 
     const frameworkSummaries = await repository.findSummaries({ category: "framework" });
-    assert.equal(frameworkSummaries.length, 9);
+    assert.equal(frameworkSummaries.length, 10);
 
     const microservicesMatches = await repository.findSummaries({ tag: "microservices" });
     assert.equal(microservicesMatches.length, 1);
@@ -205,6 +205,11 @@ void describe("MarkdownKnowledgeRepository", () => {
         expectedClassification: "React / Next.js Idiom",
       },
       {
+        slug: "bootstrap-best-practices",
+        expectedCount: 8,
+        expectedClassification: "Bootstrap Idiom",
+      },
+      {
         slug: "nestjs-best-practices",
         expectedCount: 3,
         expectedClassification: "NestJS Idiom",
@@ -305,7 +310,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 276);
+    assert.equal(totalPatternCount, 284);
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("howto"),
       "ui-components-and-howto-recipes",
@@ -325,9 +330,22 @@ void describe("MarkdownKnowledgeRepository", () => {
       "css-styling-best-practices",
     );
     assert.equal(
-      knowledgeService.resolvePlaybookSlugAlias("bootstrap5"),
-      "css-styling-best-practices",
+      knowledgeService.resolvePlaybookSlugAlias("bootstrap"),
+      "bootstrap-best-practices",
     );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("bootstrap5"),
+      "bootstrap-best-practices",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("bootstrap4"),
+      "bootstrap-best-practices",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("bootstrap3"),
+      "bootstrap-best-practices",
+    );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("bs5"), "bootstrap-best-practices");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("js"), "javascript-best-practices");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("jquery"), "javascript-best-practices");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("nodejs"), "javascript-best-practices");
@@ -515,7 +533,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 48);
+      assert.equal(summaries.length, 49);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });

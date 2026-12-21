@@ -14,7 +14,6 @@ const LANGUAGE_ALIASES: Readonly<Record<string, string>> = {
   scss: "css-styling-best-practices",
   tailwind: "css-styling-best-practices",
   tailwindcss: "css-styling-best-practices",
-  bootstrap: "css-styling-best-practices",
   js: "javascript-best-practices",
   javascript: "javascript-best-practices",
   es6: "javascript-best-practices",
@@ -57,6 +56,14 @@ const FRAMEWORK_ALIASES: Readonly<Record<string, string>> = {
   next: "react-nextjs-best-practices",
   nextjs: "react-nextjs-best-practices",
   "react-nextjs": "react-nextjs-best-practices",
+  bootstrap: "bootstrap-best-practices",
+  bootstrap5: "bootstrap-best-practices",
+  bootstrap4: "bootstrap-best-practices",
+  bootstrap3: "bootstrap-best-practices",
+  bs5: "bootstrap-best-practices",
+  bs4: "bootstrap-best-practices",
+  bs3: "bootstrap-best-practices",
+  twbs: "bootstrap-best-practices",
   nest: "nestjs-best-practices",
   nestjs: "nestjs-best-practices",
   hono: "express-hono-best-practices",
@@ -78,6 +85,7 @@ const FRONTEND_FRAMEWORK_SLUGS: ReadonlySet<string> = new Set([
   "vue-best-practices",
   "angular-best-practices",
   "react-nextjs-best-practices",
+  "bootstrap-best-practices",
 ]);
 
 const WEB_COMPANION_LANGUAGE_SLUGS: ReadonlySet<string> = new Set([
