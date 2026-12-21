@@ -12,11 +12,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 25 catalog/language/framework/workflow guides, and all 164 classified rules", async () => {
+  void it("loads all 8 core playbooks, 26 catalog/language/framework/workflow guides, and all 172 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 33);
+    assert.equal(allSummaries.length, 34);
     assert.ok(
       allSummaries.every((summary) => summary.tags.length > 0),
       "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
@@ -39,7 +39,7 @@ void describe("MarkdownKnowledgeRepository", () => {
     assert.ok(antiSlopSummaries.some((summary) => summary.slug === "technical-debt-management"));
 
     const principleSummaries = await repository.findSummaries({ category: "principle" });
-    assert.equal(principleSummaries.length, 3);
+    assert.equal(principleSummaries.length, 4);
 
     const languageSummaries = await repository.findSummaries({ category: "language" });
     assert.equal(languageSummaries.length, 5);
@@ -98,6 +98,11 @@ void describe("MarkdownKnowledgeRepository", () => {
         slug: "component-and-system-principles",
         expectedCount: 2,
         expectedClassification: "Component Principle",
+      },
+      {
+        slug: "data-structures-and-algorithms",
+        expectedCount: 8,
+        expectedClassification: "DSA & Complexity Practice",
       },
       {
         slug: "typescript-best-practices",
@@ -235,7 +240,19 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 164);
+    assert.equal(totalPatternCount, 172);
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("dsa"),
+      "data-structures-and-algorithms",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("algorithms"),
+      "data-structures-and-algorithms",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("big-o"),
+      "data-structures-and-algorithms",
+    );
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("vuejs"), "vue-best-practices");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("pinia"), "vue-best-practices");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("angularjs"), "angular-best-practices");
@@ -349,7 +366,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 34);
+      assert.equal(summaries.length, 35);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });

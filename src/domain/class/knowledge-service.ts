@@ -80,6 +80,11 @@ const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   release: "software-maintenance-and-scm",
   "reverse-engineering": "software-maintenance-and-scm",
   legacy: "software-maintenance-and-scm",
+  dsa: "data-structures-and-algorithms",
+  algorithms: "data-structures-and-algorithms",
+  algorithm: "data-structures-and-algorithms",
+  "data-structures": "data-structures-and-algorithms",
+  "big-o": "data-structures-and-algorithms",
 };
 
 class KnowledgeService {
