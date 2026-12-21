@@ -125,4 +125,93 @@ void describe("W3Schools full-domain playbooks (CSS, JS, DB, C/C++, C#, PHP, Kot
     assert.match(cloudSections.content[0]?.text ?? "", /disallow-doctype-decl|XXE/);
     assert.match(cloudSections.content[0]?.text ?? "", /IAM/);
   });
+
+  void it("recommends W3Schools How-To UI component recipes across navbars, tabs/accordions, modals/toasts, carousels, multi-step forms/clipboard, filter/sortable tables, skeletons, and scrollspy/dark-mode", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+    const getTool = new GetKnowledgeTool(repository);
+
+    const navResponse = await tool.execute({
+      taskOrSmell:
+        "hover-only dropdown menu inaccessible to keyboard off-canvas sidebar drawer sticky navbar scroll listener breadcrumb",
+      language: "howto",
+    });
+    assert.match(navResponse.content[0]?.text ?? "", /\[UI Component Idiom\]/);
+
+    const tabsAccordionResponse = await tool.execute({
+      taskOrSmell:
+        "roving tabindex tabs keyboard arrow keys native details summary accordion collapsible tree view",
+      language: "howto",
+    });
+    assert.match(
+      tabsAccordionResponse.content[0]?.text ?? "",
+      /WAI-ARIA Roving-Tabindex Tabs, Native Accordions \(<details>\) & Tree Views \[UI Component Idiom\]/,
+    );
+
+    const modalToastResponse = await tool.execute({
+      taskOrSmell:
+        "div modal without focus trap Esc close popover tooltip toast snackbar stealing keyboard focus",
+      framework: "vue",
+    });
+    assert.match(modalToastResponse.content[0]?.text ?? "", /\[UI Component Idiom\]/);
+
+    const carouselSliderResponse = await tool.execute({
+      taskOrSmell:
+        "auto-advancing carousel slideshow without pause button lightbox gallery image comparison range slider",
+      language: "howto",
+    });
+    assert.match(
+      carouselSliderResponse.content[0]?.text ?? "",
+      /Scroll-Snap Carousels \/ Slideshows, Lightbox Galleries & Range Comparison Sliders \[UI Component Idiom\]/,
+    );
+
+    const formClipboardResponse = await tool.execute({
+      taskOrSmell:
+        "multi-step form wizard password visibility toggle switch deprecated document.execCommand copy clipboard",
+      language: "howto",
+    });
+    assert.match(
+      formClipboardResponse.content[0]?.text ?? "",
+      /Multi-Step Form Wizards, Password Visibility Toggle, Switch Controls & Clipboard API \[UI Component Idiom\]/,
+    );
+
+    const filterSortTableResponse = await tool.execute({
+      taskOrSmell:
+        "live search filter list autocomplete combobox sortable table DOM tr bubble swap aria-sort",
+      language: "howto",
+    });
+    assert.match(
+      filterSortTableResponse.content[0]?.text ?? "",
+      /Debounced Filter Lists, Autocomplete Comboboxes & Sortable Responsive Tables \[UI Component Idiom\]/,
+    );
+
+    const loadingSkeletonResponse = await tool.execute({
+      taskOrSmell:
+        "double-submit loading button layout shift skeleton shimmer spinner determinate progress bar star rating",
+      language: "howto",
+    });
+    assert.match(
+      loadingSkeletonResponse.content[0]?.text ?? "",
+      /Double-Submit-Safe Loading Buttons, CLS-Free Skeletons & Accessible Progress Bars \[UI Component Idiom\]/,
+    );
+
+    const scrollspyThemeResponse = await tool.execute({
+      taskOrSmell:
+        "window scroll getBoundingClientRect scrollspy thrashing scroll-to-top timeline dark mode flash FOUC",
+      language: "howto",
+    });
+    assert.match(
+      scrollspyThemeResponse.content[0]?.text ?? "",
+      /IntersectionObserver Scrollspy, Smooth Scroll-to-Top, Timelines & Flash-Free Theme Toggle \[UI Component Idiom\]/,
+    );
+
+    const sectionResponse = await getTool.execute({
+      slug: "howto",
+      sections: ["Multi-Step", "Scrollspy"],
+    });
+    assert.equal(sectionResponse.isError, undefined);
+    const sectionText = sectionResponse.content[0]?.text ?? "";
+    assert.match(sectionText, /clipboard\.writeText/);
+    assert.match(sectionText, /IntersectionObserver/);
+  });
 });

@@ -33,7 +33,7 @@ void describe("CLI and MCP parity (DoctorTool, RecommendCommand, VerifyCommand, 
     const text = response.content[0]?.text ?? "";
 
     assert.equal(response.isError, undefined);
-    assert.match(text, /Playbooks: 46 loaded/);
+    assert.match(text, /Playbooks: 47 loaded/);
     assert.match(text, /Health audit: OK \(0 issues\)/);
     assert.match(text, /languages=\[typescript-best-practices\]/);
   });

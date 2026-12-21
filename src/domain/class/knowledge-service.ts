@@ -158,6 +158,12 @@ const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   xpath: "cloud-aws-and-data-interchange",
   xslt: "cloud-aws-and-data-interchange",
   json: "cloud-aws-and-data-interchange",
+  howto: "ui-components-and-howto-recipes",
+  "how-to": "ui-components-and-howto-recipes",
+  "ui-components": "ui-components-and-howto-recipes",
+  components: "ui-components-and-howto-recipes",
+  widgets: "ui-components-and-howto-recipes",
+  recipes: "ui-components-and-howto-recipes",
 };
 
 class KnowledgeService {
