@@ -27,7 +27,7 @@
     "typescript"
   ],
   "bin": {
-    "xim": "./dist/bin.js"
+    "xim": "dist/bin.js"
   },
   "exports": {
     ".": "./dist/index.js"
