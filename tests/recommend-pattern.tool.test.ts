@@ -1088,4 +1088,90 @@ void describe("xim MCP tools", () => {
     assert.match(sectionText, /defineSlots/);
     assert.match(sectionText, /beforeEach/);
   });
+
+  void it("recommends Data Structures & Algorithms (Big-O/arrays, Hash Map indexing, Deque/Stack, Sorting/Binary Search, Trees/Heaps, Graph Shortest Paths, DAG/Union-Find/MST, and DP/NP-Hard) rules", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+    const getTool = new GetKnowledgeTool(repository);
+
+    const bigOResponse = await tool.execute({
+      taskOrSmell:
+        "choosing Big-O time space complexity cache locality contiguous array vs pointer linked list",
+    });
+    assert.match(
+      bigOResponse.content[0]?.text ?? "",
+      /Asymptotic Big-O Selection & Cache-Friendly Contiguous Arrays Over Linked Lists \[DSA & Complexity Practice\]/,
+    );
+
+    const hashResponse = await tool.execute({
+      taskOrSmell: "nested array find includes O(n^2) loop join slow duplicate membership lookup",
+    });
+    assert.match(
+      hashResponse.content[0]?.text ?? "",
+      /Hash Map & Hash Set Indexing Over Nested O\(n\^2\) Scans \[DSA & Complexity Practice\]/,
+    );
+
+    const queueStackResponse = await tool.execute({
+      taskOrSmell:
+        "using Array.shift() or list.pop(0) FIFO queue O(n) dequeue deep recursion stack overflow",
+    });
+    assert.match(
+      queueStackResponse.content[0]?.text ?? "",
+      /O\(1\) Deque \/ Ring-Buffer Queues & Iterative Explicit Stacks \[DSA & Complexity Practice\]/,
+    );
+
+    const sortSearchResponse = await tool.execute({
+      taskOrSmell:
+        "hand-rolling bubble sort quicksort instead of stdlib sort binary search midpoint overflow counting radix",
+    });
+    assert.match(
+      sortSearchResponse.content[0]?.text ?? "",
+      /Standard-Library Sorting, Overflow-Safe Binary Search & Non-Comparative Sorts \[DSA & Complexity Practice\]/,
+    );
+
+    const treeHeapResponse = await tool.execute({
+      taskOrSmell:
+        "unbalanced BST degenerating to O(n) ordered range query AVL BTreeMap streaming top-k heap",
+    });
+    assert.match(
+      treeHeapResponse.content[0]?.text ?? "",
+      /Balanced Search Trees \(AVL \/ B-Tree\), Tree Traversals & Heap Top-K Selection \[DSA & Complexity Practice\]/,
+    );
+
+    const shortestPathResponse = await tool.execute({
+      taskOrSmell:
+        "graph shortest path unweighted weighted negative cycle BFS Dijkstra Bellman-Ford Floyd-Warshall",
+    });
+    assert.match(
+      shortestPathResponse.content[0]?.text ?? "",
+      /Graph Representations & Shortest-Path Selector \(BFS vs Dijkstra vs Bellman-Ford vs Floyd-Warshall\) \[DSA & Complexity Practice\]/,
+    );
+
+    const dagMstResponse = await tool.execute({
+      taskOrSmell:
+        "dependency graph cycle detection DAG topological sort Kahn Union-Find Kruskal Prim MST",
+    });
+    assert.match(
+      dagMstResponse.content[0]?.text ?? "",
+      /DAG Topological Sort, Cycle Detection, Disjoint Set \(Union-Find\) & Minimum Spanning Trees \[DSA & Complexity Practice\]/,
+    );
+
+    const dpResponse = await tool.execute({
+      taskOrSmell:
+        "exponential O(2^n) naive recursion overlapping subproblems memoization tabulation traveling salesman",
+    });
+    assert.match(
+      dpResponse.content[0]?.text ?? "",
+      /Dynamic Programming \(Memoization \/ Tabulation\), Greedy Proofs & NP-Hard Complexity Bounds \[DSA & Complexity Practice\]/,
+    );
+
+    const sectionResponse = await getTool.execute({
+      slug: "dsa",
+      sections: ["Shortest-Path", "Dynamic Programming"],
+    });
+    assert.equal(sectionResponse.isError, undefined);
+    const sectionText = sectionResponse.content[0]?.text ?? "";
+    assert.match(sectionText, /Bellman-Ford/);
+    assert.match(sectionText, /Tabulation/);
+  });
 });

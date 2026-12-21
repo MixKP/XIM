@@ -98,7 +98,7 @@ Supported presets: `vite`, `nextjs`, `angular`, `nestjs`, `hono`, `turborepo`, `
 ## Playbooks
 
 - **Core**: `requirements-and-sdlc`, `anti-slop-guardrails`, `engineering-principles`, `design-pattern-selector`, `clean-code-architecture`, `naming-conventions`, `tdd-and-testing`, `git-workflow`
-- **Architecture & Principles**: `architectural-styles`, `software-design-and-modeling`, `oop-and-functional-principles`, `component-and-system-principles`
+- **Architecture & Principles**: `architectural-styles`, `software-design-and-modeling`, `oop-and-functional-principles`, `component-and-system-principles`, `data-structures-and-algorithms`
 - **GoF Design Patterns**: `creational-patterns`, `structural-patterns`, `behavioral-patterns`
 - **Languages**: `typescript`, `java`, `python`, `go`, `rust` (`<lang>-best-practices`)
 - **Frameworks**: `vue`, `angular`, `react-nextjs`, `nestjs`, `express-hono`, `spring-boot`, `fastapi`, `go-http-frameworks` (`<fw>-best-practices`)
