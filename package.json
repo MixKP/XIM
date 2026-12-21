@@ -81,18 +81,26 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@eslint/js": "^9.22.0",
+    "@eslint/js": "^10.0.1",
     "@types/node": "^22.13.0",
-    "eslint": "^9.22.0",
-    "eslint-config-prettier": "^10.1.1",
-    "lint-staged": "^15.5.0",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "lint-staged": "^17.7.1",
     "prettier": "^3.5.3",
     "simple-git-hooks": "^2.12.1",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2",
-    "typescript-eslint": "^8.26.0"
+    "typescript-eslint": "^8.76.0"
   },
   "overrides": {
-    "katex": "^0.18.2"
+    "es-define-property": "npm:@socketregistry/es-define-property@^1.0.8",
+    "function-bind": "npm:@socketregistry/function-bind@^1.0.8",
+    "gopd": "npm:@socketregistry/gopd@^1.0.8",
+    "has-symbols": "npm:@socketregistry/has-symbols@^1.0.8",
+    "hasown": "npm:@socketregistry/hasown@^1.0.8",
+    "katex": "^0.18.2",
+    "object-assign": "npm:@socketregistry/object-assign@^1.0.5",
+    "safer-buffer": "npm:@socketregistry/safer-buffer@^1.0.10",
+    "side-channel": "npm:@socketregistry/side-channel@^1.0.10"
   }
 }

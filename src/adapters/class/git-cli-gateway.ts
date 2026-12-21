@@ -594,7 +594,7 @@ export class GitCliGateway implements GitWorkflowGateway {
       });
       return stdout;
     } catch (error: unknown) {
-      throw new Error(formatCompactProcessError(error));
+      throw new Error(formatCompactProcessError(error), { cause: error });
     }
   }
 }

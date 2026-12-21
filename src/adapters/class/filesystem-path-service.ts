@@ -69,7 +69,7 @@ class FilesystemPathService {
       parsed = JSON.parse(rawText);
     } catch (error: unknown) {
       const reason = error instanceof Error ? error.message : String(error);
-      throw new Error(`Invalid JSON in '${filePath}': ${reason}`);
+      throw new Error(`Invalid JSON in '${filePath}': ${reason}`, { cause: error });
     }
 
     if (!this.isPlainRecord(parsed)) {
