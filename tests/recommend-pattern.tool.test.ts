@@ -751,4 +751,69 @@ void describe("xim MCP tools", () => {
     assert.match(sectionText, /collections\.deque/);
     assert.match(sectionText, /is_relative_to/);
   });
+
+  void it("recommends comprehensive Rust fundamentals, control flow, collections/Entry API, traits/lifetimes, and concurrency/Tokio rules", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+    const getTool = new GetKnowledgeTool(repository);
+
+    const basicsResponse = await tool.execute({
+      taskOrSmell:
+        "unnecessary let mut integer overflow numeric cast truncation byte indexing rust utf8 string",
+      language: "rust",
+    });
+    assert.match(
+      basicsResponse.content[0]?.text ?? "",
+      /Immutability by Default, Checked Arithmetic & UTF-8 String Discipline \[Rust Idiom\]/,
+    );
+
+    const controlResponse = await tool.execute({
+      taskOrSmell:
+        "deeply nested match if let pyramids uninitialized mutable variable let-else must_use",
+      language: "rust",
+    });
+    assert.match(
+      controlResponse.content[0]?.text ?? "",
+      /Expression-Oriented Control Flow, let-else Guards & Exhaustive match \[Rust Idiom\]/,
+    );
+
+    const collectionsResponse = await tool.execute({
+      taskOrSmell:
+        "double HashMap lookup contains_key insert index out of bounds panic Vec with_capacity Entry API",
+      language: "rust",
+    });
+    assert.match(
+      collectionsResponse.content[0]?.text ?? "",
+      /Collections \(Vec, HashMap Entry API, BTreeMap\) & Zero-Allocation Iterators \[Rust Idiom\]/,
+    );
+
+    const traitsResponse = await tool.execute({
+      taskOrSmell:
+        "ad-hoc conversion methods From TryFrom Display Box dyn Trait lifetime annotations Cow",
+      language: "rust",
+    });
+    assert.match(
+      traitsResponse.content[0]?.text ?? "",
+      /Standard Traits \(From\/TryFrom\/Display\/AsRef\), Static Dispatch & Lifetime Elision \[Rust Idiom\]/,
+    );
+
+    const ioConcurrencyResponse = await tool.execute({
+      taskOrSmell:
+        "blocking std::fs inside async tokio task BufReader thread::scope clippy warnings",
+      language: "rust",
+    });
+    assert.match(
+      ioConcurrencyResponse.content[0]?.text ?? "",
+      /Buffered Path I\/O, Scoped Threads, Async Tokio Safety & Clippy Gate \[Rust Idiom\]/,
+    );
+
+    const sectionResponse = await getTool.execute({
+      slug: "rust-best-practices",
+      sections: ["Data Structures", "File I/O"],
+    });
+    assert.equal(sectionResponse.isError, undefined);
+    const sectionText = sectionResponse.content[0]?.text ?? "";
+    assert.match(sectionText, /Entry/);
+    assert.match(sectionText, /BufReader/);
+  });
 });
