@@ -1,25 +1,33 @@
-name: CI
+name: CI/CD
 
 on:
   push:
     branches:
       - main
       - dev
+    tags:
+      - "v*.*.*"
   pull_request:
     branches:
       - main
       - dev
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/v') }}
 
 permissions:
   contents: read
 
 jobs:
   verify:
-    name: Verify Quality Gates
+    name: Verify Quality Gates & Coverage
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -44,11 +52,212 @@ jobs:
       - name: Build production dist
         run: npm run build
 
-      - name: Run test suite
-        run: npm test
+      - name: Run test suite with LCOV coverage
+        run: npm run test:coverage:lcov
 
       - name: Run xim doctor health audit
         run: node dist/bin.js doctor
 
       - name: Run xim check anti-slop, security, and complexity gate
         run: node dist/bin.js check
+
+      - name: Upload LCOV coverage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lcov-coverage
+          path: coverage/lcov.info
+          retention-days: 1
+
+  trivy-source:
+    name: Trivy FS, Secret & Dockerfile Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Trivy filesystem vulnerability & secret scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret
+          vuln-type: library
+          ignore-unfixed: true
+          format: table
+          exit-code: "1"
+          severity: CRITICAL,HIGH
+
+      - name: Run Trivy Dockerfile IaC misconfiguration scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: config
+          scan-ref: .
+          format: table
+          exit-code: "1"
+          severity: CRITICAL,HIGH
+
+  sonarcloud:
+    name: Optional SonarCloud Analysis
+    needs: verify
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - name: Check whether SONAR_TOKEN is configured
+        id: check_sonar
+        run: |
+          if [ -n "${SONAR_TOKEN:-}" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "SONAR_TOKEN is not configured; skipping optional SonarCloud scan."
+          fi
+
+      - name: Checkout repository
+        if: steps.check_sonar.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download LCOV coverage artifact
+        if: steps.check_sonar.outputs.enabled == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: lcov-coverage
+          path: coverage
+
+      - name: Run SonarQube Cloud / Server Scan
+        if: steps.check_sonar.outputs.enabled == 'true'
+        uses: SonarSource/sonarqube-scan-action@v8
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL || 'https://sonarcloud.io' }}
+
+  auto-tag:
+    name: Auto-Tag SemVer Release on main
+    needs:
+      - verify
+      - trivy-source
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.semver.outputs.version }}
+      tag: ${{ steps.semver.outputs.tag }}
+      should_create_tag: ${{ steps.semver.outputs.should_create_tag }}
+    steps:
+      - name: Checkout repository with full history and tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Resolve next SemVer tag from Conventional Commits
+        id: semver
+        run: npx tsx scripts/resolve-semver-tag.ts --github-output "$GITHUB_OUTPUT"
+
+      - name: Create and push Git tag and GitHub Release
+        if: steps.semver.outputs.should_create_tag == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.semver.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$RELEASE_TAG" -m "Release $RELEASE_TAG"
+          git push origin "refs/tags/$RELEASE_TAG"
+          gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" --generate-notes
+
+  docker:
+    name: Docker Multi-Stage Build, Cache, Trivy Scan & GHCR Push
+    needs:
+      - verify
+      - trivy-source
+      - auto-tag
+    if: >-
+      always() &&
+      needs.verify.result == 'success' &&
+      needs.trivy-source.result == 'success' &&
+      (needs.auto-tag.result == 'success' || needs.auto-tag.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE_NAME: ghcr.io/${{ github.repository }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Extract Docker metadata and auto-tags
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=sha-
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=semver,pattern={{version}},value=${{ needs.auto-tag.outputs.tag || 'v0.0.0' }},enable=${{ github.ref == 'refs/heads/main' && needs.auto-tag.outputs.tag != '' }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.auto-tag.outputs.tag || 'v0.0.0' }},enable=${{ github.ref == 'refs/heads/main' && needs.auto-tag.outputs.tag != '' }}
+            type=semver,pattern={{major}},value=${{ needs.auto-tag.outputs.tag || 'v0.0.0' }},enable=${{ github.ref == 'refs/heads/main' && needs.auto-tag.outputs.tag != '' }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
+
+      - name: Build multi-stage Docker image with GHA BuildKit layer cache
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          load: true
+          push: false
+          tags: xim-ci:${{ github.sha }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke-test production container image
+        run: docker run --rm xim-ci:${{ github.sha }} doctor
+
+      - name: Run Trivy vulnerability scan on built container image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: xim-ci:${{ github.sha }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push verified auto-tagged Docker image to GHCR
+        if: github.event_name == 'push'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha

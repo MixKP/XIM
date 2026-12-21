@@ -1,6 +1,8 @@
 # xim
 
-[![CI](https://github.com/MixKP/XIM/actions/workflows/ci.yml/badge.svg)](https://github.com/MixKP/XIM/actions/workflows/ci.yml)
+[![CI/CD](https://github.com/MixKP/XIM/actions/workflows/ci.yml/badge.svg)](https://github.com/MixKP/XIM/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/@mixkp/xim.svg)](https://www.npmjs.com/package/@mixkp/xim)
+[![Docker GHCR](https://img.shields.io/badge/docker-ghcr.io%2Fmixkp%2Fxim-blue)](https://github.com/MixKP/XIM/pkgs/container/xim)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](https://nodejs.org)
 
@@ -34,6 +36,43 @@ xim setup
 xim setup cursor --portable
 xim setup claude windsurf --global
 xim doctor
+```
+
+### Docker (`ghcr.io/mixkp/xim` & Multi-Stage Build)
+
+Run `xim` directly as an isolated container (built from a hardened 4-stage `node:22-alpine` BuildKit `Dockerfile` with `--mount=type=cache`, `tini`, and non-root `USER node`):
+
+```bash
+# Inspect any workspace with xim doctor or xim check
+docker run --rm -v "${PWD}:/workspace" ghcr.io/mixkp/xim:latest doctor
+docker run --rm -v "${PWD}:/workspace" ghcr.io/mixkp/xim:latest check
+
+# Start the Stdio MCP server in Docker
+docker run -i --rm -v "${PWD}:/workspace" ghcr.io/mixkp/xim:latest mcp
+
+# Build locally with BuildKit multi-stage layer caching
+DOCKER_BUILDKIT=1 docker build -t xim:local .
+```
+
+Example MCP client JSON using the container image:
+
+```json
+{
+  "mcpServers": {
+    "xim": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "-v",
+        "${workspaceFolder}:/workspace",
+        "ghcr.io/mixkp/xim:latest",
+        "mcp"
+      ]
+    }
+  }
+}
 ```
 
 ## CLI (Human-Friendly & AI-Compatible)
@@ -109,14 +148,24 @@ Add custom playbooks by placing `kebab-case.md` files with YAML frontmatter in `
 ## Development
 
 ```bash
-npm run check          # typecheck + eslint + markdownlint + prettier
-npm run lint:md        # lint all playbooks & Markdown docs via markdownlint
-npm test               # test suite
-npm run test:coverage  # V8 line, branch & function coverage
-npm run build          # compile to dist/
+npm run check              # typecheck + eslint + markdownlint + prettier
+npm run lint:md            # lint all playbooks & Markdown docs via markdownlint
+npm test                   # test suite
+npm run test:coverage      # V8 line, branch & function coverage
+npm run test:coverage:lcov # V8 coverage + coverage/lcov.info report
+npm run build              # compile to dist/
 ```
 
 Branch `feat/*` or `fix/*` from `dev`, commit via `xim commit`, rebase-merge into `dev` via `xim merge`, and promote `dev -> main` via pull request.
+
+### CI/CD, Security Scanning & Auto-Tagging
+
+Every `push` (`dev`, `main`, `v*.*.*`) and `pull_request` runs [.github/workflows/ci.yml](./.github/workflows/ci.yml):
+
+1. **Quality, Architecture & Coverage Gate**: Runs `npm run check`, Hexagonal boundary checks, `npm run build`, `npm run test:coverage:lcov`, `xim doctor`, and `xim check`.
+2. **Trivy Security Scanning (Zero-Config)**: Uses SHA-pinned `aquasecurity/trivy-action` to scan repository dependencies & secrets (`fs`), `Dockerfile` IaC misconfigurations (`config`), and the built production container image (`CRITICAL,HIGH`) before pushing.
+3. **Optional SonarCloud Analysis**: Pre-configured via [sonar-project.properties](./sonar-project.properties) (`coverage/lcov.info`). Skips cleanly when `SONAR_TOKEN` is unset and activates automatically via `SonarSource/sonarqube-scan-action@v8` once `SONAR_TOKEN` is added to GitHub Repository Secrets.
+4. **Conventional-Commit Auto-Tagging & GHCR Push**: On `push` to `main`, `scripts/resolve-semver-tag.ts` computes the next SemVer tag (`fix`/`perf`/`build` -> patch, `feat` -> minor, `!`/`BREAKING CHANGE:` -> major), pushes `vX.Y.Z` + a GitHub Release, and publishes multi-stage BuildKit GHA-cached (`type=gha`) images to `ghcr.io/mixkp/xim` (`:dev` + `:sha-<short>` on `dev`; `:latest`, `:main`, `:X.Y.Z`, `:X.Y`, `:X`, `:sha-<short>` on `main` and `v*.*.*` tags).
 
 ## License
 

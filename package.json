@@ -55,6 +55,7 @@
     "check": "npm run typecheck && npm run lint && npm run lint:md && npm run format:check",
     "test": "tsx --test tests/*.test.ts",
     "test:coverage": "tsx --test --experimental-test-coverage tests/*.test.ts",
+    "test:coverage:lcov": "node -e \"require('node:fs').mkdirSync('coverage', { recursive: true })\" && tsx --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info tests/*.test.ts",
     "prepare": "node -e \"if (require('node:fs').existsSync('tsconfig.build.json')) require('node:child_process').execSync('npm run build', { stdio: 'inherit' })\"",
     "prepack": "npm run build"
   },
