@@ -270,7 +270,11 @@ void describe("SemVer auto-tagger, multi-stage Docker build, Trivy & optional So
     assert.match(dockerfile, /FROM deps AS builder/);
     assert.match(dockerfile, /FROM node:22-alpine AS prod-deps/);
     assert.match(dockerfile, /FROM node:22-alpine AS runtime/);
-    assert.match(dockerfile, /--mount=type=cache,target=\/root\/\.npm/);
+    assert.equal(
+      (dockerfile.match(/--mount=type=cache,target=\/root\/\.npm,sharing=locked/g) ?? []).length,
+      2,
+    );
+    assert.doesNotMatch(dockerfile, /npm cache clean/);
     assert.match(dockerfile, /npm ci --omit=dev/);
     assert.match(dockerfile, /^USER node$/m);
     assert.match(dockerfile, /^HEALTHCHECK\b/m);
