@@ -1,11 +1,16 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { applyFixes, type Configuration, type LintError } from "markdownlint";
-import { lint as lintMarkdownPromise } from "markdownlint/promise";
-import { lint as lintMarkdownSync, readConfig as readMarkdownConfigSync } from "markdownlint/sync";
+import { markdownRuleService } from "../../domain/class/markdown-rule-service.js";
 import type { ChangeViolation } from "../../domain/model/change-verification.js";
 import type { KnowledgeAuditIssue } from "../../domain/model/knowledge.js";
+import {
+  DEFAULT_MARKDOWN_LINT_CONFIG,
+  type MarkdownLintConfig,
+  type MarkdownLintIssue,
+  type MarkdownRuleSetting,
+} from "../../domain/model/markdown-lint-config.js";
+import { filesystemPathService } from "./filesystem-path-service.js";
 
 const MARKDOWN_FILE_PATTERN = /\.mdx?$/i;
 const IGNORED_DIRECTORY_NAMES: ReadonlySet<string> = new Set([
@@ -15,23 +20,11 @@ const IGNORED_DIRECTORY_NAMES: ReadonlySet<string> = new Set([
   "coverage",
 ]);
 
-const DEFAULT_MARKDOWNLINT_CONFIG: Configuration = {
-  default: true,
-  MD013: false,
-  MD024: {
-    siblings_only: true,
-  },
-  MD025: {
-    front_matter_title: "",
-  },
-  MD060: false,
-};
-
-const formatLintErrorDetail = (item: LintError): string => {
-  const ruleLabel = item.ruleNames.join("/");
-  const baseDetail = `${ruleLabel}: ${item.ruleDescription}`;
-  if (item.errorDetail !== null && item.errorDetail.length > 0) {
-    return `${baseDetail} (${item.errorDetail})`;
+const formatLintErrorDetail = (item: MarkdownLintIssue): string => {
+  const ruleLabel = [item.ruleCode, ...item.ruleAliases].join("/");
+  const baseDetail = `${ruleLabel}: ${item.description}`;
+  if (item.detail !== null && item.detail.length > 0) {
+    return `${baseDetail} (${item.detail})`;
   }
   return baseDetail;
 };
@@ -57,50 +50,63 @@ const collectMarkdownFilesRecursively = async (directoryPath: string): Promise<s
   return collected.sort((left, right) => left.localeCompare(right));
 };
 
-const toChangeViolation = (filePath: string, item: LintError): ChangeViolation => {
+const toChangeViolation = (filePath: string, item: MarkdownLintIssue): ChangeViolation => {
   return {
     ruleId: "markdown-lint",
-    severity: item.severity,
+    severity: "error",
     filePath,
     lineNumber: item.lineNumber,
     detail: formatLintErrorDetail(item),
   };
 };
 
+const parseMarkdownConfigObject = (rawJson: string): MarkdownLintConfig => {
+  const parsed: unknown = JSON.parse(rawJson);
+  if (!filesystemPathService.isPlainRecord(parsed)) {
+    return {};
+  }
+  const normalized: Record<string, MarkdownRuleSetting> = {};
+  for (const [key, value] of Object.entries(parsed)) {
+    if (typeof value === "boolean") {
+      normalized[key] = value;
+    } else if (filesystemPathService.isPlainRecord(value)) {
+      normalized[key] = value;
+    }
+  }
+  return normalized;
+};
+
 class MarkdownLintService {
-  public resolveWorkspaceConfig(workspaceRoot: string): Configuration {
+  public resolveWorkspaceConfig(workspaceRoot: string): MarkdownLintConfig {
     const configPath = path.join(workspaceRoot, ".markdownlint.json");
     if (!existsSync(configPath)) {
-      return DEFAULT_MARKDOWNLINT_CONFIG;
+      return DEFAULT_MARKDOWN_LINT_CONFIG;
     }
 
     try {
-      const loadedConfig = readMarkdownConfigSync(configPath);
+      const rawJson = readFileSync(configPath, "utf8");
+      const loadedConfig = parseMarkdownConfigObject(rawJson);
       return {
-        ...DEFAULT_MARKDOWNLINT_CONFIG,
+        ...DEFAULT_MARKDOWN_LINT_CONFIG,
         ...loadedConfig,
       };
     } catch {
-      return DEFAULT_MARKDOWNLINT_CONFIG;
+      return DEFAULT_MARKDOWN_LINT_CONFIG;
     }
   }
 
   public lintMarkdownContent(
     filePath: string,
     content: string,
-    config?: Configuration,
+    config?: MarkdownLintConfig,
   ): readonly ChangeViolation[] {
     if (!MARKDOWN_FILE_PATTERN.test(filePath)) {
       return [];
     }
 
-    const results = lintMarkdownSync({
-      strings: { [filePath]: content },
-      config: config ?? DEFAULT_MARKDOWNLINT_CONFIG,
-      noInlineConfig: true,
-    });
-    const fileErrors = results[filePath] ?? [];
-    return fileErrors.map((item) => toChangeViolation(filePath, item));
+    const activeConfig = config ?? DEFAULT_MARKDOWN_LINT_CONFIG;
+    const issues = markdownRuleService.lint(content, activeConfig);
+    return issues.map((item) => toChangeViolation(filePath, item));
   }
 
   public lintPlaybookContent(
@@ -111,7 +117,7 @@ class MarkdownLintService {
     const violations = this.lintMarkdownContent(
       sourcePath,
       rawMarkdown,
-      DEFAULT_MARKDOWNLINT_CONFIG,
+      DEFAULT_MARKDOWN_LINT_CONFIG,
     );
     return violations.map((violation) => ({
       slug,
@@ -139,44 +145,25 @@ class MarkdownLintService {
       return [];
     }
 
-    if (shouldFix) {
-      const initialResults = await lintMarkdownPromise({
-        files: resolvedFiles,
-        config,
-        noInlineConfig: true,
-      });
-      await this.applyAutoFixes(initialResults);
-    }
-
-    const finalResults = await lintMarkdownPromise({
-      files: resolvedFiles,
-      config,
-      noInlineConfig: true,
-    });
-
     const violations: ChangeViolation[] = [];
     for (const filePath of resolvedFiles) {
+      const originalContent = await readFile(filePath, "utf8");
+      let finalContent = originalContent;
+      if (shouldFix) {
+        const fixedContent = markdownRuleService.fix(originalContent, config);
+        if (fixedContent !== originalContent) {
+          await writeFile(filePath, fixedContent, "utf8");
+          finalContent = fixedContent;
+        }
+      }
       const relativePath = path.relative(resolvedRoot, filePath).replace(/\\/g, "/");
-      const fileErrors = finalResults[filePath] ?? [];
+      const fileErrors = markdownRuleService.lint(finalContent, config);
       for (const item of fileErrors) {
         violations.push(toChangeViolation(relativePath, item));
       }
     }
 
     return violations;
-  }
-
-  private async applyAutoFixes(results: Readonly<Record<string, LintError[]>>): Promise<void> {
-    for (const [filePath, fileErrors] of Object.entries(results)) {
-      if (fileErrors.length === 0) {
-        continue;
-      }
-      const originalContent = await readFile(filePath, "utf8");
-      const fixedContent = applyFixes(originalContent, fileErrors);
-      if (fixedContent !== originalContent) {
-        await writeFile(filePath, fixedContent, "utf8");
-      }
-    }
   }
 }
 
