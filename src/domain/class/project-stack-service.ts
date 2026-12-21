@@ -5,6 +5,33 @@ const LANGUAGE_ALIASES: Readonly<Record<string, string>> = {
   typescript: "typescript-best-practices",
   html: "html-best-practices",
   html5: "html-best-practices",
+  css: "css-styling-best-practices",
+  css3: "css-styling-best-practices",
+  sass: "css-styling-best-practices",
+  scss: "css-styling-best-practices",
+  tailwind: "css-styling-best-practices",
+  tailwindcss: "css-styling-best-practices",
+  bootstrap: "css-styling-best-practices",
+  js: "javascript-best-practices",
+  javascript: "javascript-best-practices",
+  es6: "javascript-best-practices",
+  nodejs: "javascript-best-practices",
+  node: "javascript-best-practices",
+  jquery: "javascript-best-practices",
+  c: "c-cpp-best-practices",
+  cpp: "c-cpp-best-practices",
+  "c++": "c-cpp-best-practices",
+  cs: "csharp-dotnet-best-practices",
+  csharp: "csharp-dotnet-best-practices",
+  "c#": "csharp-dotnet-best-practices",
+  dotnet: "csharp-dotnet-best-practices",
+  php: "php-best-practices",
+  kt: "kotlin-best-practices",
+  kotlin: "kotlin-best-practices",
+  sh: "bash-shell-best-practices",
+  bash: "bash-shell-best-practices",
+  shell: "bash-shell-best-practices",
+  zsh: "bash-shell-best-practices",
   java: "java-best-practices",
   py: "python-best-practices",
   python: "python-best-practices",
@@ -35,6 +62,8 @@ const FRAMEWORK_ALIASES: Readonly<Record<string, string>> = {
   spring: "spring-boot-best-practices",
   "spring-boot": "spring-boot-best-practices",
   fastapi: "fastapi-best-practices",
+  django: "django-best-practices",
+  drf: "django-best-practices",
   gin: "go-http-frameworks-best-practices",
   echo: "go-http-frameworks-best-practices",
   fiber: "go-http-frameworks-best-practices",
@@ -46,6 +75,12 @@ const FRONTEND_FRAMEWORK_SLUGS: ReadonlySet<string> = new Set([
   "vue-best-practices",
   "angular-best-practices",
   "react-nextjs-best-practices",
+]);
+
+const WEB_COMPANION_LANGUAGE_SLUGS: ReadonlySet<string> = new Set([
+  "html-best-practices",
+  "css-styling-best-practices",
+  "javascript-best-practices",
 ]);
 
 const hasFrontendFramework = (activeFrameworkSlugs: ReadonlySet<string>): boolean => {
@@ -82,7 +117,11 @@ class ProjectStackService {
     activeFrameworkSlugs: ReadonlySet<string>,
   ): boolean {
     if (entry.category === "language" && activeLanguageSlugs.size > 0) {
-      if (entry.slug === "html-best-practices" && hasFrontendFramework(activeFrameworkSlugs)) {
+      const isWebCompanion =
+        WEB_COMPANION_LANGUAGE_SLUGS.has(entry.slug) &&
+        (hasFrontendFramework(activeFrameworkSlugs) ||
+          activeLanguageSlugs.has("html-best-practices"));
+      if (isWebCompanion) {
         return true;
       }
       return activeLanguageSlugs.has(entry.slug);
