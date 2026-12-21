@@ -100,7 +100,7 @@ Supported presets: `vite`, `nextjs`, `angular`, `nestjs`, `hono`, `turborepo`, `
 - **Core**: `requirements-and-sdlc`, `anti-slop-guardrails`, `engineering-principles`, `design-pattern-selector`, `clean-code-architecture`, `naming-conventions`, `tdd-and-testing`, `git-workflow`
 - **Architecture & Principles**: `architectural-styles`, `software-design-and-modeling`, `database-sql-nosql-best-practices`, `cloud-aws-and-data-interchange`, `oop-and-functional-principles`, `component-and-system-principles`, `data-structures-and-algorithms`, `data-science-and-ai-engineering`
 - **GoF Design Patterns**: `creational-patterns`, `structural-patterns`, `behavioral-patterns`
-- **Languages**: `typescript`, `javascript`, `html`, `css-styling`, `java`, `kotlin`, `csharp-dotnet`, `python`, `go`, `rust`, `c-cpp`, `php`, `bash-shell` (`<lang>-best-practices`)
+- **Languages & UI**: `typescript`, `javascript`, `html`, `css-styling`, `ui-components-and-howto-recipes` (`howto`), `java`, `kotlin`, `csharp-dotnet`, `python`, `go`, `rust`, `c-cpp`, `php`, `bash-shell` (`<lang>-best-practices`)
 - **Frameworks**: `vue`, `angular`, `react-nextjs`, `nestjs`, `express-hono`, `spring-boot`, `fastapi`, `django`, `go-http-frameworks` (`<fw>-best-practices`)
 - **Testing, Security & Workflow**: `project-bootstrap`, `technical-debt-management`, `secure-coding-and-metrics`, `software-testing-techniques`, `software-maintenance-and-scm`
 

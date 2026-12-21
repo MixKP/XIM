@@ -5,6 +5,9 @@ const LANGUAGE_ALIASES: Readonly<Record<string, string>> = {
   typescript: "typescript-best-practices",
   html: "html-best-practices",
   html5: "html-best-practices",
+  howto: "ui-components-and-howto-recipes",
+  "how-to": "ui-components-and-howto-recipes",
+  "ui-components": "ui-components-and-howto-recipes",
   css: "css-styling-best-practices",
   css3: "css-styling-best-practices",
   sass: "css-styling-best-practices",
@@ -81,6 +84,7 @@ const WEB_COMPANION_LANGUAGE_SLUGS: ReadonlySet<string> = new Set([
   "html-best-practices",
   "css-styling-best-practices",
   "javascript-best-practices",
+  "ui-components-and-howto-recipes",
 ]);
 
 const hasFrontendFramework = (activeFrameworkSlugs: ReadonlySet<string>): boolean => {

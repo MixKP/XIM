@@ -12,11 +12,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 38 catalog/language/framework/workflow guides, and all 268 classified rules", async () => {
+  void it("loads all 8 core playbooks, 39 catalog/language/framework/workflow guides, and all 276 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 46);
+    assert.equal(allSummaries.length, 47);
     assert.ok(
       allSummaries.every((summary) => summary.tags.length > 0),
       "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
@@ -42,7 +42,7 @@ void describe("MarkdownKnowledgeRepository", () => {
     assert.equal(principleSummaries.length, 5);
 
     const languageSummaries = await repository.findSummaries({ category: "language" });
-    assert.equal(languageSummaries.length, 13);
+    assert.equal(languageSummaries.length, 14);
 
     const frameworkSummaries = await repository.findSummaries({ category: "framework" });
     assert.equal(frameworkSummaries.length, 9);
@@ -133,6 +133,11 @@ void describe("MarkdownKnowledgeRepository", () => {
         slug: "css-styling-best-practices",
         expectedCount: 8,
         expectedClassification: "CSS & Styling Idiom",
+      },
+      {
+        slug: "ui-components-and-howto-recipes",
+        expectedCount: 8,
+        expectedClassification: "UI Component Idiom",
       },
       {
         slug: "javascript-best-practices",
@@ -300,7 +305,19 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 268);
+    assert.equal(totalPatternCount, 276);
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("howto"),
+      "ui-components-and-howto-recipes",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("ui-components"),
+      "ui-components-and-howto-recipes",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("widgets"),
+      "ui-components-and-howto-recipes",
+    );
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("css"), "css-styling-best-practices");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("sass"), "css-styling-best-practices");
     assert.equal(
@@ -498,7 +515,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 47);
+      assert.equal(summaries.length, 48);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });
