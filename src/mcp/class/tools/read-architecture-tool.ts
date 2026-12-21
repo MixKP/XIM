@@ -6,7 +6,7 @@ import { DEFAULT_ARCHITECTURE_FILE } from "../../../domain/model/architecture-di
 import type { ArchitectureRepository } from "../../../domain/repository/architecture-repository.js";
 import { drawioXmlParserService } from "../../../domain/class/drawio-xml-parser-service.js";
 import { drawioXmlRendererService } from "../../../domain/class/drawio-xml-renderer-service.js";
-import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse } from "../../model/mcp-tool-response.js";
+import type { McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";
 
 const READ_ARCHITECTURE_INPUT_SCHEMA = {
@@ -45,10 +45,16 @@ export class ReadArchitectureTool implements McpTool {
 
   public register(server: McpServer): void {
     server.registerTool(
-      this.name,
+      "xim_read_architecture",
       {
+        title: "Read Architecture Diagram",
         description: this.description,
-        annotations: READ_ONLY_TOOL_ANNOTATIONS,
+        annotations: {
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
         inputSchema: READ_ARCHITECTURE_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),

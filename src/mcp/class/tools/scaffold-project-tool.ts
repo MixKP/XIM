@@ -12,7 +12,7 @@ import {
   type ScaffoldPreset,
   type ScaffoldTopology,
 } from "../../../domain/model/project-scaffold.js";
-import { SCAFFOLD_TOOL_ANNOTATIONS, type McpTextResponse } from "../../model/mcp-tool-response.js";
+import type { McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";
 
 export interface ScaffoldProjectInput {
@@ -92,6 +92,7 @@ const SCAFFOLD_PROJECT_INPUT_SCHEMA = {
     .describe("Optional module path (e.g. 'github.com/acme/api' for go-mod)."),
   members: z
     .array(memberSpecSchema)
+    .max(64)
     .optional()
     .describe("Sub-apps/packages for monorepo or independent repositories for multi-repo."),
   shouldSkipInstall: z
@@ -123,10 +124,16 @@ export class ScaffoldProjectTool implements McpTool {
 
   public register(server: McpServer): void {
     server.registerTool(
-      this.name,
+      "xim_scaffold_project",
       {
+        title: "Scaffold New Project or Workspace",
         description: this.description,
-        annotations: SCAFFOLD_TOOL_ANNOTATIONS,
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: false,
+          openWorldHint: true,
+        },
         inputSchema: SCAFFOLD_PROJECT_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),

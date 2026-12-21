@@ -5,10 +5,7 @@ import { gitCommitService } from "../../../domain/class/git-commit-service.js";
 import type { GitCommitGateway } from "../../../domain/repository/git-workflow-gateway.js";
 import { changeVerificationService } from "../../../domain/class/change-verification-service.js";
 import type { ChangeVerifier } from "../../../domain/interface/change-verifier.js";
-import {
-  GIT_MUTATION_TOOL_ANNOTATIONS,
-  type McpTextResponse,
-} from "../../model/mcp-tool-response.js";
+import type { McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";
 
 const CREATE_COMMIT_INPUT_SCHEMA = {
@@ -25,6 +22,7 @@ const CREATE_COMMIT_INPUT_SCHEMA = {
     .describe("Target branch (e.g. 'feat/auth'). Created from dev if missing."),
   files: z
     .array(z.string().min(1))
+    .max(500)
     .optional()
     .describe("Specific paths to stage; omit to stage all changes."),
   cwd: z
@@ -68,10 +66,16 @@ export class CreateCommitTool implements McpTool {
 
   public register(server: McpServer): void {
     server.registerTool(
-      this.name,
+      "xim_create_commit",
       {
+        title: "Create Conventional Git Commit",
         description: this.description,
-        annotations: GIT_MUTATION_TOOL_ANNOTATIONS,
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: false,
+          openWorldHint: false,
+        },
         inputSchema: CREATE_COMMIT_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),

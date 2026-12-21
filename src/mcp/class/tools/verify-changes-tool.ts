@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { changeVerificationService } from "../../../domain/class/change-verification-service.js";
 import type { ChangeVerifier } from "../../../domain/interface/change-verifier.js";
-import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse } from "../../model/mcp-tool-response.js";
+import type { McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";
 
 const VERIFY_CHANGES_INPUT_SCHEMA = {
@@ -35,10 +35,16 @@ export class VerifyChangesTool implements McpTool {
 
   public register(server: McpServer): void {
     server.registerTool(
-      this.name,
+      "xim_verify_changes",
       {
+        title: "Verify Git Changes Against Anti-Slop Rules",
         description: this.description,
-        annotations: READ_ONLY_TOOL_ANNOTATIONS,
+        annotations: {
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
         inputSchema: VERIFY_CHANGES_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),

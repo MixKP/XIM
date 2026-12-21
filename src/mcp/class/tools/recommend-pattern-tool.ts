@@ -4,7 +4,7 @@ import type { KnowledgeRepository } from "../../../domain/repository/knowledge-r
 import { patternRecommendationService } from "../../../domain/class/pattern-recommendation-service.js";
 import type { RecommendPatternRequest } from "../../../domain/model/pattern-recommendation.js";
 import type { ProjectStackDetector } from "../../../domain/interface/project-stack-detector.js";
-import { READ_ONLY_TOOL_ANNOTATIONS, type McpTextResponse } from "../../model/mcp-tool-response.js";
+import type { McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";
 
 const RECOMMEND_PATTERN_INPUT_SCHEMA = {
@@ -61,10 +61,16 @@ export class RecommendPatternTool implements McpTool {
 
   public register(server: McpServer): void {
     server.registerTool(
-      this.name,
+      "xim_recommend_pattern",
       {
+        title: "Recommend Architecture & Design Patterns",
         description: this.description,
-        annotations: READ_ONLY_TOOL_ANNOTATIONS,
+        annotations: {
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
         inputSchema: RECOMMEND_PATTERN_INPUT_SCHEMA,
       },
       async (input) => this.execute(input),
