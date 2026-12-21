@@ -3,6 +3,7 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import type { DetectedStack } from "../../domain/model/project-stack.js";
 import type { ProjectStackDetector } from "../../domain/interface/project-stack-detector.js";
+import { dotnetManifestScannerService } from "./dotnet-manifest-scanner-service.js";
 import { filesystemPathService } from "./filesystem-path-service.js";
 
 const IGNORED_DIRECTORY_NAMES: ReadonlySet<string> = new Set([
@@ -81,30 +82,6 @@ const GO_HTTP_FRAMEWORK_MARKERS = [
   "go-chi/chi",
 ] as const;
 
-const DOTNET_PROJECT_EXTENSIONS = [".csproj", ".vbproj", ".fsproj", ".sln", ".slnx"] as const;
-
-const DOTNET_BUILD_PROJECT_EXTENSIONS = [".csproj", ".vbproj", ".fsproj"] as const;
-
-const ASP_LEGACY_MARKER_FILE_SET: ReadonlySet<string> = new Set([
-  "web.config",
-  "global.asax",
-  "global.asa",
-  "_pagestart.cshtml",
-  "_pagestart.vbhtml",
-  "_appstart.cshtml",
-  "_appstart.vbhtml",
-  "_viewstart.cshtml",
-]);
-
-const ASP_DOTNET_PROJECT_MARKERS = [
-  "Microsoft.NET.Sdk.Web",
-  "Microsoft.NET.Sdk.Razor",
-  "Microsoft.NET.Sdk.BlazorWebAssembly",
-  "Microsoft.AspNetCore",
-  "Microsoft.AspNet.",
-  "System.Web",
-] as const;
-
 const appendUniqueDir = (orderedDirs: string[], seen: Set<string>, dirPath: string): void => {
   const resolved = path.resolve(dirPath);
   if (!seen.has(resolved)) {
@@ -144,62 +121,13 @@ const listChildDirectories = async (parentDir: string): Promise<readonly string[
   return dirs.sort((left, right) => left.localeCompare(right));
 };
 
-const readDirectoryFileNames = async (dirPath: string): Promise<readonly string[]> => {
-  let entries: Dirent[];
-  try {
-    entries = await readdir(dirPath, { withFileTypes: true });
-  } catch {
-    return [];
-  }
-  return entries
-    .filter((entry) => entry.isFile())
-    .map((entry) => entry.name)
-    .sort((left, right) => left.localeCompare(right));
-};
-
-const findDotNetProjectFile = async (dirPath: string): Promise<string | null> => {
-  if (await filesystemPathService.pathExists(path.join(dirPath, "Directory.Build.props"))) {
-    return "Directory.Build.props";
-  }
-  const fileNames = await readDirectoryFileNames(dirPath);
-  const matched = fileNames.find((name) =>
-    DOTNET_PROJECT_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext)),
-  );
-  return matched ?? null;
-};
-
-const findAspMarkerFile = async (dirPath: string): Promise<string | null> => {
-  const fileNames = await readDirectoryFileNames(dirPath);
-  const matched = fileNames.find((name) => ASP_LEGACY_MARKER_FILE_SET.has(name.toLowerCase()));
-  return matched ?? null;
-};
-
-const hasAspDotNetProjectReference = async (
-  dirPath: string,
-  fileNames: readonly string[],
-): Promise<boolean> => {
-  const buildFiles = fileNames.filter((name) =>
-    DOTNET_BUILD_PROJECT_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext)),
-  );
-  for (const fileName of buildFiles) {
-    const content = await filesystemPathService.readTextFileIfPresent(path.join(dirPath, fileName));
-    if (content !== null && ASP_DOTNET_PROJECT_MARKERS.some((marker) => content.includes(marker))) {
-      return true;
-    }
-  }
-  return false;
-};
-
 const hasAnyManifest = async (dirPath: string): Promise<boolean> => {
   for (const fileName of ROOT_MANIFEST_FILES) {
     if (await filesystemPathService.pathExists(path.join(dirPath, fileName))) {
       return true;
     }
   }
-  if ((await findDotNetProjectFile(dirPath)) !== null) {
-    return true;
-  }
-  return (await findAspMarkerFile(dirPath)) !== null;
+  return dotnetManifestScannerService.hasAnyDotNetOrAspManifest(dirPath);
 };
 
 const hasWorkspaceMarker = async (dirPath: string): Promise<boolean> => {
@@ -584,25 +512,30 @@ export class ManifestProjectStackDetector implements ProjectStackDetector {
     frameworks: Set<string>,
     signals: string[],
   ): Promise<void> {
-    const projectFile = await findDotNetProjectFile(scanDir);
-    const aspMarkerFile = await findAspMarkerFile(scanDir);
-    if (projectFile === null && aspMarkerFile === null) {
+    const scan = await dotnetManifestScannerService.scanDirectory(scanDir);
+    if (!scan.hasDotNetLanguage && !scan.hasAspFramework && !scan.hasNetFramework) {
       return;
     }
 
-    const fileNames = await readDirectoryFileNames(scanDir);
-    const hasAspProject = await hasAspDotNetProjectReference(scanDir, fileNames);
-
-    if (projectFile !== null) {
+    if (scan.hasDotNetLanguage) {
       languages.add("csharp-dotnet-best-practices");
-      const signalDetail = hasAspProject ? `${projectFile}:aspnet` : projectFile;
-      signals.push(formatSignalLabel(workspaceRoot, scanDir, signalDetail));
+      if (scan.projectFile !== null) {
+        const suffix = scan.hasNetFramework ? ":netfx" : scan.hasAspFramework ? ":aspnet" : "";
+        signals.push(formatSignalLabel(workspaceRoot, scanDir, `${scan.projectFile}${suffix}`));
+      }
     }
 
-    if (hasAspProject || aspMarkerFile !== null) {
+    if (scan.hasAspFramework) {
       frameworks.add("asp-aspnet-best-practices");
-      if (aspMarkerFile !== null) {
-        signals.push(formatSignalLabel(workspaceRoot, scanDir, aspMarkerFile));
+      if (scan.aspMarkerFile !== null) {
+        signals.push(formatSignalLabel(workspaceRoot, scanDir, scan.aspMarkerFile));
+      }
+    }
+
+    if (scan.hasNetFramework) {
+      frameworks.add("dotnet-framework-best-practices");
+      if (scan.netFrameworkMarkerFile !== null) {
+        signals.push(formatSignalLabel(workspaceRoot, scanDir, scan.netFrameworkMarkerFile));
       }
     }
   }

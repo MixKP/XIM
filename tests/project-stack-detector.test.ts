@@ -309,4 +309,56 @@ void describe("ManifestProjectStackDetector", () => {
       await rm(classicAspDir, { recursive: true, force: true });
     }
   });
+
+  void it("detects .NET Framework 4.x projects (ToolsVersion, packages.config, App.config, .edmx, .svc, and legacy Web.config targetFramework)", async () => {
+    const legacyLibDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-netfx-lib-"));
+    const wcfEf6Dir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-netfx-wcf-"));
+    const legacyWebDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-netfx-web-"));
+
+    try {
+      await writeFile(
+        path.join(legacyLibDir, "LegacyCore.csproj"),
+        '<Project ToolsVersion="15.0"><PropertyGroup><TargetFrameworkVersion>v4.8</TargetFrameworkVersion></PropertyGroup></Project>\n',
+        "utf8",
+      );
+      await writeFile(path.join(legacyLibDir, "packages.config"), "<packages />\n", "utf8");
+      await writeFile(path.join(legacyLibDir, "App.config"), "<configuration />\n", "utf8");
+
+      await writeFile(path.join(wcfEf6Dir, "BillingModel.edmx"), "<edmx:Edmx />\n", "utf8");
+      await writeFile(path.join(wcfEf6Dir, "OrderService.svc"), "<%@ ServiceHost %>\n", "utf8");
+      await writeFile(path.join(wcfEf6Dir, "packages.config"), "<packages />\n", "utf8");
+
+      await writeFile(
+        path.join(legacyWebDir, "LegacyPortal.csproj"),
+        '<Project ToolsVersion="15.0"><PropertyGroup><TargetFrameworkVersion>v4.8</TargetFrameworkVersion></PropertyGroup><ItemGroup><Reference Include="System.Web" /></ItemGroup></Project>\n',
+        "utf8",
+      );
+      await writeFile(
+        path.join(legacyWebDir, "Web.config"),
+        '<configuration><system.web><compilation targetFramework="4.8" /></system.web></configuration>\n',
+        "utf8",
+      );
+
+      const detector = new ManifestProjectStackDetector();
+
+      const legacyLibStack = await detector.detect(legacyLibDir);
+      assert.deepEqual(legacyLibStack.languageSlugs, ["csharp-dotnet-best-practices"]);
+      assert.deepEqual(legacyLibStack.frameworkSlugs, ["dotnet-framework-best-practices"]);
+
+      const wcfEf6Stack = await detector.detect(wcfEf6Dir);
+      assert.deepEqual(wcfEf6Stack.languageSlugs, ["csharp-dotnet-best-practices"]);
+      assert.deepEqual(wcfEf6Stack.frameworkSlugs, ["dotnet-framework-best-practices"]);
+
+      const legacyWebStack = await detector.detect(legacyWebDir);
+      assert.deepEqual(legacyWebStack.languageSlugs, ["csharp-dotnet-best-practices"]);
+      assert.deepEqual(legacyWebStack.frameworkSlugs, [
+        "asp-aspnet-best-practices",
+        "dotnet-framework-best-practices",
+      ]);
+    } finally {
+      await rm(legacyLibDir, { recursive: true, force: true });
+      await rm(wcfEf6Dir, { recursive: true, force: true });
+      await rm(legacyWebDir, { recursive: true, force: true });
+    }
+  });
 });

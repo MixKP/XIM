@@ -372,4 +372,76 @@ void describe("W3Schools full-domain playbooks (CSS, JS, DB, C/C++, C#, PHP, Kot
     assert.match(sectionText, /ViewComponent/);
     assert.match(sectionText, /YARP/);
   });
+
+  void it("recommends .NET Framework 4.x maintenance & .NET 8/9+ modernization rules across SDK-style/netstandard2.0, ConfigureAwait, ServicePointManager, Microsoft.Extensions, EF6/EDMX, WCF/CoreWCF/gRPC, ServiceBase, and BinaryFormatter removal", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository);
+    const getTool = new GetKnowledgeTool(repository);
+
+    const sdkMultiTargetResponse = await tool.execute({
+      taskOrSmell:
+        "legacy non-SDK ToolsVersion csproj packages.config bindingRedirect convert to PackageReference netstandard2.0 multi-targeting",
+      framework: "netfx",
+    });
+    assert.match(sdkMultiTargetResponse.content[0]?.text ?? "", /\[\.NET Framework Idiom\]/);
+
+    const syncContextResponse = await tool.execute({
+      taskOrSmell:
+        "AspNetSynchronizationContext WPF DispatcherSynchronizationContext deadlock calling .Result without ConfigureAwait(false)",
+      framework: "net48",
+    });
+    assert.match(syncContextResponse.content[0]?.text ?? "", /\[\.NET Framework Idiom\]/);
+
+    const networkingResponse = await tool.execute({
+      taskOrSmell:
+        "HttpClient socket exhaustion static HttpClient stale DNS ServicePointManager ConnectionLeaseTimeout TLS 1.2 on .NET Framework",
+      framework: "dotnet-framework",
+    });
+    assert.match(networkingResponse.content[0]?.text ?? "", /\[\.NET Framework Idiom\]/);
+
+    const extensionsResponse = await tool.execute({
+      taskOrSmell:
+        "ConfigurationManager AppSettings Unity Ninject Autofac service locator System.Runtime.Caching MemoryCache Microsoft.Extensions",
+      framework: "netfx",
+    });
+    assert.match(extensionsResponse.content[0]?.text ?? "", /\[\.NET Framework Idiom\]/);
+
+    const ef6Response = await tool.execute({
+      taskOrSmell:
+        "Entity Framework 6 edmx ObjectContext EntitySQL System.Data.SqlClient DataTable porting to EF Core Scaffold-DbContext",
+      framework: "ef6",
+    });
+    assert.match(ef6Response.content[0]?.text ?? "", /\[\.NET Framework Idiom\]/);
+
+    const wcfResponse = await tool.execute({
+      taskOrSmell:
+        "legacy WCF ServiceHost svc ASMX .NET Remoting migration to CoreWCF or ASP.NET Core gRPC",
+      framework: "wcf",
+    });
+    assert.match(wcfResponse.content[0]?.text ?? "", /\[\.NET Framework Idiom\]/);
+
+    const windowsServiceResponse = await tool.execute({
+      taskOrSmell:
+        "Windows Service ServiceBase OnStart OnStop Timer migration to BackgroundService UseWindowsService Windows Compatibility Pack System.Drawing",
+      framework: "net48",
+    });
+    assert.match(windowsServiceResponse.content[0]?.text ?? "", /\[\.NET Framework Idiom\]/);
+
+    const removedFeaturesResponse = await tool.execute({
+      taskOrSmell:
+        "BinaryFormatter SYSLIB0011 deserialization RCE AppDomain CreateDomain Code Access Security CAS GAC bindingRedirect",
+      framework: "netfx",
+    });
+    assert.match(removedFeaturesResponse.content[0]?.text ?? "", /\[\.NET Framework Idiom\]/);
+
+    const sectionResponse = await getTool.execute({
+      slug: "netfx",
+      sections: ["SDK-Style", "Entity Framework 6", "Official Reference Sources"],
+    });
+    assert.equal(sectionResponse.isError, undefined);
+    const sectionText = sectionResponse.content[0]?.text ?? "";
+    assert.match(sectionText, /netstandard2\.0/);
+    assert.match(sectionText, /Scaffold-DbContext/);
+    assert.match(sectionText, /learn\.microsoft\.com/);
+  });
 });
