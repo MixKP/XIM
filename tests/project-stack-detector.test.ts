@@ -31,6 +31,7 @@ void describe("ManifestProjectStackDetector", () => {
 
   void it("detects Angular, Java Spring Boot, Python FastAPI, Go Gin, and Rust manifests", async () => {
     const angularDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-angular-"));
+    const legacyNgJsDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-angularjs-"));
     const javaDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-java-"));
     const polyglotDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-polyglot-"));
 
@@ -38,6 +39,11 @@ void describe("ManifestProjectStackDetector", () => {
       await writeFile(
         path.join(angularDir, "package.json"),
         JSON.stringify({ dependencies: { "@angular/core": "^19.0.0" } }),
+        "utf8",
+      );
+      await writeFile(
+        path.join(legacyNgJsDir, "package.json"),
+        JSON.stringify({ dependencies: { angular: "^1.8.3", "angular-route": "^1.8.3" } }),
         "utf8",
       );
       await writeFile(
@@ -63,6 +69,10 @@ void describe("ManifestProjectStackDetector", () => {
       assert.deepEqual(angularStack.languageSlugs, ["typescript-best-practices"]);
       assert.deepEqual(angularStack.frameworkSlugs, ["angular-best-practices"]);
 
+      const legacyNgJsStack = await detector.detect(legacyNgJsDir);
+      assert.deepEqual(legacyNgJsStack.languageSlugs, []);
+      assert.deepEqual(legacyNgJsStack.frameworkSlugs, ["angular-best-practices"]);
+
       const javaStack = await detector.detect(javaDir);
       assert.deepEqual(javaStack.languageSlugs, ["java-best-practices"]);
       assert.deepEqual(javaStack.frameworkSlugs, ["spring-boot-best-practices"]);
@@ -79,6 +89,7 @@ void describe("ManifestProjectStackDetector", () => {
       ]);
     } finally {
       await rm(angularDir, { recursive: true, force: true });
+      await rm(legacyNgJsDir, { recursive: true, force: true });
       await rm(javaDir, { recursive: true, force: true });
       await rm(polyglotDir, { recursive: true, force: true });
     }
