@@ -98,7 +98,7 @@
     "gopd": "npm:@socketregistry/gopd@^1.0.8",
     "has-symbols": "npm:@socketregistry/has-symbols@^1.0.8",
     "hasown": "npm:@socketregistry/hasown@^1.0.8",
-    "katex": "^0.18.2",
+    "katex": "^0.19.1",
     "object-assign": "npm:@socketregistry/object-assign@^1.0.5",
     "safer-buffer": "npm:@socketregistry/safer-buffer@^1.0.10",
     "side-channel": "npm:@socketregistry/side-channel@^1.0.10"
