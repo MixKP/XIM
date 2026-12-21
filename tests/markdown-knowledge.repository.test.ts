@@ -12,11 +12,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 40 catalog/language/framework/workflow guides, and all 284 classified rules", async () => {
+  void it("loads all 8 core playbooks, 41 catalog/language/framework/workflow guides, and all 292 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 48);
+    assert.equal(allSummaries.length, 49);
     assert.ok(
       allSummaries.every((summary) => summary.tags.length > 0),
       "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
@@ -113,6 +113,11 @@ void describe("MarkdownKnowledgeRepository", () => {
         slug: "database-sql-nosql-best-practices",
         expectedCount: 8,
         expectedClassification: "Database & Query Idiom",
+      },
+      {
+        slug: "postgresql-best-practices",
+        expectedCount: 8,
+        expectedClassification: "PostgreSQL Idiom",
       },
       {
         slug: "cloud-aws-and-data-interchange",
@@ -310,7 +315,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 284);
+    assert.equal(totalPatternCount, 292);
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("howto"),
       "ui-components-and-howto-recipes",
@@ -359,8 +364,15 @@ void describe("MarkdownKnowledgeRepository", () => {
     );
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("postgresql"),
-      "database-sql-nosql-best-practices",
+      "postgresql-best-practices",
     );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("postgres"),
+      "postgresql-best-practices",
+    );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("pg"), "postgresql-best-practices");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("psql"), "postgresql-best-practices");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("pgadmin"), "postgresql-best-practices");
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("mongodb"),
       "database-sql-nosql-best-practices",
@@ -533,7 +545,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 49);
+      assert.equal(summaries.length, 50);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });
