@@ -15,6 +15,8 @@ const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   vue: "vue-best-practices",
   vue3: "vue-best-practices",
   nuxt: "vue-best-practices",
+  vuejs: "vue-best-practices",
+  pinia: "vue-best-practices",
   angular: "angular-best-practices",
   angularjs: "angular-best-practices",
   ng: "angular-best-practices",

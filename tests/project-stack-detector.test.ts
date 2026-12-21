@@ -8,6 +8,7 @@ import { ManifestProjectStackDetector } from "../src/adapters/class/manifest-pro
 void describe("ManifestProjectStackDetector", () => {
   void it("detects TypeScript and Vue from tsconfig.json and package.json", async () => {
     const tempDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-vue-"));
+    const vueRouterDir = await mkdtemp(path.join(os.tmpdir(), "xim-stack-vue-router-"));
     try {
       await writeFile(path.join(tempDir, "tsconfig.json"), "{}\n", "utf8");
       await writeFile(
@@ -18,14 +19,23 @@ void describe("ManifestProjectStackDetector", () => {
         }),
         "utf8",
       );
+      await writeFile(
+        path.join(vueRouterDir, "package.json"),
+        JSON.stringify({ dependencies: { "vue-router": "^4.5.0" } }),
+        "utf8",
+      );
 
       const detector = new ManifestProjectStackDetector();
       const stack = await detector.detect(tempDir);
 
       assert.deepEqual(stack.languageSlugs, ["typescript-best-practices"]);
       assert.deepEqual(stack.frameworkSlugs, ["vue-best-practices"]);
+
+      const vueRouterStack = await detector.detect(vueRouterDir);
+      assert.deepEqual(vueRouterStack.frameworkSlugs, ["vue-best-practices"]);
     } finally {
       await rm(tempDir, { recursive: true, force: true });
+      await rm(vueRouterDir, { recursive: true, force: true });
     }
   });
 
