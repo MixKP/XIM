@@ -61,6 +61,7 @@ const EXPECTED_CLI_OPTIONS_FILES: readonly string[] = [
   "merge-options.ts",
   "recommend-options.ts",
   "scaffold-options.ts",
+  "scan-options.ts",
   "verify-options.ts",
   "worktree-options.ts",
 ];
