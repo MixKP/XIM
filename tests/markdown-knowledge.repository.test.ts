@@ -12,11 +12,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 69 catalog/language/framework/owasp/workflow guides, and all 402 classified rules", async () => {
+  void it("loads all 8 core playbooks, 71 catalog/language/framework/owasp/workflow guides, and all 416 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 77);
+    assert.equal(allSummaries.length, 79);
     assert.ok(
       allSummaries.every((summary) => summary.tags.length > 0),
       "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
@@ -443,6 +443,16 @@ void describe("MarkdownKnowledgeRepository", () => {
         expectedCount: 12,
         expectedClassification: "UI & Design System Principle",
       },
+      {
+        slug: "isc2-cybersecurity-fundamentals",
+        expectedCount: 8,
+        expectedClassification: "ISC2 Cybersecurity Foundation",
+      },
+      {
+        slug: "thai-cybersecurity-and-pdpa-compliance",
+        expectedCount: 6,
+        expectedClassification: "Thai Cybersecurity & Privacy Compliance",
+      },
     ];
 
     let totalPatternCount = 0;
@@ -459,7 +469,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 402);
+    assert.equal(totalPatternCount, 416);
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("howto"),
       "ui-components-and-howto-recipes",
@@ -923,6 +933,73 @@ void describe("MarkdownKnowledgeRepository", () => {
       knowledgeService.resolvePlaybookSlugAlias("legacy"),
       "software-maintenance-and-scm",
     );
+    const isc2Guide = await repository.findBySlug("isc2-cybersecurity-fundamentals");
+    const isc2Content = isc2Guide?.content ?? "";
+    for (const marker of ["IAAA", "CPTED", "Mantrap", "Two-Person", "3-2-1", "RTO", "SETA"]) {
+      assert.equal(
+        isc2Content.includes(marker),
+        true,
+        `Expected ${marker} in ISC2 Cybersecurity Fundamentals playbook`,
+      );
+    }
+    const thaiLawGuide = await repository.findBySlug("thai-cybersecurity-and-pdpa-compliance");
+    const thaiLawContent = thaiLawGuide?.content ?? "";
+    for (const marker of [
+      "NIST CSF 2.0",
+      "NCSA",
+      "CII",
+      "72",
+      "PDPA",
+      "Section 26",
+      "90",
+      "9near",
+    ]) {
+      assert.equal(
+        thaiLawContent.includes(marker),
+        true,
+        `Expected ${marker} in Thai Cybersecurity & PDPA Compliance playbook`,
+      );
+    }
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("isc2"),
+      "isc2-cybersecurity-fundamentals",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("isc2-cc"),
+      "isc2-cybersecurity-fundamentals",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("bcp"),
+      "isc2-cybersecurity-fundamentals",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("drp"),
+      "isc2-cybersecurity-fundamentals",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("cpted"),
+      "isc2-cybersecurity-fundamentals",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("rbac"),
+      "isc2-cybersecurity-fundamentals",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("thai-law"),
+      "thai-cybersecurity-and-pdpa-compliance",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("pdpa"),
+      "thai-cybersecurity-and-pdpa-compliance",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("ncsa"),
+      "thai-cybersecurity-and-pdpa-compliance",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("cii"),
+      "thai-cybersecurity-and-pdpa-compliance",
+    );
   });
 
   void it("allows later knowledge directories to override built-in slugs and add custom guides", async () => {
@@ -965,7 +1042,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 78);
+      assert.equal(summaries.length, 80);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });

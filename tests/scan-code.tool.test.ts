@@ -598,6 +598,16 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       taskOrSmell: "asvs v9 self-contained tokens ignoreExpiration v17 webrtc turn srtp dtls",
     });
     assert.match(asvsWebRtcRes.content[0]?.text ?? "", /`owasp-asvs-verification-standard`/);
+
+    const isc2Res = await tool.execute({
+      taskOrSmell: "isc2 cpted mantrap bcp drp rto rpo 3-2-1 backup",
+    });
+    assert.match(isc2Res.content[0]?.text ?? "", /`isc2-cybersecurity-fundamentals`/);
+
+    const thaiLawRes = await tool.execute({
+      taskOrSmell: "thai pdpa 72 hour breach ncsa cii computer crime act 90 day traffic log",
+    });
+    assert.match(thaiLawRes.content[0]?.text ?? "", /`thai-cybersecurity-and-pdpa-compliance`/);
   });
 
   void it("dogfoods xim own src/ directory with PASSED Quality Gate and A Security/Reliability ratings", async () => {

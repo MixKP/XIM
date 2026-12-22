@@ -146,7 +146,7 @@ Supported presets: `vite`, `nextjs`, `angular`, `nestjs`, `hono`, `turborepo`, `
 - **Languages & UI**: `typescript`, `javascript`, `html`, `css-styling`, `ui-components-and-howto-recipes` (`howto`), `java`, `kotlin`, `csharp-dotnet`, `python`, `go`, `rust`, `c-cpp`, `php`, `bash-shell` (`<lang>-best-practices`)
 - **Frameworks**: `vue`, `angular`, `react-nextjs`, `bootstrap`, `asp-aspnet`, `dotnet-framework`, `nestjs`, `express-hono`, `spring-boot`, `fastapi`, `django`, `go-http-frameworks` (`<fw>-best-practices`)
 - **OWASP (`xim read owasp`)**: `owasp-01-2025` .. `owasp-10-2025`, `owasp-01-2021` .. `owasp-10-2021` (`owasp-2021`), `owasp-asvs-verification-standard` (`asvs`), `owasp-cheat-sheet-series` (`cheatsheet`), `owasp-devsecops-guideline` (`devsecops`), and `owasp-wstg-testing-guide` (`wstg`)
-- **Testing, Security & Workflow**: `project-bootstrap`, `technical-debt-management`, `secure-coding-and-metrics`, `cybersecurity-and-appsec`, `software-testing-techniques`, `software-maintenance-and-scm`
+- **Testing, Security & Workflow**: `project-bootstrap`, `technical-debt-management`, `secure-coding-and-metrics`, `cybersecurity-and-appsec`, `isc2-cybersecurity-fundamentals` (`isc2`, `bcp`, `drp`), `thai-cybersecurity-and-pdpa-compliance` (`pdpa`, `ncsa`, `thai-law`), `software-testing-techniques`, `software-maintenance-and-scm`
 
 Add custom playbooks by placing `kebab-case.md` files with YAML frontmatter in `knowledge/` or any path configured in `xim.config.json` (`knowledgeDirs`).
 
