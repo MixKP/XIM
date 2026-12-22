@@ -361,6 +361,29 @@ const resolveOwaspGroupEntries = (
     .sort((left, right) => knowledgeService.compareOwaspSlugs(left.slug, right.slug));
 };
 
+const resolveExpandedEntriesForSlug = (
+  records: readonly LoadedKnowledgeRecord[],
+  entryMap: ReadonlyMap<string, KnowledgeEntry>,
+  rawSlug: string,
+): readonly KnowledgeEntry[] => {
+  const owaspEntries = resolveOwaspGroupEntries(records, rawSlug);
+  if (owaspEntries.length > 0) {
+    return owaspEntries;
+  }
+
+  const groupSlugs = knowledgeService.resolvePlaybookGroupSlugs(rawSlug);
+  if (groupSlugs !== null) {
+    return groupSlugs
+      .map((groupSlug) => entryMap.get(groupSlug))
+      .filter((entry): entry is KnowledgeEntry => entry !== undefined);
+  }
+
+  const normalized = rawSlug.trim().toLowerCase();
+  const found =
+    entryMap.get(normalized) ?? entryMap.get(knowledgeService.resolvePlaybookSlugAlias(normalized));
+  return found !== undefined ? [found] : [];
+};
+
 export class MarkdownKnowledgeRepository implements KnowledgeRepository {
   private readonly knowledgeDirs: readonly string[];
   private readonly coreSlugSet: ReadonlySet<string>;
@@ -404,23 +427,12 @@ export class MarkdownKnowledgeRepository implements KnowledgeRepository {
     const seenSlugs = new Set<string>();
 
     for (const slug of slugs) {
-      const groupEntries = resolveOwaspGroupEntries(records, slug);
-      if (groupEntries.length > 0) {
-        for (const entry of groupEntries) {
-          if (!seenSlugs.has(entry.slug)) {
-            seenSlugs.add(entry.slug);
-            matched.push(entry);
-          }
+      const expandedEntries = resolveExpandedEntriesForSlug(records, entryMap, slug);
+      for (const entry of expandedEntries) {
+        if (!seenSlugs.has(entry.slug)) {
+          seenSlugs.add(entry.slug);
+          matched.push(entry);
         }
-        continue;
-      }
-      const normalized = slug.trim().toLowerCase();
-      const found =
-        entryMap.get(normalized) ??
-        entryMap.get(knowledgeService.resolvePlaybookSlugAlias(normalized));
-      if (found !== undefined && !seenSlugs.has(found.slug)) {
-        seenSlugs.add(found.slug);
-        matched.push(found);
       }
     }
     return matched;

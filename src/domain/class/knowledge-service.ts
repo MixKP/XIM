@@ -18,6 +18,12 @@ const OWASP_GROUP_ALL_ALIASES: ReadonlySet<string> = new Set([
 const OWASP_GROUP_YEAR_PATTERN = /^(?:owasp-(?:top-?10-)?|top-?10-)(2\d{3})$/;
 const OWASP_ITEM_SHORTHAND_PATTERN = /^(?:owasp[-_:]?)?a?(\d{1,2})[-_:](2\d{3})$/;
 
+const PLAYBOOK_GROUP_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  "ui-ux": ["ui-design-principles", "ux-engineering-and-usability"],
+  uiux: ["ui-design-principles", "ux-engineering-and-usability"],
+  "ui-and-ux": ["ui-design-principles", "ux-engineering-and-usability"],
+};
+
 const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   ts: "typescript-best-practices",
   typescript: "typescript-best-practices",
@@ -87,13 +93,33 @@ const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   modeling: "software-design-and-modeling",
   dfd: "software-design-and-modeling",
   uml: "software-design-and-modeling",
+  ui: "ui-design-principles",
   "ui-design": "ui-design-principles",
-  ux: "ui-design-principles",
-  "ui-ux": "ui-design-principles",
   "design-system": "ui-design-principles",
   figma: "ui-design-principles",
   hig: "ui-design-principles",
   "apple-hig": "ui-design-principles",
+  ux: "ux-engineering-and-usability",
+  "ux-engineering": "ux-engineering-and-usability",
+  usability: "ux-engineering-and-usability",
+  heuristics: "ux-engineering-and-usability",
+  nielsen: "ux-engineering-and-usability",
+  "laws-of-ux": "ux-engineering-and-usability",
+  "ux-laws": "ux-engineering-and-usability",
+  doherty: "ux-engineering-and-usability",
+  tesler: "ux-engineering-and-usability",
+  postel: "ux-engineering-and-usability",
+  ia: "ux-engineering-and-usability",
+  "information-architecture": "ux-engineering-and-usability",
+  "user-flow": "ux-engineering-and-usability",
+  "user-flows": "ux-engineering-and-usability",
+  onboarding: "ux-engineering-and-usability",
+  microcopy: "ux-engineering-and-usability",
+  "ux-writing": "ux-engineering-and-usability",
+  "form-ux": "ux-engineering-and-usability",
+  "perceived-performance": "ux-engineering-and-usability",
+  heart: "ux-engineering-and-usability",
+  "ux-metrics": "ux-engineering-and-usability",
   coupling: "engineering-principles",
   cohesion: "engineering-principles",
   security: "secure-coding-and-metrics",
@@ -305,6 +331,11 @@ class KnowledgeService {
       return null;
     }
     return { rank, year };
+  }
+
+  public resolvePlaybookGroupSlugs(rawSlug: string): readonly string[] | null {
+    const normalized = rawSlug.trim().toLowerCase();
+    return PLAYBOOK_GROUP_ALIASES[normalized] ?? null;
   }
 
   public resolveOwaspGroupFilter(rawSlug: string): OwaspGroupFilter | null {

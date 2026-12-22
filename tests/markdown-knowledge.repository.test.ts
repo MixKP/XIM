@@ -12,11 +12,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 71 catalog/language/framework/owasp/workflow guides, and all 416 classified rules", async () => {
+  void it("loads all 8 core playbooks, 72 catalog/language/framework/owasp/workflow guides, and all 426 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 79);
+    assert.equal(allSummaries.length, 80);
     assert.ok(
       allSummaries.every((summary) => summary.tags.length > 0),
       "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
@@ -39,7 +39,7 @@ void describe("MarkdownKnowledgeRepository", () => {
     assert.ok(antiSlopSummaries.some((summary) => summary.slug === "technical-debt-management"));
 
     const principleSummaries = await repository.findSummaries({ category: "principle" });
-    assert.equal(principleSummaries.length, 6);
+    assert.equal(principleSummaries.length, 7);
 
     const languageSummaries = await repository.findSummaries({ category: "language" });
     assert.equal(languageSummaries.length, 14);
@@ -444,6 +444,11 @@ void describe("MarkdownKnowledgeRepository", () => {
         expectedClassification: "UI & Design System Principle",
       },
       {
+        slug: "ux-engineering-and-usability",
+        expectedCount: 10,
+        expectedClassification: "UX Engineering & Usability Principle",
+      },
+      {
         slug: "isc2-cybersecurity-fundamentals",
         expectedCount: 8,
         expectedClassification: "ISC2 Cybersecurity Foundation",
@@ -469,7 +474,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 416);
+    assert.equal(totalPatternCount, 426);
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("howto"),
       "ui-components-and-howto-recipes",
@@ -656,9 +661,83 @@ void describe("MarkdownKnowledgeRepository", () => {
     );
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("dfd"), "software-design-and-modeling");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("uml"), "software-design-and-modeling");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("ui"), "ui-design-principles");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("ui-design"), "ui-design-principles");
-    assert.equal(knowledgeService.resolvePlaybookSlugAlias("ux"), "ui-design-principles");
-    assert.equal(knowledgeService.resolvePlaybookSlugAlias("ui-ux"), "ui-design-principles");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("ux"), "ux-engineering-and-usability");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("ux-engineering"),
+      "ux-engineering-and-usability",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("usability"),
+      "ux-engineering-and-usability",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("heuristics"),
+      "ux-engineering-and-usability",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("nielsen"),
+      "ux-engineering-and-usability",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("laws-of-ux"),
+      "ux-engineering-and-usability",
+    );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("ia"), "ux-engineering-and-usability");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("microcopy"),
+      "ux-engineering-and-usability",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("ux-writing"),
+      "ux-engineering-and-usability",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("form-ux"),
+      "ux-engineering-and-usability",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("heart"),
+      "ux-engineering-and-usability",
+    );
+    assert.deepEqual(knowledgeService.resolvePlaybookGroupSlugs("ui-ux"), [
+      "ui-design-principles",
+      "ux-engineering-and-usability",
+    ]);
+    assert.deepEqual(knowledgeService.resolvePlaybookGroupSlugs("uiux"), [
+      "ui-design-principles",
+      "ux-engineering-and-usability",
+    ]);
+    assert.deepEqual(knowledgeService.resolvePlaybookGroupSlugs("ui-and-ux"), [
+      "ui-design-principles",
+      "ux-engineering-and-usability",
+    ]);
+    const uiUxEntries = await repository.findManyBySlugs(["ui-ux"]);
+    assert.deepEqual(
+      uiUxEntries.map((entry) => entry.slug),
+      ["ui-design-principles", "ux-engineering-and-usability"],
+    );
+    const uxGuide = await repository.findBySlug("ux-engineering-and-usability");
+    const uxContent = uxGuide?.content ?? "";
+    for (const marker of [
+      "Nielsen",
+      "Doherty Threshold",
+      "Tesler",
+      "Postel",
+      "Peak-End",
+      "Information Architecture",
+      "Microcopy",
+      "Reward Early",
+      "100ms",
+      "HEART",
+    ]) {
+      assert.equal(
+        uxContent.includes(marker),
+        true,
+        `Expected ${marker} in UX Engineering & Usability playbook`,
+      );
+    }
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("design-system"),
       "ui-design-principles",
@@ -1042,7 +1121,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 80);
+      assert.equal(summaries.length, 81);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });

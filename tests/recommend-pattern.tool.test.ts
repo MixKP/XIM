@@ -1374,4 +1374,55 @@ void describe("xim MCP tools", () => {
     assert.match(sectionText, /fieldset/);
     assert.match(sectionText, /HttpOnly/);
   });
+
+  void it("recommends ux-engineering-and-usability rules and expands ui-ux group in GetKnowledgeTool", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository, new ManifestProjectStackDetector());
+    const getTool = new GetKnowledgeTool(repository);
+
+    const formUxResponse = await tool.execute({
+      taskOrSmell:
+        "premature red validation error on first keystroke blocking paste in password or otp field missing inputmode autocomplete",
+    });
+    const formUxText = formUxResponse.content[0]?.text ?? "";
+    assert.match(
+      formUxText,
+      /## Reward-Early Punish-Late Form UX, HTML Input Ergonomics \(autocomplete\/inputmode\) & Paste Safety \[UX Engineering & Usability Principle\]/,
+    );
+    assert.match(formUxText, /`ux-engineering-and-usability`/);
+
+    const microcopyResponse = await tool.execute({
+      taskOrSmell:
+        "exposing raw HTTP 500 or SQL error code to end users vague OK Yes modal button labels unhelpful blank empty state",
+    });
+    assert.match(
+      microcopyResponse.content[0]?.text ?? "",
+      /## Action-Oriented UX Writing, 3-Part Error Recovery Microcopy & Constructive Empty States \[UX Engineering & Usability Principle\]/,
+    );
+
+    const cognitiveLawsResponse = await tool.execute({
+      taskOrSmell:
+        "sluggish interaction latency exceeding 400ms breaking flow doherty threshold dumping raw config flags tesler law",
+    });
+    assert.match(
+      cognitiveLawsResponse.content[0]?.text ?? "",
+      /## Cognitive Load & Speed Laws: Doherty Threshold \(< 400ms\), Miller's Chunking & Tesler's Law \[UX Engineering & Usability Principle\]/,
+    );
+
+    const heartMetricsResponse = await tool.execute({
+      taskOrSmell:
+        "measuring only vanity pageviews without google heart task success rate time-on-task or usability testing",
+    });
+    assert.match(
+      heartMetricsResponse.content[0]?.text ?? "",
+      /## Google HEART UX Metrics \(Goals-Signals-Metrics\), 5-User Task Testing & Cognitive Walkthroughs \[UX Engineering & Usability Principle\]/,
+    );
+
+    const uiUxResponse = await getTool.execute({ slug: "ui-ux" });
+    assert.equal(uiUxResponse.isError, undefined);
+    const uiUxText = uiUxResponse.content[0]?.text ?? "";
+    assert.match(uiUxText, /<!-- playbook: ui-design-principles \(principle\) -->/);
+    assert.match(uiUxText, /<!-- playbook: ux-engineering-and-usability \(principle\) -->/);
+    assert.equal(uiUxText.includes("Note: Playbook(s) not found"), false);
+  });
 });

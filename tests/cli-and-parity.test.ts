@@ -33,7 +33,7 @@ void describe("CLI and MCP parity (DoctorTool, RecommendCommand, VerifyCommand, 
     const text = response.content[0]?.text ?? "";
 
     assert.equal(response.isError, undefined);
-    assert.match(text, /Playbooks: 79 loaded/);
+    assert.match(text, /Playbooks: 80 loaded/);
     assert.match(text, /Health audit: OK \(0 issues\)/);
     assert.match(text, /languages=\[typescript-best-practices\]/);
   });
@@ -92,6 +92,12 @@ void describe("CLI and MCP parity (DoctorTool, RecommendCommand, VerifyCommand, 
       assert.equal(await router.dispatch(["get", "figma"]), 0);
       assert.equal(await router.dispatch(["get", "hig"]), 0);
       assert.equal(await router.dispatch(["get", "apple-hig", "--section", "User Agency"]), 0);
+      assert.equal(await router.dispatch(["get", "ux"]), 0);
+      assert.equal(await router.dispatch(["get", "nielsen", "--section", "Nielsen"]), 0);
+      assert.equal(await router.dispatch(["get", "heart", "--section", "HEART"]), 0);
+      assert.equal(await router.dispatch(["get", "ui-ux"]), 0);
+      assert.equal(await router.dispatch(["get", "ui-ux", "--section", "Doherty"]), 0);
+      assert.equal(await router.dispatch(["get", "ui-ux", "--section", "User Agency"]), 0);
       assert.equal(await router.dispatch(["get", "devsecops"]), 0);
       assert.equal(await router.dispatch(["get", "wstg"]), 0);
       assert.equal(await router.dispatch(["get", "owasp-wstg"]), 0);

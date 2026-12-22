@@ -19,6 +19,10 @@ const isRequestedSlugFound = (
   ) {
     return true;
   }
+  const groupSlugs = knowledgeService.resolvePlaybookGroupSlugs(lower);
+  if (groupSlugs !== null) {
+    return groupSlugs.some((slug) => foundSlugSet.has(slug));
+  }
   const owaspGroup = knowledgeService.resolveOwaspGroupFilter(lower);
   if (owaspGroup === null) {
     return false;
