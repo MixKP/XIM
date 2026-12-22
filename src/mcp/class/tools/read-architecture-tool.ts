@@ -2,6 +2,7 @@ import path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { architectureAuditService } from "../../../domain/class/architecture-audit-service.js";
+import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
 import { DEFAULT_ARCHITECTURE_FILE } from "../../../domain/model/architecture-diagram.js";
 import type { ArchitectureRepository } from "../../../domain/repository/architecture-repository.js";
 import { drawioXmlParserService } from "../../../domain/class/drawio-xml-parser-service.js";
@@ -104,10 +105,14 @@ export class ReadArchitectureTool implements McpTool {
         ],
       };
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
       return {
         isError: true,
-        content: [{ type: "text", text: `error: ${message}` }],
+        content: [
+          {
+            type: "text",
+            text: diagnosticErrorService.formatCaughtError("xim_read_architecture", error),
+          },
+        ],
       };
     }
   }

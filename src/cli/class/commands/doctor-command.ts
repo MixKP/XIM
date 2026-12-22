@@ -1,3 +1,4 @@
+import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
 import type { KnowledgeRepositoryFactory } from "../../../domain/repository/knowledge-repository.js";
 import type { ProjectStackDetector } from "../../../domain/interface/project-stack-detector.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
@@ -36,8 +37,8 @@ export class DoctorCommand implements CliCommand {
     try {
       options = DoctorOptions.fromArgs(args);
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      process.stderr.write(`Error: ${message}\n`);
+      const formatted = diagnosticErrorService.formatCaughtError("xim doctor options", error);
+      process.stderr.write(`${formatted}\n`);
       return 1;
     }
 

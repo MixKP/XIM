@@ -1,4 +1,5 @@
 import { changeVerificationService } from "../../../domain/class/change-verification-service.js";
+import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
 import type { ChangeVerifier } from "../../../domain/interface/change-verifier.js";
 import type { CliCommand } from "../../interface/cli-command.js";
 import { VerifyOptions } from "../options/verify-options.js";
@@ -45,8 +46,8 @@ export class VerifyCommand implements CliCommand {
       process.stdout.write(`${receipt}\n`);
       return 0;
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      process.stderr.write(`error: ${message}\n`);
+      const formatted = diagnosticErrorService.formatCaughtError("xim check", error);
+      process.stderr.write(`${formatted}\n`);
       return 1;
     }
   }

@@ -1,4 +1,5 @@
 import { COMMIT_TYPES } from "../../../domain/model/git-commit.js";
+import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
 import { gitCommitService } from "../../../domain/class/git-commit-service.js";
 import type { GitCommitGatewayFactory } from "../../../domain/repository/git-workflow-gateway.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
@@ -62,8 +63,8 @@ export class CommitCommand implements CliCommand {
       process.stdout.write(`${gitCommitService.formatCommitReceipt(outcome)}\n`);
       return 0;
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      process.stderr.write(`error: ${message}\n`);
+      const formatted = diagnosticErrorService.formatCaughtError("xim commit", error);
+      process.stderr.write(`${formatted}\n`);
       return 1;
     }
   }

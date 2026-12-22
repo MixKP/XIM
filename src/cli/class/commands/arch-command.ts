@@ -1,5 +1,6 @@
 import path from "node:path";
 import { architectureAuditService } from "../../../domain/class/architecture-audit-service.js";
+import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
 import { DEFAULT_ARCHITECTURE_FILE } from "../../../domain/model/architecture-diagram.js";
 import type { ArchitectureRepository } from "../../../domain/repository/architecture-repository.js";
 import type { ArchitectureStudioLauncher } from "../../../domain/interface/architecture-studio-launcher.js";
@@ -125,8 +126,8 @@ export class ArchCommand implements CliCommand {
 
       return 0;
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      process.stderr.write(`error: ${message}\n`);
+      const formatted = diagnosticErrorService.formatCaughtError("xim arch", error);
+      process.stderr.write(`${formatted}\n`);
       return 1;
     }
   }

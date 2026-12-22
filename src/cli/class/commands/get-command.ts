@@ -1,3 +1,4 @@
+import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
 import type { KnowledgeRepositoryFactory } from "../../../domain/repository/knowledge-repository.js";
 import { markdownSectionService } from "../../../domain/class/markdown-section-service.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
@@ -40,8 +41,8 @@ export class GetCommand implements CliCommand {
     try {
       options = GetOptions.fromArgs(args);
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      process.stderr.write(`Error: ${message}\n`);
+      const formatted = diagnosticErrorService.formatCaughtError("xim read options", error);
+      process.stderr.write(`${formatted}\n`);
       return 1;
     }
 

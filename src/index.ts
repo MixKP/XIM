@@ -95,6 +95,11 @@ export type {
   ProjectScaffolderFactory,
 } from "./domain/interface/project-scaffolder.js";
 export { commandSuggestionService } from "./domain/class/command-suggestion-service.js";
+export { diagnosticErrorService } from "./domain/class/diagnostic-error-service.js";
+export type {
+  DiagnosticFailure,
+  DiagnosticFailureCode,
+} from "./domain/model/diagnostic-failure.js";
 export type {
   AntiSlopConfig,
   ClientTargetConfig,

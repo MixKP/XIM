@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 import os from "node:os";
 import path from "node:path";
+import type {
+  GitWorkflowConfig,
+  McpServerStarter,
+  XimConfig,
+} from "./domain/model/setup-config.js";
 import { HttpArchitectureStudioLauncher } from "./adapters/class/http-architecture-studio-launcher.js";
 import { WorkspaceArchitectureRepository } from "./adapters/repository/workspace-architecture-repository.js";
 import { GitCliGateway } from "./adapters/class/git-cli-gateway.js";
@@ -30,11 +35,7 @@ import { ScaffoldCommand } from "./cli/class/commands/scaffold-command.js";
 import { ScanCommand } from "./cli/class/commands/scan-command.js";
 import { VerifyCommand } from "./cli/class/commands/verify-command.js";
 import { WorktreeCommand } from "./cli/class/commands/worktree-command.js";
-import type {
-  GitWorkflowConfig,
-  McpServerStarter,
-  XimConfig,
-} from "./domain/model/setup-config.js";
+import { diagnosticErrorService } from "./domain/class/diagnostic-error-service.js";
 import { CreateCommitTool } from "./mcp/class/tools/create-commit-tool.js";
 import { DesignArchitectureTool } from "./mcp/class/tools/design-architecture-tool.js";
 import { DoctorTool } from "./mcp/class/tools/doctor-tool.js";
@@ -127,7 +128,8 @@ const runCli = async (): Promise<void> => {
 };
 
 runCli().catch((error: unknown) => {
-  const message = error instanceof Error ? error.message : String(error);
-  process.stderr.write(`xim error: ${message}\n`);
+  process.stderr.write(
+    `${diagnosticErrorService.formatCaughtError("xim CLI entrypoint", error)}\n`,
+  );
   process.exitCode = 1;
 });
