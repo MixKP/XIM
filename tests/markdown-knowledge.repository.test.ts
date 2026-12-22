@@ -12,7 +12,7 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 55 catalog/language/framework/owasp/workflow guides, and all 346 classified rules", async () => {
+  void it("loads all 8 core playbooks, 55 catalog/language/framework/owasp/workflow guides, and all 350 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
@@ -370,7 +370,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       },
       {
         slug: "ui-design-principles",
-        expectedCount: 8,
+        expectedCount: 12,
         expectedClassification: "UI & Design System Principle",
       },
     ];
@@ -389,7 +389,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 346);
+    assert.equal(totalPatternCount, 350);
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("howto"),
       "ui-components-and-howto-recipes",
@@ -584,6 +584,8 @@ void describe("MarkdownKnowledgeRepository", () => {
       "ui-design-principles",
     );
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("figma"), "ui-design-principles");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("hig"), "ui-design-principles");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("apple-hig"), "ui-design-principles");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("coupling"), "engineering-principles");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("cohesion"), "engineering-principles");
     assert.equal(

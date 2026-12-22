@@ -90,6 +90,8 @@ const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   "ui-ux": "ui-design-principles",
   "design-system": "ui-design-principles",
   figma: "ui-design-principles",
+  hig: "ui-design-principles",
+  "apple-hig": "ui-design-principles",
   coupling: "engineering-principles",
   cohesion: "engineering-principles",
   security: "secure-coding-and-metrics",

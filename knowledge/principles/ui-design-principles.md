@@ -1,5 +1,5 @@
 ---
-title: "UI Design Principles & Systematic Design Systems (Figma Resource Library, Gestalt, Fitts/Hick & Anti-UI-Slop)"
+title: "UI Design Principles & Systematic Design Systems (Figma Resource Library, Apple HIG, Gestalt, Fitts/Hick & Anti-UI-Slop)"
 category: principle
 tags:
   [
@@ -8,15 +8,21 @@ tags:
     ux,
     design-system,
     figma,
+    hig,
+    apple-hig,
     visual-hierarchy,
     typography,
     spacing,
     gestalt,
     design-tokens,
+    user-agency,
+    privacy-ux,
+    rtl,
+    direct-manipulation,
     accessibility,
     wcag,
   ]
-summary: Operationalize Figma's UI Design Principles and systematic design-system discipline across visual hierarchy, 4px/8px Gestalt spacing, 3-tier design tokens & WCAG 2.2 contrast, Hick's/Fitts's laws, complete 8-state interactive matrices, variant composition, and fluid responsive layouts.
+summary: Operationalize Figma's UI Design Principles and Apple Human Interface Guidelines (HIG) across visual hierarchy, 4px/8px Gestalt spacing, 3-tier design tokens & WCAG 2.2 contrast, Hick's/Fitts's laws, 8-state matrices, variant composition, content-first deference/depth, user agency/undo, responsible zero-dark-pattern UX, and Dynamic Type/RTL flexibility.
 isCore: false
 patterns:
   - patternName: Visual Hierarchy, Modular Type Ramp & Single Focal Point
@@ -99,11 +105,51 @@ patterns:
       ]
     whenToUse: "Build fluid Figma Auto-Layout equivalents in CSS (`flex`/`grid`, `minmax()`, `clamp()`, container queries) rather than fixed pixel widths; stress-test every component against 0-char, 2x-length i18n strings (`text-overflow: ellipsis` / `overflow-wrap: anywhere`), and `200%` browser zoom; keep transitions purposeful (`120–240ms` ease-out on `transform`/`opacity`) and honor `prefers-reduced-motion: reduce`."
     stopRule: "Never hardcode fixed heights on text containers or add decorative `> 400ms` bounce animations to productivity workflows."
+  - patternName: Content-First Deference, Aesthetic Integrity & Z-Axis Depth (Apple HIG)
+    classification: UI & Design System Principle
+    problemSignals:
+      [
+        heavy persistent chrome sidebars banners crowding out primary user content,
+        over-decorated flashy gradients animations inside serious productivity utility UI,
+        flat z-index soup lacking clear elevation layer separation between canvas sheet modal,
+      ]
+    whenToUse: "Apply Apple HIG Purpose, Deference, Depth & Aesthetic Integrity: let UI chrome step back so user content dominates the viewport, match visual tone to functional purpose (calm unobtrusive controls for productivity tools), and define a strict 3–4 level z-axis elevation scale (base canvas -> raised card -> sticky bar/popover -> modal sheet) using subtle surface contrast or backdrop blur rather than heavy borders."
+    stopRule: "Never let navigation headers, toolbars, or promotional banners consume more than ~15–20% of the active viewport or add gratuitous visual chrome that competes with user content."
+  - patternName: User Agency, Reversible Undo/Cancel Flows & Direct Manipulation (Apple HIG)
+    classification: UI & Design System Principle
+    problemSignals:
+      [
+        irreversible destructive delete or bulk edit with no undo toast or cancel path,
+        clunky modal form dialog required for simple inline rename reorder or toggle,
+        drag and drop gesture control inaccessible to keyboard or screen-reader users,
+      ]
+    whenToUse: "Honor Apple HIG Agency & Direct Manipulation: keep users in control with non-blocking Undo (`Cmd/Ctrl+Z` or timed Undo toast) for routine edits and abortable `Cancel` controls on long tasks, let users act directly on onscreen objects (inline rename, drag-to-reorder, live scrubbers) with immediate visual feedback, and always pair pointer/touch gestures with keyboard and button equivalents."
+    stopRule: "Never interrupt routine reversible actions with nagging 'Are you sure?' confirmation modals when an immediate Undo path is safer and faster—reserve blocking confirmation dialogs strictly for truly irreversible high-blast-radius operations."
+  - patternName: Responsible UX, Contextual Permissions & Zero Dark Patterns (Apple HIG)
+    classification: UI & Design System Principle
+    problemSignals:
+      [
+        requesting camera location notification permissions immediately on cold page load,
+        dark pattern deceptive confirmshaming pre-checked opt-in or hidden cancel button,
+        collecting unnecessary personal fields without transparent purpose explanation,
+      ]
+    whenToUse: "Follow Apple HIG Responsibility: request sensitive browser/OS permissions (`notifications`, `geolocation`, `camera`, `clipboard`) only in context at the moment the user triggers a feature needing them (explaining why and degrading gracefully if denied), practice data minimization with explicit opt-in defaults, and make unsubscribe/cancel/delete-account paths as clear and symmetric as sign-up."
+    stopRule: "Never prompt for OS/browser permissions on initial page load, pre-check marketing/tracking boxes, or disguise secondary/opt-out choices with manipulative visual hierarchy."
+  - patternName: Adaptive Flexibility: Dynamic Type (rem), Logical RTL Properties & Environmental Modes (Apple HIG)
+    classification: UI & Design System Principle
+    problemSignals:
+      [
+        hardcoded margin-left padding-right text-align left breaking RTL localization,
+        fixed px font sizes or fixed container heights clipping user Dynamic Type text scaling,
+        translucent glass blur or low-contrast theme ignoring prefers-contrast prefers-reduced-transparency,
+      ]
+    whenToUse: "Operationalize Apple HIG Flexibility across diverse environments and assistive settings: size typography and spacing in relative `rem`/`em` units so user font scaling (`Dynamic Type` / 200% text zoom) reflows cleanly, author layout directions exclusively with CSS Logical Properties (`margin-inline-start`, `padding-inline`, `inset-inline-end`, `text-align: start`) for automatic LTR/RTL support, and adapt surfaces to `prefers-color-scheme`, `prefers-contrast: more`, and `prefers-reduced-transparency`."
+    stopRule: "Never disable viewport pinch-to-zoom (`maximum-scale=1` / `user-scalable=no`) or hardcode physical `left`/`right` directional spacing in reusable UI components."
 ---
 
 # UI Design Principles & Systematic Design Systems
 
-Grounded in **Figma's UI Design Principles Resource Library**, Figma's product design philosophy (_Powerful, Precise, Systematic, Predictable, Biased Toward Simplicity, Natural Mental Models_), **Gestalt perception laws**, **Hick's / Fitts's / Jakob's Laws**, and **WCAG 2.2 AA** accessibility. Core rule: **Every visual decision (scale, space, color, state) must serve comprehension and task completion—zero decorative UI slop.**
+Grounded in **Figma's UI Design Principles Resource Library**, **Apple's Human Interface Guidelines (HIG)** (_Purpose, Agency, Responsibility, Familiarity, Flexibility_ + _Clarity, Deference, Depth, Aesthetic Integrity, Direct Manipulation_), **Gestalt perception laws**, **Hick's / Fitts's / Jakob's Laws**, and **WCAG 2.2 AA** accessibility. Core rule: **Every visual decision (scale, space, color, state) must serve comprehension and task completion—zero decorative UI slop.**
 
 ## 1. Visual Hierarchy, Modular Type Ramp & Single Focal Point
 
@@ -178,3 +224,54 @@ Every interactive component and screen must handle all 8 states before shipping:
 - **Fluid Auto-Layout in CSS:** Mirror Figma Auto Layout with `display: flex` / `grid`, `gap`, `minmax(0, 1fr)`, `clamp()`, and `@container` queries—never fixed pixel widths or fixed heights on text blocks.
 - **Content & Zoom Stress-Testing:** Verify every layout with empty values, 2x-length localized strings (`overflow-wrap: anywhere` / `text-overflow: ellipsis`), and `200%` browser zoom.
 - **Purposeful Motion:** Animate only compositor-friendly `transform` and `opacity` (`120–240ms` ease-out) to clarify spatial transitions, and disable or shorten motion under `@media (prefers-reduced-motion: reduce)`.
+
+## 9. Content-First Deference, Aesthetic Integrity & Z-Axis Depth (Apple HIG)
+
+- **Purpose & Deference:** Keep chrome restrained so user content owns the viewport (navigation bars and banners should stay compact, never crowding out the workspace).
+- **Aesthetic Integrity:** Match visual energy to task seriousness—calm, quiet surfaces and predictable controls for productivity apps; expressive visuals only where immersion is the core product.
+- **Explicit Z-Axis Depth Scale:** Replace arbitrary `z-index: 9999` values with 4 intentional elevation tiers:
+
+| Elevation Tier  | Z-Index Token      | Surface Treatment & Role                                |
+| :-------------- | :----------------- | :------------------------------------------------------ |
+| **Base Canvas** | `--z-base: 0`      | Primary reading/work surface                            |
+| **Raised Card** | `--z-raised: 10`   | Subtle surface tint + hairline border or soft shadow    |
+| **Sticky/Pop**  | `--z-overlay: 100` | Sticky toolbars, dropdowns, popovers (subtle blur/tint) |
+| **Modal Sheet** | `--z-modal: 1000`  | Top-layer `<dialog>` / sheets with dimmed backdrop      |
+
+## 10. User Agency, Reversible Undo/Cancel & Direct Manipulation (Apple HIG)
+
+- **Undo Over Nagging Modals:** For routine reversible actions (archive, move, edit, dismiss), apply immediately with a non-blocking Undo toast or `Cmd/Ctrl+Z` shortcut. Reserve blocking confirmation dialogs strictly for irreversible, high-blast-radius operations (deleting a workspace or billing account).
+- **Abortable Long Operations:** Every upload, export, or multi-step workflow must show live progress and an immediate `Cancel` path.
+- **Direct Manipulation + Keyboard Parity:** Prefer direct inline editing, drag-to-reorder, and live sliders over nested modal forms, while always providing keyboard/button equivalents (e.g., Move Up/Down buttons alongside drag handles).
+
+## 11. Responsible UX, Contextual Permissions & Zero Dark Patterns (Apple HIG)
+
+- **Just-in-Time Permissions:** Request `notifications`, `geolocation`, `camera`, or `clipboard` only when the user explicitly clicks a feature that requires it—explain the benefit first and degrade gracefully if declined.
+- **Data Minimization & Symmetric Choices:** Default marketing/tracking checkboxes to unchecked, collect only fields strictly required for the task, and keep cancellation/unsubscribe/delete-account flows as clear and accessible as sign-up (zero confirmshaming or hidden opt-outs).
+
+## 12. Adaptive Flexibility: Dynamic Type (`rem`), CSS Logical RTL & Environmental Modes (Apple HIG)
+
+- **User Font Scaling (`Dynamic Type`):** Use `rem`/`em` typography and flexible container heights (`min-height`, never fixed `height` on text cards), and never block pinch-to-zoom (`user-scalable=no` / `maximum-scale=1`).
+- **Automatic LTR/RTL via CSS Logical Properties & Environmental Adaptation:**
+
+```css
+.notice-banner {
+  padding-inline: 1rem;
+  padding-block: 0.75rem;
+  border-inline-start: 4px solid var(--color-accent-primary);
+  text-align: start;
+}
+
+@media (prefers-contrast: more) {
+  .notice-banner {
+    border: 2px solid currentColor;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .sticky-toolbar {
+    backdrop-filter: none;
+    background: var(--color-surface-canvas);
+  }
+}
+```

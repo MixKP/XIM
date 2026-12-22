@@ -153,6 +153,40 @@ void describe("xim MCP tools", () => {
       /## Fitts's Law Touch Targets \(>= 44x44px\), Safe Destructive Zones & Affordance \[UI & Design System Principle\]/,
     );
 
+    const higDeferenceResponse = await tool.execute({
+      taskOrSmell: "heavy persistent chrome crowding out primary user content flat z-index soup",
+    });
+    assert.match(
+      higDeferenceResponse.content[0]?.text ?? "",
+      /## Content-First Deference, Aesthetic Integrity & Z-Axis Depth \(Apple HIG\) \[UI & Design System Principle\]/,
+    );
+
+    const higAgencyResponse = await tool.execute({
+      taskOrSmell:
+        "irreversible bulk edit no undo toast drag and drop gesture inaccessible keyboard",
+    });
+    assert.match(
+      higAgencyResponse.content[0]?.text ?? "",
+      /## User Agency, Reversible Undo\/Cancel Flows & Direct Manipulation \(Apple HIG\) \[UI & Design System Principle\]/,
+    );
+
+    const higResponsibleResponse = await tool.execute({
+      taskOrSmell:
+        "requesting camera notification permissions on cold page load dark pattern confirmshaming",
+    });
+    assert.match(
+      higResponsibleResponse.content[0]?.text ?? "",
+      /## Responsible UX, Contextual Permissions & Zero Dark Patterns \(Apple HIG\) \[UI & Design System Principle\]/,
+    );
+
+    const higFlexResponse = await tool.execute({
+      taskOrSmell: "hardcoded margin-left padding-right breaking RTL localization prefers-contrast",
+    });
+    assert.match(
+      higFlexResponse.content[0]?.text ?? "",
+      /## Adaptive Flexibility: Dynamic Type \(rem\), Logical RTL Properties & Environmental Modes \(Apple HIG\) \[UI & Design System Principle\]/,
+    );
+
     const javaResponse = await tool.execute({
       taskOrSmell: "mutable java pojo boilerplate getters setters closed domain hierarchy",
     });

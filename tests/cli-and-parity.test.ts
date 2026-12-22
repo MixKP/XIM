@@ -85,6 +85,8 @@ void describe("CLI and MCP parity (DoctorTool, RecommendCommand, VerifyCommand, 
       assert.equal(await router.dispatch(["get", "a10:2025"]), 0);
       assert.equal(await router.dispatch(["get", "ui-design"]), 0);
       assert.equal(await router.dispatch(["get", "figma"]), 0);
+      assert.equal(await router.dispatch(["get", "hig"]), 0);
+      assert.equal(await router.dispatch(["get", "apple-hig", "--section", "User Agency"]), 0);
     } finally {
       await rm(tempRepo, { recursive: true, force: true });
     }
