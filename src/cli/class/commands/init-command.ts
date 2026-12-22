@@ -1,3 +1,4 @@
+import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
 import type {
   McpCommandConfig,
@@ -177,8 +178,8 @@ export class InitCommand implements CliCommand {
 
       return 0;
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      process.stderr.write(`Error: ${message}\n`);
+      const formatted = diagnosticErrorService.formatCaughtError("xim setup", error);
+      process.stderr.write(`${formatted}\n`);
       return 1;
     }
   }

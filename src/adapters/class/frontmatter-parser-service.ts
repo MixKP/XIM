@@ -186,6 +186,28 @@ const extractFrontmatterAndBody = (
   };
 };
 
+const consumeBracketContinuation = (
+  lines: readonly string[],
+  startIndex: number,
+  initialParts: readonly string[],
+): { readonly joined: string; readonly endIndex: number } => {
+  const arrayParts: string[] = [...initialParts];
+  let cursor = startIndex;
+
+  while (cursor + 1 < lines.length) {
+    cursor += 1;
+    const part = (lines[cursor] ?? "").trim();
+    if (part.length > 0) {
+      arrayParts.push(part);
+    }
+    if (part.endsWith("]")) {
+      break;
+    }
+  }
+
+  return { joined: arrayParts.join(" "), endIndex: cursor };
+};
+
 const collapseMultiLineBracketArrays = (lines: readonly string[]): string[] => {
   const collapsed: string[] = [];
 
@@ -199,7 +221,6 @@ const collapseMultiLineBracketArrays = (lines: readonly string[]): string[] => {
     const colonIndex = currentLine.indexOf(":");
     const rawValue = colonIndex === -1 ? "" : currentLine.slice(colonIndex + 1).trim();
     const nextTrimmed = (lines[index + 1] ?? "").trim();
-
     const isInlineUnclosed = rawValue.startsWith("[") && !rawValue.endsWith("]");
     const isNextLineArrayStart =
       colonIndex !== -1 && rawValue.length === 0 && nextTrimmed.startsWith("[");
@@ -210,20 +231,9 @@ const collapseMultiLineBracketArrays = (lines: readonly string[]): string[] => {
     }
 
     const keyPrefix = currentLine.slice(0, colonIndex + 1);
-    const arrayParts: string[] = isInlineUnclosed ? [rawValue] : [];
-
-    while (index + 1 < lines.length) {
-      index += 1;
-      const part = (lines[index] ?? "").trim();
-      if (part.length > 0) {
-        arrayParts.push(part);
-      }
-      if (part.endsWith("]")) {
-        break;
-      }
-    }
-
-    collapsed.push(`${keyPrefix} ${arrayParts.join(" ")}`);
+    const continued = consumeBracketContinuation(lines, index, isInlineUnclosed ? [rawValue] : []);
+    index = continued.endIndex;
+    collapsed.push(`${keyPrefix} ${continued.joined}`);
   }
 
   return collapsed;
@@ -256,6 +266,43 @@ const applyPatternField = (draft: MutablePatternDraft, key: string, rawValue: st
   }
 };
 
+const createInitialPatternDraft = (itemText: string): MutablePatternDraft => {
+  const draft: MutablePatternDraft = {};
+  const entry = splitKeyValue(itemText);
+  if (entry !== null) {
+    applyPatternField(draft, entry.key, entry.value);
+  }
+  return draft;
+};
+
+const applyPatternKeyValueAtLine = (
+  patternLines: readonly string[],
+  index: number,
+  indent: number,
+  draft: MutablePatternDraft,
+): number => {
+  const entry = splitKeyValue((patternLines[index] ?? "").trim());
+  if (entry === null) {
+    return index;
+  }
+
+  const blockMode = resolveBlockScalarMode(entry.value);
+  if (blockMode !== null) {
+    const scalar = readBlockScalar(patternLines, index, indent, blockMode);
+    applyPatternField(draft, entry.key, scalar.value);
+    return scalar.nextIndex;
+  }
+
+  if (entry.key === "problemSignals" && entry.value.length === 0) {
+    const listResult = readBlockListItems(patternLines, index, indent);
+    draft.problemSignals = listResult.items;
+    return listResult.nextIndex;
+  }
+
+  applyPatternField(draft, entry.key, entry.value);
+  return index;
+};
+
 const parsePatternLines = (patternLines: readonly string[]): PatternRule[] => {
   const patterns: PatternRule[] = [];
   let currentPattern: MutablePatternDraft | null = null;
@@ -270,39 +317,13 @@ const parsePatternLines = (patternLines: readonly string[]): PatternRule[] => {
       if (finalized !== null) {
         patterns.push(finalized);
       }
-      currentPattern = {};
-      const entry = splitKeyValue(trimmed.slice(2).trim());
-      if (entry !== null) {
-        applyPatternField(currentPattern, entry.key, entry.value);
-      }
+      currentPattern = createInitialPatternDraft(trimmed.slice(2).trim());
       continue;
     }
 
-    if (currentPattern === null) {
-      continue;
+    if (currentPattern !== null) {
+      index = applyPatternKeyValueAtLine(patternLines, index, indent, currentPattern);
     }
-
-    const entry = splitKeyValue(trimmed);
-    if (entry === null) {
-      continue;
-    }
-
-    const blockMode = resolveBlockScalarMode(entry.value);
-    if (blockMode !== null) {
-      const scalar = readBlockScalar(patternLines, index, indent, blockMode);
-      applyPatternField(currentPattern, entry.key, scalar.value);
-      index = scalar.nextIndex;
-      continue;
-    }
-
-    if (entry.key === "problemSignals" && entry.value.length === 0) {
-      const listResult = readBlockListItems(patternLines, index, indent);
-      currentPattern.problemSignals = listResult.items;
-      index = listResult.nextIndex;
-      continue;
-    }
-
-    applyPatternField(currentPattern, entry.key, entry.value);
   }
 
   const trailingPattern = finalizePatternDraft(currentPattern);

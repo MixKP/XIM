@@ -11,6 +11,7 @@ import { HttpArchitectureStudioLauncher } from "../src/adapters/class/http-archi
 import { WorkspaceArchitectureRepository } from "../src/adapters/repository/workspace-architecture-repository.js";
 import { GitCliGateway } from "../src/adapters/class/git-cli-gateway.js";
 import { GitDiffVerifier } from "../src/adapters/class/git-diff-verifier.js";
+import { FilesystemCodeScanner } from "../src/adapters/class/filesystem-code-scanner.js";
 import { ManifestProjectStackDetector } from "../src/adapters/class/manifest-project-stack-detector.js";
 import { MarkdownKnowledgeRepository } from "../src/adapters/repository/markdown-knowledge-repository.js";
 import { CliProjectScaffolder } from "../src/adapters/class/cli-project-scaffolder.js";
@@ -29,6 +30,7 @@ import { PrepareWorktreeTool } from "../src/mcp/class/tools/prepare-worktree-too
 import { ReadArchitectureTool } from "../src/mcp/class/tools/read-architecture-tool.js";
 import { RecommendPatternTool } from "../src/mcp/class/tools/recommend-pattern-tool.js";
 import { ScaffoldProjectTool } from "../src/mcp/class/tools/scaffold-project-tool.js";
+import { ScanCodeTool } from "../src/mcp/class/tools/scan-code-tool.js";
 import { VerifyChangesTool } from "../src/mcp/class/tools/verify-changes-tool.js";
 import { ximMcpServerService } from "../src/mcp/class/xim-mcp-server.js";
 
@@ -71,6 +73,12 @@ const EXPECTED_TOOL_ANNOTATIONS: Readonly<
     openWorldHint: false,
   },
   xim_verify_changes: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  xim_scan_code: {
     readOnlyHint: true,
     destructiveHint: false,
     idempotentHint: true,
@@ -175,6 +183,7 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
       new RecommendPatternTool(repository, stackDetector),
       new DoctorTool(configLoader, createRepo, stackDetector),
       new VerifyChangesTool(changeVerifier),
+      new ScanCodeTool(new FilesystemCodeScanner()),
       new ReadArchitectureTool(architectureRepository),
       new DesignArchitectureTool(architectureRepository, architectureStudio),
       new CreateCommitTool(gitGateway, changeVerifier),
@@ -195,7 +204,7 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
       assert.equal(serverVersion?.version, XIM_VERSION);
 
       const { tools: listedTools } = await client.listTools();
-      assert.equal(listedTools.length, 11);
+      assert.equal(listedTools.length, 12);
       const toolMap = new Map(listedTools.map((tool) => [tool.name, tool]));
 
       for (const [toolName, expectedHints] of Object.entries(EXPECTED_TOOL_ANNOTATIONS)) {
@@ -213,7 +222,20 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
 
       const { resources } = await client.listResources();
       assert.ok(resources.some((resource) => resource.uri === "xim://playbooks/core"));
+      assert.ok(resources.some((resource) => resource.uri === "xim://playbooks/owasp"));
       assert.ok(resources.length >= 30);
+
+      const owaspResource = await client.readResource({ uri: "xim://playbooks/owasp" });
+      const owaspFirst = owaspResource.contents[0];
+      assert.ok(owaspFirst !== undefined && "text" in owaspFirst);
+      assert.match(owaspFirst.text, /owasp-01-2025/);
+      assert.match(owaspFirst.text, /owasp-10-2025/);
+      assert.match(owaspFirst.text, /owasp-01-2021/);
+      assert.match(owaspFirst.text, /owasp-10-2021/);
+      assert.match(owaspFirst.text, /owasp-asvs-verification-standard/);
+      assert.match(owaspFirst.text, /owasp-cheat-sheet-series/);
+      assert.match(owaspFirst.text, /owasp-wstg-testing-guide/);
+      assert.equal(owaspFirst.text.includes("isCore:"), false);
 
       const { resourceTemplates } = await client.listResourceTemplates();
       assert.ok(
@@ -284,7 +306,7 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
     assert.ok(filesystemPathService.isPlainRecord(parsedManifest));
     const manifestBin = parsedManifest["bin"];
     assert.ok(filesystemPathService.isPlainRecord(manifestBin));
-    assert.equal(manifestBin["xim"], "dist/bin.js");
+    assert.equal(manifestBin["xim"], "dist/main.js");
 
     const rawLockfile = await readFile(path.join(PACKAGE_ROOT, "package-lock.json"), "utf8");
     const parsedLockfile: unknown = JSON.parse(rawLockfile);
@@ -375,7 +397,7 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
     const toolFiles = (await readdir(toolsDir))
       .filter((name) => name.endsWith("-tool.ts"))
       .sort((left, right) => left.localeCompare(right));
-    assert.equal(toolFiles.length, 11);
+    assert.equal(toolFiles.length, 12);
 
     for (const fileName of toolFiles) {
       const content = await readFile(path.join(toolsDir, fileName), "utf8");
@@ -417,6 +439,7 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
       new RecommendPatternTool(repository, stackDetector),
       new DoctorTool(configLoader, createRepo, stackDetector),
       new VerifyChangesTool(changeVerifier),
+      new ScanCodeTool(new FilesystemCodeScanner()),
       new ReadArchitectureTool(architectureRepository),
       new DesignArchitectureTool(architectureRepository, architectureStudio),
       new CreateCommitTool(gitGateway, changeVerifier),
@@ -453,6 +476,31 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
       assert.notEqual(getRes.isError, true);
       assert.match(extractFirstTextContent(getRes.content), /Naming Conventions/i);
 
+      const getOwaspRes = await client.callTool({
+        name: "xim_get_knowledge",
+        arguments: { slug: "owasp" },
+      });
+      assert.notEqual(getOwaspRes.isError, true);
+      const getOwaspText = extractFirstTextContent(getOwaspRes.content);
+      assert.match(getOwaspText, /owasp-01-2025/);
+      assert.match(getOwaspText, /owasp-10-2025/);
+      assert.match(getOwaspText, /owasp-01-2021/);
+      assert.match(getOwaspText, /owasp-10-2021/);
+      assert.match(getOwaspText, /owasp-asvs-verification-standard/);
+      assert.match(getOwaspText, /owasp-cheat-sheet-series/);
+      assert.match(getOwaspText, /owasp-wstg-testing-guide/);
+      assert.equal(getOwaspText.includes("Playbook(s) not found"), false);
+
+      const getOwasp2021Res = await client.callTool({
+        name: "xim_get_knowledge",
+        arguments: { slug: "owasp-2021" },
+      });
+      assert.notEqual(getOwasp2021Res.isError, true);
+      const getOwasp2021Text = extractFirstTextContent(getOwasp2021Res.content);
+      assert.match(getOwasp2021Text, /<!-- playbook: owasp-06-2021/);
+      assert.match(getOwasp2021Text, /<!-- playbook: owasp-10-2021/);
+      assert.equal(getOwasp2021Text.includes("<!-- playbook: owasp-01-2025"), false);
+
       const recRes = await client.callTool({
         name: "xim_recommend_pattern",
         arguments: { taskOrSmell: "strategy pattern multiple target installers" },
@@ -473,6 +521,13 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
       });
       assert.notEqual(verifyRes.isError, true);
       assert.match(extractFirstTextContent(verifyRes.content), /0 violations/);
+
+      const scanRes = await client.callTool({
+        name: "xim_scan_code",
+        arguments: { cwd: tempRepo },
+      });
+      assert.notEqual(scanRes.isError, true);
+      assert.match(extractFirstTextContent(scanRes.content), /Quality Gate: PASSED/);
 
       const designRes = await client.callTool({
         name: "xim_design_architecture",

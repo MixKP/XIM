@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { request as httpRequest } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -601,6 +602,124 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
           body: JSON.stringify({ tech: "redis" }),
         });
         assert.equal(sameOriginAdd.status, 200);
+      } finally {
+        await session.closeServer();
+      }
+    } finally {
+      await rm(tempWorkspace, { recursive: true, force: true });
+    }
+  });
+
+  void it("enforces ASVS 5.0 nonce CSP, DNS-rebinding Host guard, Fetch Metadata, JSON Content-Type, path redaction, and WCAG/HIG studio UI", async () => {
+    const tempWorkspace = await mkdtemp(path.join(os.tmpdir(), "xim-asvs-studio-"));
+    try {
+      const repository = new WorkspaceArchitectureRepository();
+      const studioLauncher = new HttpArchitectureStudioLauncher(repository);
+      const diagramPath = path.join(tempWorkspace, "docs", "architecture.drawio");
+
+      const session = await studioLauncher.launchStudio({
+        diagramFilePath: diagramPath,
+        workspaceRoot: tempWorkspace,
+        shouldOpenBrowser: false,
+        shouldWaitUntilClosed: false,
+      });
+
+      const sendRawHttpRequest = (
+        method: string,
+        reqPath: string,
+        headers: Record<string, string>,
+      ): Promise<number> => {
+        const parsedUrl = new URL(session.studioUrl);
+        return new Promise((resolve, reject) => {
+          const req = httpRequest(
+            {
+              hostname: parsedUrl.hostname,
+              port: Number(parsedUrl.port),
+              path: reqPath,
+              method,
+              headers,
+            },
+            (res) => {
+              res.resume();
+              resolve(res.statusCode ?? 0);
+            },
+          );
+          req.on("error", reject);
+          req.end();
+        });
+      };
+
+      try {
+        const pageResponse = await fetch(`${session.studioUrl}/`);
+        assert.equal(pageResponse.status, 200);
+        const cspHeader = pageResponse.headers.get("content-security-policy") ?? "";
+        const nonceMatch = /'nonce-([A-Za-z0-9+/=]+)'/.exec(cspHeader);
+        assert.ok(nonceMatch !== null, `Expected nonce in CSP header, got: ${cspHeader}`);
+        const cspNonce = nonceMatch[1] ?? "";
+        assert.match(cspHeader, /default-src 'none'/);
+        assert.match(cspHeader, /frame-ancestors 'none'/);
+        assert.match(cspHeader, /frame-src https:\/\/embed\.diagrams\.net/);
+        assert.equal(pageResponse.headers.get("x-content-type-options"), "nosniff");
+        assert.equal(pageResponse.headers.get("x-frame-options"), "DENY");
+        assert.equal(pageResponse.headers.get("referrer-policy"), "no-referrer");
+        assert.equal(pageResponse.headers.get("cross-origin-opener-policy"), "same-origin");
+        assert.equal(pageResponse.headers.get("cross-origin-resource-policy"), "same-origin");
+
+        const html = await pageResponse.text();
+        assert.equal(html.includes(`<style nonce="${cspNonce}">`), true);
+        assert.equal(html.includes(`<script nonce="${cspNonce}">`), true);
+        assert.equal(html.includes('style="'), false);
+        assert.equal(html.includes("event.source !== frame.contentWindow"), true);
+        assert.equal(html.includes(":focus-visible"), true);
+        assert.equal(html.includes('role="status"'), true);
+        assert.equal(html.includes('aria-live="polite"'), true);
+        assert.equal(html.includes('role="alert"'), true);
+        assert.equal(html.includes("sandbox="), true);
+        assert.equal(html.includes("prefers-reduced-motion"), true);
+
+        const libResponse = await fetch(`${session.studioUrl}/api/library.xml`);
+        assert.equal(libResponse.status, 200);
+        assert.equal(libResponse.headers.get("access-control-allow-origin"), null);
+        assert.equal(libResponse.headers.get("x-content-type-options"), "nosniff");
+
+        const diagramResponse = await fetch(`${session.studioUrl}/api/diagram`);
+        assert.equal(diagramResponse.status, 200);
+        assert.equal(diagramResponse.headers.get("x-content-type-options"), "nosniff");
+        const diagramPayload: unknown = await diagramResponse.json();
+        assert.ok(filesystemPathService.isPlainRecord(diagramPayload));
+        assert.equal(diagramPayload["filePath"], undefined);
+        assert.equal(diagramPayload["displayPath"], "docs/architecture.drawio");
+
+        const rebindStatus = await sendRawHttpRequest("GET", "/api/diagram", {
+          Host: "evil.rebind.example:8080",
+        });
+        assert.equal(rebindStatus, 403);
+
+        const crossSiteReadStatus = await sendRawHttpRequest("GET", "/api/diagram", {
+          Host: new URL(session.studioUrl).host,
+          "Sec-Fetch-Site": "cross-site",
+        });
+        assert.equal(crossSiteReadStatus, 403);
+
+        const crossSiteCloseStatus = await sendRawHttpRequest("POST", "/api/close", {
+          Host: new URL(session.studioUrl).host,
+          "Sec-Fetch-Site": "cross-site",
+        });
+        assert.equal(crossSiteCloseStatus, 403);
+
+        const nonJsonPut = await fetch(`${session.studioUrl}/api/diagram`, {
+          method: "PUT",
+          headers: { "Content-Type": "text/plain" },
+          body: "xml=<mxfile/>",
+        });
+        assert.equal(nonJsonPut.status, 415);
+
+        const nonJsonPost = await fetch(`${session.studioUrl}/api/nodes`, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          body: "tech=redis",
+        });
+        assert.equal(nonJsonPost.status, 415);
       } finally {
         await session.closeServer();
       }

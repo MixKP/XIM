@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { changeVerificationService } from "../../../domain/class/change-verification-service.js";
+import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
 import type { ChangeVerifier } from "../../../domain/interface/change-verifier.js";
 import type { McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";
@@ -70,10 +71,14 @@ export class VerifyChangesTool implements McpTool {
         content: [{ type: "text", text: receipt }],
       };
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
       return {
         isError: true,
-        content: [{ type: "text", text: `error: ${message}` }],
+        content: [
+          {
+            type: "text",
+            text: diagnosticErrorService.formatCaughtError("xim_verify_changes", error),
+          },
+        ],
       };
     }
   }

@@ -328,6 +328,22 @@ const scanExcessiveParameterCounts = (
   return violations;
 };
 
+const SINGLE_CHAR_TOKEN_KIND: Readonly<Record<string, TokenKind>> = {
+  "(": "lparen",
+  ")": "rparen",
+  "{": "lbrace",
+  "}": "rbrace",
+  ";": "semi",
+};
+
+interface NestingWalkState {
+  readonly controlBraces: ReadonlySet<number>;
+  readonly scopeBraces: ReadonlySet<number>;
+  readonly stack: BraceFrame[];
+  readonly violations: ChangeViolation[];
+  controlDepth: number;
+}
+
 const tokenizeSource = (sanitized: string): readonly SourceToken[] => {
   const tokens: SourceToken[] = [];
   let line = 1;
@@ -351,18 +367,7 @@ const tokenizeSource = (sanitized: string): readonly SourceToken[] => {
       tokens.push({ kind: "word", value: sanitized.slice(cursor, end), line });
       cursor = end;
     } else {
-      const kind: TokenKind =
-        ch === "("
-          ? "lparen"
-          : ch === ")"
-            ? "rparen"
-            : ch === "{"
-              ? "lbrace"
-              : ch === "}"
-                ? "rbrace"
-                : ch === ";"
-                  ? "semi"
-                  : "other";
+      const kind: TokenKind = SINGLE_CHAR_TOKEN_KIND[ch] ?? "other";
       tokens.push({ kind, value: ch, line });
       cursor += 1;
     }
@@ -387,21 +392,31 @@ const findMatchingTokenParen = (tokens: readonly SourceToken[], openIndex: numbe
   return -1;
 };
 
+const resolveHeaderParenIndex = (tokens: readonly SourceToken[], startIndex: number): number => {
+  const nextToken = tokens[startIndex];
+  if (nextToken === undefined) {
+    return -1;
+  }
+  if (nextToken.kind === "lparen") {
+    return startIndex;
+  }
+  if (
+    nextToken.kind === "word" &&
+    nextToken.value === "await" &&
+    tokens[startIndex + 1]?.kind === "lparen"
+  ) {
+    return startIndex + 1;
+  }
+  return -1;
+};
+
 const findHeaderBraceIndex = (tokens: readonly SourceToken[], startIndex: number): number => {
   const nextToken = tokens[startIndex];
   if (nextToken === undefined) {
     return -1;
   }
 
-  const parenStartIndex =
-    nextToken.kind === "lparen"
-      ? startIndex
-      : nextToken.kind === "word" &&
-          nextToken.value === "await" &&
-          tokens[startIndex + 1]?.kind === "lparen"
-        ? startIndex + 1
-        : -1;
-
+  const parenStartIndex = resolveHeaderParenIndex(tokens, startIndex);
   if (parenStartIndex !== -1) {
     const closeIndex = findMatchingTokenParen(tokens, parenStartIndex);
     if (closeIndex !== -1 && tokens[closeIndex + 1]?.kind === "lbrace") {
@@ -424,6 +439,53 @@ const findHeaderBraceIndex = (tokens: readonly SourceToken[], startIndex: number
   return lastBraceOnHeaderLine;
 };
 
+const findNextScopeOpeningBrace = (tokens: readonly SourceToken[], startIndex: number): number => {
+  for (let scan = startIndex; scan < tokens.length; scan += 1) {
+    const candidate = tokens[scan];
+    if (candidate === undefined || candidate.kind === "semi") {
+      return -1;
+    }
+    if (candidate.kind === "lbrace") {
+      return scan;
+    }
+  }
+  return -1;
+};
+
+const isElseIfToken = (tokens: readonly SourceToken[], index: number): boolean => {
+  const prevToken = tokens[index - 1];
+  return tokens[index]?.value === "if" && prevToken?.kind === "word" && prevToken.value === "else";
+};
+
+const classifyWordControlOrScopeBrace = (
+  tokens: readonly SourceToken[],
+  index: number,
+  controlBraces: Set<number>,
+  scopeBraces: Set<number>,
+): void => {
+  const token = tokens[index];
+  if (token === undefined) {
+    return;
+  }
+  if (DIRECT_CONTROL_KEYWORDS.has(token.value) && tokens[index + 1]?.kind === "lbrace") {
+    controlBraces.add(index + 1);
+    return;
+  }
+  if (CONDITION_CONTROL_KEYWORDS.has(token.value) && !isElseIfToken(tokens, index)) {
+    const braceIndex = findHeaderBraceIndex(tokens, index + 1);
+    if (braceIndex !== -1) {
+      controlBraces.add(braceIndex);
+    }
+    return;
+  }
+  if (SCOPE_DECL_KEYWORDS.has(token.value)) {
+    const scopeBrace = findNextScopeOpeningBrace(tokens, index + 1);
+    if (scopeBrace !== -1) {
+      scopeBraces.add(scopeBrace);
+    }
+  }
+};
+
 const classifyBlockBraces = (
   tokens: readonly SourceToken[],
 ): { readonly controlBraces: ReadonlySet<number>; readonly scopeBraces: ReadonlySet<number> } => {
@@ -432,53 +494,56 @@ const classifyBlockBraces = (
 
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index];
-    const nextToken = tokens[index + 1];
     if (token === undefined) {
       continue;
     }
-
-    if (token.kind === "arrow" && nextToken?.kind === "lbrace") {
+    if (token.kind === "arrow" && tokens[index + 1]?.kind === "lbrace") {
       scopeBraces.add(index + 1);
       continue;
     }
-
-    if (token.kind !== "word") {
-      continue;
-    }
-
-    if (DIRECT_CONTROL_KEYWORDS.has(token.value) && nextToken?.kind === "lbrace") {
-      controlBraces.add(index + 1);
-      continue;
-    }
-
-    if (CONDITION_CONTROL_KEYWORDS.has(token.value)) {
-      const prevToken = tokens[index - 1];
-      const isElseIf =
-        token.value === "if" && prevToken?.kind === "word" && prevToken.value === "else";
-      if (!isElseIf) {
-        const braceIndex = findHeaderBraceIndex(tokens, index + 1);
-        if (braceIndex !== -1) {
-          controlBraces.add(braceIndex);
-        }
-      }
-      continue;
-    }
-
-    if (SCOPE_DECL_KEYWORDS.has(token.value)) {
-      for (let scan = index + 1; scan < tokens.length; scan += 1) {
-        const candidate = tokens[scan];
-        if (candidate === undefined || candidate.kind === "semi") {
-          break;
-        }
-        if (candidate.kind === "lbrace") {
-          scopeBraces.add(scan);
-          break;
-        }
-      }
+    if (token.kind === "word") {
+      classifyWordControlOrScopeBrace(tokens, index, controlBraces, scopeBraces);
     }
   }
 
   return { controlBraces, scopeBraces };
+};
+
+const processOpeningNestingBrace = (
+  filePath: string,
+  index: number,
+  line: number,
+  state: NestingWalkState,
+): void => {
+  if (state.controlBraces.has(index)) {
+    state.stack.push({ kind: "control", savedDepth: state.controlDepth });
+    state.controlDepth += 1;
+    if (state.controlDepth === MAX_CONTROL_FLOW_NESTING + 1) {
+      state.violations.push({
+        ruleId: "deep-nesting-complexity",
+        severity: "warning",
+        filePath,
+        lineNumber: line,
+        detail: `Control-flow nesting depth reaches ${state.controlDepth} (max ${MAX_CONTROL_FLOW_NESTING}); flatten with Guard Clauses or extract a focused helper.`,
+      });
+    }
+    return;
+  }
+  if (state.scopeBraces.has(index)) {
+    state.stack.push({ kind: "scope", savedDepth: state.controlDepth });
+    state.controlDepth = 0;
+    return;
+  }
+  state.stack.push({ kind: "other", savedDepth: state.controlDepth });
+};
+
+const processClosingNestingBrace = (state: NestingWalkState): void => {
+  const popped = state.stack.pop();
+  if (popped?.kind === "control") {
+    state.controlDepth = Math.max(0, state.controlDepth - 1);
+  } else if (popped?.kind === "scope") {
+    state.controlDepth = popped.savedDepth;
+  }
 };
 
 const scanDeepControlFlowNesting = (
@@ -487,46 +552,27 @@ const scanDeepControlFlowNesting = (
 ): readonly ChangeViolation[] => {
   const tokens = tokenizeSource(sanitized);
   const { controlBraces, scopeBraces } = classifyBlockBraces(tokens);
-  const stack: BraceFrame[] = [];
-  const violations: ChangeViolation[] = [];
-  let controlDepth = 0;
+  const state: NestingWalkState = {
+    controlBraces,
+    scopeBraces,
+    stack: [],
+    violations: [],
+    controlDepth: 0,
+  };
 
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index];
     if (token === undefined) {
       continue;
     }
-
     if (token.kind === "lbrace") {
-      if (controlBraces.has(index)) {
-        stack.push({ kind: "control", savedDepth: controlDepth });
-        controlDepth += 1;
-        if (controlDepth === MAX_CONTROL_FLOW_NESTING + 1) {
-          violations.push({
-            ruleId: "deep-nesting-complexity",
-            severity: "warning",
-            filePath,
-            lineNumber: token.line,
-            detail: `Control-flow nesting depth reaches ${controlDepth} (max ${MAX_CONTROL_FLOW_NESTING}); flatten with Guard Clauses or extract a focused helper.`,
-          });
-        }
-      } else if (scopeBraces.has(index)) {
-        stack.push({ kind: "scope", savedDepth: controlDepth });
-        controlDepth = 0;
-      } else {
-        stack.push({ kind: "other", savedDepth: controlDepth });
-      }
+      processOpeningNestingBrace(filePath, index, token.line, state);
     } else if (token.kind === "rbrace") {
-      const popped = stack.pop();
-      if (popped?.kind === "control") {
-        controlDepth = Math.max(0, controlDepth - 1);
-      } else if (popped?.kind === "scope") {
-        controlDepth = popped.savedDepth;
-      }
+      processClosingNestingBrace(state);
     }
   }
 
-  return violations;
+  return state.violations;
 };
 
 class CodeMetricsService {

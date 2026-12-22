@@ -144,7 +144,7 @@ void describe("Phase 4 Software Testing Techniques (EP, Decision Table, State Tr
       {
         mcpCommand: { mode: "local-node" },
         expectedCommand: "node",
-        expectedArgs: ["/pkg/dist/bin.js", "mcp"],
+        expectedArgs: ["/pkg/dist/main.js", "mcp"],
       },
       {
         mcpCommand: { mode: "global-bin" },
@@ -182,8 +182,8 @@ void describe("Phase 4 Software Testing Techniques (EP, Decision Table, State Tr
       hasSkillTemplate: false,
       rulesTemplatePath: "/pkg/skills/xim/AGENTS.md",
       hasRulesTemplate: false,
-      distBinPath: "/pkg/dist/bin.js",
-      hasDistBin: false,
+      distMainPath: "/pkg/dist/main.js",
+      hasDistMain: false,
     };
     const healthIssues: readonly KnowledgeAuditIssue[] = [
       {

@@ -1,3 +1,4 @@
+import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
 import type { McpServerStarter } from "../../../domain/model/setup-config.js";
 import type { CliCommand } from "../../interface/cli-command.js";
 import { McpOptions } from "../options/mcp-options.js";
@@ -24,8 +25,8 @@ export class McpCommand implements CliCommand {
     try {
       options = McpOptions.fromArgs(args);
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      process.stderr.write(`Error: ${message}\n`);
+      const formatted = diagnosticErrorService.formatCaughtError("xim mcp options", error);
+      process.stderr.write(`${formatted}\n`);
       return 1;
     }
 

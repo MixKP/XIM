@@ -2,6 +2,7 @@ import path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { architectureAuditService } from "../../../domain/class/architecture-audit-service.js";
+import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
 import {
   ARCHITECTURE_NODE_KINDS,
   DEFAULT_ARCHITECTURE_FILE,
@@ -175,10 +176,14 @@ export class DesignArchitectureTool implements McpTool {
         content: [{ type: "text", text: `${summary}${studioLine}\n${APPROVAL_GATE_NOTE}` }],
       };
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
       return {
         isError: true,
-        content: [{ type: "text", text: `error: ${message}` }],
+        content: [
+          {
+            type: "text",
+            text: diagnosticErrorService.formatCaughtError("xim_design_architecture", error),
+          },
+        ],
       };
     }
   }

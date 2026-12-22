@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
 import { gitCommitService } from "../../../domain/class/git-commit-service.js";
 import type { GitMergeGateway } from "../../../domain/repository/git-workflow-gateway.js";
 import type { McpTextResponse } from "../../model/mcp-tool-response.js";
@@ -79,10 +80,14 @@ export class MergeBranchTool implements McpTool {
         content: [{ type: "text", text: receipt }],
       };
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
       return {
         isError: true,
-        content: [{ type: "text", text: `error: ${message}` }],
+        content: [
+          {
+            type: "text",
+            text: diagnosticErrorService.formatCaughtError("xim_merge_branch", error),
+          },
+        ],
       };
     }
   }

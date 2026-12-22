@@ -80,21 +80,22 @@ Example MCP client JSON using the container image:
 
 Run `xim help` for a categorized overview, or `xim help <command>` / `xim <command> --help` for options and examples.
 
-| Command                         | Aliases                   | Description                                                                                |
-| ------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------ |
-| `xim setup [client]`            | `init`                    | Connect `xim` to Antigravity, Claude Code, Cursor, or Windsurf (`--portable`, `--global`)  |
-| `xim create <name> [stack]`     | `new`, `scaffold`         | Create a new project (`react`, `vue`, `nextjs`, `nestjs`, `go`, `python`, `rust`, `ts`)    |
-| `xim arch [open\|show\|import]` | `architecture`, `diagram` | Open local draw.io popup studio with your project architecture auto-imported & live-synced |
-| `xim ask "<question>"`          | `recommend`               | Get stack-aware architecture, GoF pattern, and YAGNI advice (`--full`)                     |
-| `xim guides [search]`           | `list`                    | Browse or filter available engineering playbooks (`--core`, `--category`, `--tag`)         |
-| `xim read <guide>`              | `get`                     | Read a playbook or section (`xim read typescript`, `--section`, `--raw`)                   |
-| `xim check`                     | `verify`                  | Scan Git diffs & untracked files for anti-slop, secrets, and layer violations              |
-| `xim commit "<message>"`        | `save`                    | Save a clean Conventional Commit on a feature/fix branch (`-b feat/name`)                  |
-| `xim merge [branch]`            | `ship`                    | Rebase onto `dev` and fast-forward merge (`-d` to delete branch)                           |
-| `xim worktree <branch>`         | —                         | Create or reuse an isolated branch folder off `dev`                                        |
-| `xim doctor`                    | `status`                  | Check config, playbook frontmatter health, detected stack, and build                       |
-| `xim mcp`                       | —                         | Start the Stdio MCP server (Tools, Resources & Prompts)                                    |
-| `xim help [command]`            | `--help`, `-h`            | Show grouped command overview or detailed per-command help                                 |
+| Command                         | Aliases                   | Description                                                                                   |
+| ------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------- |
+| `xim setup [client]`            | `init`                    | Connect `xim` to Antigravity, Claude Code, Cursor, or Windsurf (`--portable`, `--global`)     |
+| `xim create <name> [stack]`     | `new`, `scaffold`         | Create a new project (`react`, `vue`, `nextjs`, `nestjs`, `go`, `python`, `rust`, `ts`)       |
+| `xim arch [open\|show\|import]` | `architecture`, `diagram` | Open local draw.io popup studio with your project architecture auto-imported & live-synced    |
+| `xim ask "<question>"`          | `recommend`               | Get stack-aware architecture, GoF pattern, and YAGNI advice (`--full`)                        |
+| `xim guides [search]`           | `list`                    | Browse or filter available engineering playbooks (`--core`, `--category`, `--tag`)            |
+| `xim read <guide>`              | `get`                     | Read a playbook or section (`xim read typescript`, `--section`, `--raw`)                      |
+| `xim check`                     | `verify`                  | Scan Git diffs & untracked files for anti-slop, secrets, and layer violations                 |
+| `xim scan [paths...]`           | `audit`                   | Scan codebase for OWASP Top 10:2025 vulnerabilities, Sonar bugs, and code smells (`--strict`) |
+| `xim commit "<message>"`        | `save`                    | Save a clean Conventional Commit on a feature/fix branch (`-b feat/name`)                     |
+| `xim merge [branch]`            | `ship`                    | Rebase onto `dev` and fast-forward merge (`-d` to delete branch)                              |
+| `xim worktree <branch>`         | —                         | Create or reuse an isolated branch folder off `dev`                                           |
+| `xim doctor`                    | `status`                  | Check config, playbook frontmatter health, detected stack, and build                          |
+| `xim mcp`                       | —                         | Start the Stdio MCP server (Tools, Resources & Prompts)                                       |
+| `xim help [command]`            | `--help`, `-h`            | Show grouped command overview or detailed per-command help                                    |
 
 ### Quick Examples
 
@@ -109,6 +110,7 @@ xim arch show                          # Print parsed architecture layers, edges
 xim ask "multiple payment providers" --full
 xim read typescript --section "Discriminated Unions"
 xim check
+xim scan --strict
 xim save "add user login" -b feat/login
 xim ship -d
 ```
@@ -126,23 +128,25 @@ Supported presets: `vite`, `nextjs`, `angular`, `nestjs`, `hono`, `turborepo`, `
 | `xim_get_knowledge`       | Fetch one or more playbooks or targeted `sections` in a single batch                                                |
 | `xim_list_knowledge`      | Browse or filter available playbooks                                                                                |
 | `xim_verify_changes`      | Scan staged, unstaged, and untracked Git changes for anti-slop, secrets, and layer violations                       |
+| `xim_scan_code`           | Run full-project OWASP Top 10:2025 security, Sonar bugs, cognitive complexity, and static code smell scan (`A-E`)   |
 | `xim_doctor`              | Diagnose `xim` configuration, playbook health, and detected workspace stack                                         |
 | `xim_prepare_worktree`    | Create or reuse an isolated Git worktree branched from `dev` for parallel sub-agents                                |
 | `xim_create_commit`       | Create a validated Conventional Commit (blocks direct commits to `main`/`dev` and secret files)                     |
 | `xim_merge_branch`        | Rebase onto `dev` and fast-forward merge (worktree-safe)                                                            |
 
-- **MCP Resources:** `xim://playbooks/core` and `xim://playbooks/{slug}` (with slug autocompletion)
+- **MCP Resources:** `xim://playbooks/core`, `xim://playbooks/owasp`, and `xim://playbooks/{slug}` (with slug autocompletion)
 - **MCP Prompts:** `xim-plan-requirements`, `xim-tdd-feature`, `xim-fix-bug`, `xim-architecture-review`
 - **Client Targets (`xim init`):** `antigravity`, `claude-code`, `cursor`, `windsurf`
 
 ## Playbooks
 
 - **Core**: `requirements-and-sdlc`, `anti-slop-guardrails`, `engineering-principles`, `design-pattern-selector`, `clean-code-architecture`, `naming-conventions`, `tdd-and-testing`, `git-workflow`
-- **Architecture & Principles**: `architectural-styles`, `software-design-and-modeling`, `database-sql-nosql-best-practices`, `postgresql-best-practices`, `cloud-aws-and-data-interchange`, `oop-and-functional-principles`, `component-and-system-principles`, `data-structures-and-algorithms`, `data-science-and-ai-engineering`
+- **Architecture & Principles**: `architectural-styles`, `software-design-and-modeling`, `ui-design-principles`, `database-sql-nosql-best-practices`, `postgresql-best-practices`, `cloud-aws-and-data-interchange`, `oop-and-functional-principles`, `component-and-system-principles`, `data-structures-and-algorithms`, `data-science-and-ai-engineering`
 - **GoF Design Patterns**: `creational-patterns`, `structural-patterns`, `behavioral-patterns`
 - **Languages & UI**: `typescript`, `javascript`, `html`, `css-styling`, `ui-components-and-howto-recipes` (`howto`), `java`, `kotlin`, `csharp-dotnet`, `python`, `go`, `rust`, `c-cpp`, `php`, `bash-shell` (`<lang>-best-practices`)
 - **Frameworks**: `vue`, `angular`, `react-nextjs`, `bootstrap`, `asp-aspnet`, `dotnet-framework`, `nestjs`, `express-hono`, `spring-boot`, `fastapi`, `django`, `go-http-frameworks` (`<fw>-best-practices`)
-- **Testing, Security & Workflow**: `project-bootstrap`, `technical-debt-management`, `secure-coding-and-metrics`, `software-testing-techniques`, `software-maintenance-and-scm`
+- **OWASP (`xim read owasp`)**: `owasp-01-2025` .. `owasp-10-2025`, `owasp-01-2021` .. `owasp-10-2021` (`owasp-2021`), `owasp-asvs-verification-standard` (`asvs`), `owasp-cheat-sheet-series` (`cheatsheet`), `owasp-devsecops-guideline` (`devsecops`), and `owasp-wstg-testing-guide` (`wstg`)
+- **Testing, Security & Workflow**: `project-bootstrap`, `technical-debt-management`, `secure-coding-and-metrics`, `cybersecurity-and-appsec`, `isc2-cybersecurity-fundamentals` (`isc2`, `bcp`, `drp`), `thai-cybersecurity-and-pdpa-compliance` (`pdpa`, `ncsa`, `thai-law`), `software-testing-techniques`, `software-maintenance-and-scm`
 
 Add custom playbooks by placing `kebab-case.md` files with YAML frontmatter in `knowledge/` or any path configured in `xim.config.json` (`knowledgeDirs`).
 
@@ -163,7 +167,7 @@ Branch `feat/*` or `fix/*` from `dev`, commit via `xim commit`, rebase-merge int
 
 Every `push` (`dev`, `main`, `v*.*.*`) and `pull_request` runs [.github/workflows/ci.yml](./.github/workflows/ci.yml):
 
-1. **Quality, Architecture & Coverage Gate**: Runs `npm run check`, Hexagonal boundary checks, `npm run build`, `npm run test:coverage:lcov`, `xim doctor`, and `xim check`.
+1. **Quality, Architecture & Coverage Gate**: Runs `npm run check`, `cspell` spell checking (`npx cspell@10`), Hexagonal boundary checks, `npm run build`, `npm run test:coverage:lcov`, `xim doctor`, `xim check`, `xim scan --strict`, and `npm audit --audit-level=low`.
 2. **Trivy Security Scanning (Zero-Config)**: Uses SHA-pinned `aquasecurity/trivy-action` to scan repository dependencies & secrets (`fs`), `Dockerfile` IaC misconfigurations (`config`), and the built production container image (`CRITICAL,HIGH`) before pushing.
 3. **Optional SonarCloud Analysis**: Pre-configured via [sonar-project.properties](./sonar-project.properties) (`coverage/lcov.info`). Skips cleanly when `SONAR_TOKEN` is unset and activates automatically via `SonarSource/sonarqube-scan-action@v8` once `SONAR_TOKEN` is added to GitHub Repository Secrets.
 4. **Conventional-Commit Auto-Tagging, GHCR & Automated npm Trusted Publisher**: On `push` to `main`, `scripts/resolve-semver-tag.ts` computes the next SemVer tag (`fix`/`perf`/`build` -> patch, `feat` -> minor, `!`/`BREAKING CHANGE:` -> major), pushes `vX.Y.Z` + a GitHub Release, publishes multi-stage BuildKit GHA-cached (`type=gha`) images to `ghcr.io/mixkp/xim` (`:dev` + `:sha-<short>` on `dev`; `:latest`, `:main`, `:X.Y.Z`, `:X.Y`, `:X`, `:sha-<short>` on `main` and `v*.*.*` tags), and runs `npm publish --provenance --access public` via GitHub OIDC Trusted Publisher (`id-token: write`, syncing `package.json` + `XIM_VERSION` via `scripts/sync-package-version.ts` with idempotent registry checks).

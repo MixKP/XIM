@@ -37,6 +37,33 @@ const registerXimResources = (server: McpServer, repository: KnowledgeRepository
     },
   );
 
+  server.registerResource(
+    "xim-owasp-playbooks",
+    "xim://playbooks/owasp",
+    {
+      title: "xim Versioned OWASP Playbooks (owasp-xx-2xxx)",
+      description:
+        "Concatenated OWASP playbooks (owasp-01-2025..owasp-10-2025, owasp-01-2021..owasp-10-2021, owasp-asvs-verification-standard, owasp-cheat-sheet-series, owasp-devsecops-guideline, owasp-wstg-testing-guide, and future editions) with YAML frontmatter stripped.",
+      mimeType: "text/markdown",
+    },
+    async (uri) => {
+      const entries = await repository.findManyBySlugs(["owasp"]);
+      const text = entries
+        .map((entry) => `<!-- playbook: ${entry.slug} (${entry.category}) -->\n${entry.content}`)
+        .join("\n\n---\n\n");
+
+      return {
+        contents: [
+          {
+            uri: uri.href,
+            mimeType: "text/markdown",
+            text,
+          },
+        ],
+      };
+    },
+  );
+
   const playbookTemplate = new ResourceTemplate("xim://playbooks/{slug}", {
     list: async () => {
       const summaries = await repository.findSummaries();
@@ -71,17 +98,26 @@ const registerXimResources = (server: McpServer, repository: KnowledgeRepository
     },
     async (uri, variables) => {
       const slug = extractVariableValue(variables["slug"]).trim();
-      const entry = await repository.findBySlug(slug);
-      if (entry === null) {
+      const entries = await repository.findManyBySlugs([slug]);
+      if (entries.length === 0) {
         throw new Error(`Playbook not found: ${slug}`);
       }
+
+      const text =
+        entries.length === 1
+          ? (entries[0]?.content ?? "")
+          : entries
+              .map(
+                (entry) => `<!-- playbook: ${entry.slug} (${entry.category}) -->\n${entry.content}`,
+              )
+              .join("\n\n---\n\n");
 
       return {
         contents: [
           {
             uri: uri.href,
             mimeType: "text/markdown",
-            text: entry.content,
+            text,
           },
         ],
       };

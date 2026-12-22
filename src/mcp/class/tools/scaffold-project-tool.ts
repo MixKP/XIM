@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
 import { projectScaffoldService } from "../../../domain/class/project-scaffold-service.js";
 import type { ProjectScaffolder } from "../../../domain/interface/project-scaffolder.js";
 import {
@@ -191,10 +192,14 @@ export class ScaffoldProjectTool implements McpTool {
         content: [{ type: "text", text: projectScaffoldService.formatScaffoldReceipt(outcome) }],
       };
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
       return {
         isError: true,
-        content: [{ type: "text", text: `error: ${message}` }],
+        content: [
+          {
+            type: "text",
+            text: diagnosticErrorService.formatCaughtError("xim_scaffold_project", error),
+          },
+        ],
       };
     }
   }

@@ -82,6 +82,111 @@ void describe("xim MCP tools", () => {
     assert.match(tsText, /## Discriminated Unions & Exhaustive never Check \[TypeScript Idiom\]/);
     assert.match(tsText, /`typescript-best-practices`/);
 
+    const tsJsonResponse = await tool.execute({
+      taskOrSmell: "typing json payload with any recursive JsonValue JsonObject",
+    });
+    const tsJsonText = tsJsonResponse.content[0]?.text ?? "";
+    assert.match(
+      tsJsonText,
+      /## Recursive JsonValue Types & Safe JSON Serialization Boundaries \[TypeScript Idiom\]/,
+    );
+    assert.match(tsJsonText, /`typescript-best-practices`/);
+
+    const tsNumberResponse = await tool.execute({
+      taskOrSmell: "Number empty string returning 0 parseInt trailing garbage Number.isSafeInteger",
+    });
+    assert.match(
+      tsNumberResponse.content[0]?.text ?? "",
+      /## Integer Validation & Strict String-to-Number Conversion \[TypeScript Idiom\]/,
+    );
+
+    const tsLoopResponse = await tool.execute({
+      taskOrSmell: "Array forEach async callback dropping promises asserts value is non nullable",
+    });
+    assert.match(
+      tsLoopResponse.content[0]?.text ?? "",
+      /## Control-Flow Loops \(for\.\.\.of Over \.forEach\) & Assertion Functions \(asserts\) \[TypeScript Idiom\]/,
+    );
+
+    const tsMapResponse = await tool.execute({
+      taskOrSmell: "choosing Map vs Record for dynamic key value pairs exactOptionalPropertyTypes",
+    });
+    assert.match(
+      tsMapResponse.content[0]?.text ?? "",
+      /## Key-Value Pair Selection \(Map<K, V> vs Record<K, V>\) & Exact Optional Properties \[TypeScript Idiom\]/,
+    );
+
+    const uiHierarchyResponse = await tool.execute({
+      taskOrSmell:
+        "flat cluttered ui screen competing focal points arbitrary font sizes typographic hierarchy",
+    });
+    const uiHierarchyText = uiHierarchyResponse.content[0]?.text ?? "";
+    assert.match(
+      uiHierarchyText,
+      /## Visual Hierarchy, Modular Type Ramp & Single Focal Point \[UI & Design System Principle\]/,
+    );
+    assert.match(uiHierarchyText, /`ui-design-principles`/);
+
+    const uiGridResponse = await tool.execute({
+      taskOrSmell: "gestalt proximity inner card padding larger than outer gap 8px spacing grid",
+    });
+    assert.match(
+      uiGridResponse.content[0]?.text ?? "",
+      /## 4px\/8px Spatial Grid, Auto-Layout Alignment & Gestalt Proximity \[UI & Design System Principle\]/,
+    );
+
+    const uiStatesResponse = await tool.execute({
+      taskOrSmell:
+        "missing empty state loading skeleton focus-visible ring error recovery state matrix",
+    });
+    assert.match(
+      uiStatesResponse.content[0]?.text ?? "",
+      /## Complete 8-State Interactive Matrix & Immediate System Feedback \[UI & Design System Principle\]/,
+    );
+
+    const uiFittsResponse = await tool.execute({
+      taskOrSmell:
+        "tiny 20px icon button touch target destructive delete button next to save fitts law",
+    });
+    assert.match(
+      uiFittsResponse.content[0]?.text ?? "",
+      /## Fitts's Law Touch Targets \(>= 44x44px\), Safe Destructive Zones & Affordance \[UI & Design System Principle\]/,
+    );
+
+    const higDeferenceResponse = await tool.execute({
+      taskOrSmell: "heavy persistent chrome crowding out primary user content flat z-index soup",
+    });
+    assert.match(
+      higDeferenceResponse.content[0]?.text ?? "",
+      /## Content-First Deference, Aesthetic Integrity & Z-Axis Depth \(Apple HIG\) \[UI & Design System Principle\]/,
+    );
+
+    const higAgencyResponse = await tool.execute({
+      taskOrSmell:
+        "irreversible bulk edit no undo toast drag and drop gesture inaccessible keyboard",
+    });
+    assert.match(
+      higAgencyResponse.content[0]?.text ?? "",
+      /## User Agency, Reversible Undo\/Cancel Flows & Direct Manipulation \(Apple HIG\) \[UI & Design System Principle\]/,
+    );
+
+    const higResponsibleResponse = await tool.execute({
+      taskOrSmell:
+        "requesting camera notification permissions on cold page load dark pattern confirmshaming",
+    });
+    assert.match(
+      higResponsibleResponse.content[0]?.text ?? "",
+      /## Responsible UX, Contextual Permissions & Zero Dark Patterns \(Apple HIG\) \[UI & Design System Principle\]/,
+    );
+
+    const higFlexResponse = await tool.execute({
+      taskOrSmell: "hardcoded margin-left padding-right breaking RTL localization prefers-contrast",
+    });
+    assert.match(
+      higFlexResponse.content[0]?.text ?? "",
+      /## Adaptive Flexibility: Dynamic Type \(rem\), Logical RTL Properties & Environmental Modes \(Apple HIG\) \[UI & Design System Principle\]/,
+    );
+
     const javaResponse = await tool.execute({
       taskOrSmell: "mutable java pojo boilerplate getters setters closed domain hierarchy",
     });

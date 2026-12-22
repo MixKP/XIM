@@ -56,7 +56,7 @@ patterns:
         fan-in fan-out imbalance,
       ]
     whenToUse: Shape module dependency hierarchies for High Fan-In on stable, reusable leaf domain primitives (many callers, near-zero outbound dependencies) and Controlled Fan-Out (< 6 direct collaborators) on orchestrators—decomposing overloaded coordinators via Facade, Mediator, or focused sub-services.
-    stopRule: Do not introduce artificial pass-through middlemen solely to lower Fan-Out numbers when a Composition Root (bin.ts or app.ts) is simply wiring startup dependencies.
+    stopRule: Do not introduce artificial pass-through middlemen solely to lower Fan-Out numbers when a Composition Root (main.ts or app.ts) is simply wiring startup dependencies.
 ---
 
 # Core Engineering & Programming Principles

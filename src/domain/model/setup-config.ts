@@ -75,8 +75,8 @@ export interface PackageAssetHealth {
   readonly hasSkillTemplate: boolean;
   readonly rulesTemplatePath: string;
   readonly hasRulesTemplate: boolean;
-  readonly distBinPath: string;
-  readonly hasDistBin: boolean;
+  readonly distMainPath: string;
+  readonly hasDistMain: boolean;
 }
 
 export type McpServerStarter = (configPath?: string) => Promise<void>;

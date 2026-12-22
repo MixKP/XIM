@@ -49,7 +49,7 @@ USER node
 WORKDIR /workspace
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD ["node", "/app/dist/bin.js", "doctor"]
+  CMD ["node", "/app/dist/main.js", "doctor"]
 
-ENTRYPOINT ["/sbin/tini", "--", "node", "/app/dist/bin.js"]
+ENTRYPOINT ["/sbin/tini", "--", "node", "/app/dist/main.js"]
 CMD ["mcp"]

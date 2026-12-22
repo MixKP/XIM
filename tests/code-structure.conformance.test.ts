@@ -21,7 +21,7 @@ const MAX_FUNCTION_PARAMETERS = 5;
 const MAX_CONTROL_FLOW_NESTING = 4;
 const MAX_MCCABE_COMPLEXITY = 20;
 
-const ALLOWED_SRC_ROOT_FILES: ReadonlySet<string> = new Set(["bin.ts", "index.ts"]);
+const ALLOWED_SRC_ROOT_FILES: ReadonlySet<string> = new Set(["main.ts", "index.ts"]);
 const ALLOWED_SRC_ROOT_DIRS: ReadonlySet<string> = new Set(["adapters", "cli", "domain", "mcp"]);
 
 const ALLOWED_DOMAIN_ROLE_DIRS: ReadonlySet<string> = new Set([
@@ -61,6 +61,7 @@ const EXPECTED_CLI_OPTIONS_FILES: readonly string[] = [
   "merge-options.ts",
   "recommend-options.ts",
   "scaffold-options.ts",
+  "scan-options.ts",
   "verify-options.ts",
   "worktree-options.ts",
 ];
@@ -90,6 +91,7 @@ const ALLOWED_KNOWLEDGE_CATEGORY_DIRS: ReadonlySet<string> = new Set([
   "core",
   "frameworks",
   "languages",
+  "owasp",
   "patterns",
   "principles",
   "workflow",
@@ -97,13 +99,13 @@ const ALLOWED_KNOWLEDGE_CATEGORY_DIRS: ReadonlySet<string> = new Set([
 
 const TOP_LEVEL_FUNCTION_DECLARATION_PATTERN = /^(?:export\s+)?(?:async\s+)?function\s+/m;
 const FORBIDDEN_DOMAIN_IMPORT_PATTERN =
-  /from\s+["'](?:node:|@modelcontextprotocol\/|[^"']*(?:adapters|cli|mcp)\/|[^"']*\/(?:bin|index)\.js["'])/;
+  /from\s+["'](?:node:|@modelcontextprotocol\/|[^"']*(?:adapters|cli|mcp)\/|[^"']*\/(?:main|bin|index)\.js["'])/;
 const FORBIDDEN_CLI_IMPORT_PATTERN =
-  /from\s+["'](?:@modelcontextprotocol\/|[^"']*(?:adapters|mcp)\/|[^"']*\/(?:bin|index)\.js["']|node:(?:fs(?:\/promises)?|os|child_process|http)["'])/;
+  /from\s+["'](?:@modelcontextprotocol\/|[^"']*(?:adapters|mcp)\/|[^"']*\/(?:main|bin|index)\.js["']|node:(?:fs(?:\/promises)?|os|child_process|http)["'])/;
 const FORBIDDEN_MCP_IMPORT_PATTERN =
-  /from\s+["'](?:[^"']*(?:adapters|cli)\/|[^"']*\/(?:bin|index)\.js["']|node:(?:fs(?:\/promises)?|os|child_process|http)["'])/;
+  /from\s+["'](?:[^"']*(?:adapters|cli)\/|[^"']*\/(?:main|bin|index)\.js["']|node:(?:fs(?:\/promises)?|os|child_process|http)["'])/;
 const FORBIDDEN_ADAPTER_IMPORT_PATTERN =
-  /from\s+["'](?:@modelcontextprotocol\/|[^"']*(?:cli|mcp)\/|[^"']*\/(?:bin|index)\.js["'])/;
+  /from\s+["'](?:@modelcontextprotocol\/|[^"']*(?:cli|mcp)\/|[^"']*\/(?:main|bin|index)\.js["'])/;
 
 async function collectFilesRecursively(
   dirPath: string,
@@ -155,7 +157,7 @@ void describe("Architectural & role-folder conformance (Hexagonal + model/reposi
     }
   });
 
-  void it("keeps src/ root restricted to bin.ts, index.ts, and the 4 hexagonal layers", async () => {
+  void it("keeps src/ root restricted to main.ts, index.ts, and the 4 hexagonal layers", async () => {
     const rootEntries = await readdir(SRC_ROOT, { withFileTypes: true });
     for (const entry of rootEntries) {
       if (entry.isFile()) {
@@ -224,7 +226,7 @@ void describe("Architectural & role-folder conformance (Hexagonal + model/reposi
       assert.equal(
         FORBIDDEN_CLI_IMPORT_PATTERN.test(content),
         false,
-        `CLI file '${path.relative(PACKAGE_ROOT, filePath)}' must not import adapters/, mcp/, bin/index, MCP SDK, or direct fs/os/process/http I/O`,
+        `CLI file '${path.relative(PACKAGE_ROOT, filePath)}' must not import adapters/, mcp/, main/index, MCP SDK, or direct fs/os/process/http I/O`,
       );
     }
   });
@@ -236,7 +238,7 @@ void describe("Architectural & role-folder conformance (Hexagonal + model/reposi
       assert.equal(
         FORBIDDEN_MCP_IMPORT_PATTERN.test(content),
         false,
-        `MCP file '${path.relative(PACKAGE_ROOT, filePath)}' must not import adapters/, cli/, bin/index, or direct fs/os/process/http I/O`,
+        `MCP file '${path.relative(PACKAGE_ROOT, filePath)}' must not import adapters/, cli/, main/index, or direct fs/os/process/http I/O`,
       );
     }
   });
@@ -248,7 +250,7 @@ void describe("Architectural & role-folder conformance (Hexagonal + model/reposi
       assert.equal(
         FORBIDDEN_ADAPTER_IMPORT_PATTERN.test(content),
         false,
-        `Adapter file '${path.relative(PACKAGE_ROOT, filePath)}' must not import Inbound cli/, mcp/, MCP SDK, or bin/index`,
+        `Adapter file '${path.relative(PACKAGE_ROOT, filePath)}' must not import Inbound cli/, mcp/, MCP SDK, or main/index`,
       );
     }
   });
@@ -584,5 +586,93 @@ void describe("Architectural & role-folder conformance (Hexagonal + model/reposi
       }
       assert.deepEqual(orphanedFiles, []);
     }
+  });
+
+  void it("keeps cspell.json valid, sorted, duplicate-free, and excluded from Docker build context", async () => {
+    const rawCspell = await readFile(path.join(PACKAGE_ROOT, "cspell.json"), "utf8");
+    const parsed: unknown = JSON.parse(rawCspell);
+    assert.ok(typeof parsed === "object" && parsed !== null);
+    assert.ok("version" in parsed && parsed.version === "0.2");
+    assert.ok("language" in parsed && parsed.language === "en");
+
+    assert.ok("ignorePaths" in parsed && Array.isArray(parsed.ignorePaths));
+    const ignorePaths: string[] = [];
+    for (const item of parsed.ignorePaths) {
+      assert.equal(typeof item, "string");
+      if (typeof item === "string") {
+        ignorePaths.push(item);
+      }
+    }
+    for (const expectedIgnore of ["dist/**", "node_modules/**", "package-lock.json"]) {
+      assert.equal(ignorePaths.includes(expectedIgnore), true);
+    }
+
+    assert.ok("words" in parsed && Array.isArray(parsed.words) && parsed.words.length > 0);
+    const words: string[] = [];
+    for (const item of parsed.words) {
+      assert.equal(typeof item, "string");
+      if (typeof item === "string") {
+        assert.match(item, /^[a-z][a-z0-9]*$/);
+        words.push(item);
+      }
+    }
+
+    const uniqueWords = new Set(words);
+    assert.equal(uniqueWords.size, words.length);
+    const sortedWords = [...words].sort((left, right) =>
+      left < right ? -1 : left > right ? 1 : 0,
+    );
+    assert.deepEqual(words, sortedWords);
+
+    for (const requiredWord of [
+      "scaffolder",
+      "scaffolders",
+      "antigravity",
+      "drawio",
+      "isc2",
+      "mixkp",
+      "ncsa",
+      "owasp",
+      "pdpa",
+      "worktree",
+      "xim",
+    ]) {
+      assert.equal(uniqueWords.has(requiredWord), true, `Missing required word '${requiredWord}'`);
+    }
+    assert.equal(uniqueWords.has("craete"), false);
+    assert.equal(uniqueWords.has("creat"), false);
+
+    assert.ok(
+      "overrides" in parsed && Array.isArray(parsed.overrides) && parsed.overrides.length > 0,
+    );
+    const firstOverride: unknown = parsed.overrides[0];
+    assert.ok(
+      typeof firstOverride === "object" &&
+        firstOverride !== null &&
+        "filename" in firstOverride &&
+        firstOverride.filename === "**/tests/**/*.test.ts",
+    );
+
+    const rawPackageJson = await readFile(path.join(PACKAGE_ROOT, "package.json"), "utf8");
+    const parsedPackageJson: unknown = JSON.parse(rawPackageJson);
+    assert.ok(typeof parsedPackageJson === "object" && parsedPackageJson !== null);
+    if (
+      "dependencies" in parsedPackageJson &&
+      typeof parsedPackageJson.dependencies === "object" &&
+      parsedPackageJson.dependencies !== null
+    ) {
+      assert.equal("cspell" in parsedPackageJson.dependencies, false);
+    }
+    if (
+      "devDependencies" in parsedPackageJson &&
+      typeof parsedPackageJson.devDependencies === "object" &&
+      parsedPackageJson.devDependencies !== null
+    ) {
+      assert.equal("cspell" in parsedPackageJson.devDependencies, false);
+    }
+
+    const dockerignore = await readFile(path.join(PACKAGE_ROOT, ".dockerignore"), "utf8");
+    const dockerignoreLines = dockerignore.split(/\r?\n/).map((line) => line.trim());
+    assert.equal(dockerignoreLines.includes("cspell.json"), true);
   });
 });

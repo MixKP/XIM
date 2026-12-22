@@ -1,3 +1,4 @@
+import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
 import type { KnowledgeRepositoryFactory } from "../../../domain/repository/knowledge-repository.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
 import type { CliCommand } from "../../interface/cli-command.js";
@@ -36,8 +37,8 @@ export class ListCommand implements CliCommand {
     try {
       options = ListOptions.fromArgs(args);
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      process.stderr.write(`Error: ${message}\n`);
+      const formatted = diagnosticErrorService.formatCaughtError("xim guides options", error);
+      process.stderr.write(`${formatted}\n`);
       return 1;
     }
 

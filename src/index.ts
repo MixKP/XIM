@@ -95,6 +95,11 @@ export type {
   ProjectScaffolderFactory,
 } from "./domain/interface/project-scaffolder.js";
 export { commandSuggestionService } from "./domain/class/command-suggestion-service.js";
+export { diagnosticErrorService } from "./domain/class/diagnostic-error-service.js";
+export type {
+  DiagnosticFailure,
+  DiagnosticFailureCode,
+} from "./domain/model/diagnostic-failure.js";
 export type {
   AntiSlopConfig,
   ClientTargetConfig,
@@ -132,6 +137,26 @@ export type {
 } from "./domain/model/interactive-prompt.js";
 export { changeVerificationService } from "./domain/class/change-verification-service.js";
 export { codeMetricsService } from "./domain/class/code-metrics-service.js";
+export { codeScanReportService } from "./domain/class/code-scan-report-service.js";
+export { owaspRuleService } from "./domain/class/owasp-rule-service.js";
+export { sonarSmellService } from "./domain/class/sonar-smell-service.js";
+export type { WorkspaceCodeScanner } from "./domain/interface/workspace-code-scanner.js";
+export type {
+  CodeScanCompleted,
+  CodeScanFailure,
+  CodeScanFailureCode,
+  CodeScanFinding,
+  CodeScanOutcome,
+  CodeScanReport,
+  CodeScanRequest,
+  CodeScanSummary,
+  LexicalToken,
+  QualityGateStatus,
+  ScanIssueCategory,
+  ScanIssueSeverity,
+  ScannableFile,
+  SonarRating,
+} from "./domain/model/code-scan.js";
 export { markdownRuleService } from "./domain/class/markdown-rule-service.js";
 export { DEFAULT_MARKDOWN_LINT_CONFIG } from "./domain/model/markdown-lint-config.js";
 export type {
@@ -153,6 +178,7 @@ export { HttpArchitectureStudioLauncher } from "./adapters/class/http-architectu
 export { WorkspaceArchitectureRepository } from "./adapters/repository/workspace-architecture-repository.js";
 export { GitCliGateway } from "./adapters/class/git-cli-gateway.js";
 export { GitDiffVerifier } from "./adapters/class/git-diff-verifier.js";
+export { FilesystemCodeScanner } from "./adapters/class/filesystem-code-scanner.js";
 export { markdownLintService } from "./adapters/class/markdown-lint-service.js";
 export { AntigravityPluginInstallerStrategy } from "./adapters/class/antigravity-plugin-installer-strategy.js";
 export { ClientInstallerRegistry } from "./adapters/class/client-installer-registry.js";
@@ -165,6 +191,9 @@ export { JsonConfigLoader } from "./adapters/repository/json-config-loader.js";
 export { ReadlineCliPrompter } from "./adapters/class/readline-cli-prompter.js";
 export { SystemEnvironmentChecker } from "./adapters/class/system-environment-checker.js";
 export { CliRouter } from "./cli/class/cli-router.js";
+export { ScanCommand } from "./cli/class/commands/scan-command.js";
+export { ScanOptions } from "./cli/class/options/scan-options.js";
+export { ScanCodeTool } from "./mcp/class/tools/scan-code-tool.js";
 export type { CliCommand } from "./cli/interface/cli-command.js";
 export type { CliCommandGroup, CliOptionHelp } from "./cli/model/cli-command-help.js";
 export type { CliOutputWriter } from "./cli/class/cli-router.js";

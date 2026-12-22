@@ -1,3 +1,4 @@
+import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
 import type { KnowledgeRepositoryFactory } from "../../../domain/repository/knowledge-repository.js";
 import type { ProjectStackDetector } from "../../../domain/interface/project-stack-detector.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
@@ -36,8 +37,8 @@ export class DoctorCommand implements CliCommand {
     try {
       options = DoctorOptions.fromArgs(args);
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      process.stderr.write(`Error: ${message}\n`);
+      const formatted = diagnosticErrorService.formatCaughtError("xim doctor options", error);
+      process.stderr.write(`${formatted}\n`);
       return 1;
     }
 
@@ -60,7 +61,7 @@ export class DoctorCommand implements CliCommand {
       `  MCP command   : ${mcpEntry.command} ${mcpEntry.args.join(" ")}`,
       `  Skill template: ${assets.hasSkillTemplate ? "OK" : "MISSING"} (${assets.skillTemplatePath})`,
       `  Router rules  : ${assets.hasRulesTemplate ? "OK" : "MISSING"} (${assets.rulesTemplatePath})`,
-      `  Built binary  : ${assets.hasDistBin ? "OK" : "NOT BUILT"} (${assets.distBinPath})`,
+      `  Built binary  : ${assets.hasDistMain ? "OK" : "NOT BUILT"} (${assets.distMainPath})`,
       `  Knowledge dirs: ${config.knowledgeDirs.join(", ")}`,
       `  Playbooks     : ${summaries.length} loaded (${summaries.map((item) => item.slug).join(", ")})`,
       `  Health audit  : ${errorIssues.length === 0 ? "OK (0 issues)" : `FAILED (${errorIssues.length} error(s))`}`,

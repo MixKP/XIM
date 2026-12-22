@@ -1,3 +1,4 @@
+import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
 import { gitCommitService } from "../../../domain/class/git-commit-service.js";
 import type { GitWorkflowGatewayFactory } from "../../../domain/repository/git-workflow-gateway.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
@@ -44,8 +45,8 @@ export class WorktreeCommand implements CliCommand {
       process.stdout.write(`${gitCommitService.formatWorktreeReceipt(outcome)}\n`);
       return 0;
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      process.stderr.write(`error: ${message}\n`);
+      const formatted = diagnosticErrorService.formatCaughtError("xim worktree", error);
+      process.stderr.write(`${formatted}\n`);
       return 1;
     }
   }

@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
 import { gitCommitService } from "../../../domain/class/git-commit-service.js";
 import type { GitWorktreeGateway } from "../../../domain/repository/git-workflow-gateway.js";
 import type { McpTextResponse } from "../../model/mcp-tool-response.js";
@@ -69,10 +70,14 @@ export class PrepareWorktreeTool implements McpTool {
         content: [{ type: "text", text: gitCommitService.formatWorktreeReceipt(outcome) }],
       };
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
       return {
         isError: true,
-        content: [{ type: "text", text: `error: ${message}` }],
+        content: [
+          {
+            type: "text",
+            text: diagnosticErrorService.formatCaughtError("xim_prepare_worktree", error),
+          },
+        ],
       };
     }
   }

@@ -13,6 +13,7 @@ scripts
 README.md
 AGENTS.md
 .markdownlint.json
+cspell.json
 .prettierrc.json
 .prettierignore
 eslint.config.mjs

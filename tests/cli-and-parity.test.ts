@@ -33,7 +33,7 @@ void describe("CLI and MCP parity (DoctorTool, RecommendCommand, VerifyCommand, 
     const text = response.content[0]?.text ?? "";
 
     assert.equal(response.isError, undefined);
-    assert.match(text, /Playbooks: 51 loaded/);
+    assert.match(text, /Playbooks: 79 loaded/);
     assert.match(text, /Health audit: OK \(0 issues\)/);
     assert.match(text, /languages=\[typescript-best-practices\]/);
   });
@@ -79,6 +79,38 @@ void describe("CLI and MCP parity (DoctorTool, RecommendCommand, VerifyCommand, 
         await router.dispatch(["get", "sdlc", "--section", "Non-Functional Requirements"]),
         0,
       );
+      assert.equal(await router.dispatch(["get", "owasp"]), 0);
+      assert.equal(await router.dispatch(["get", "top10"]), 0);
+      assert.equal(await router.dispatch(["get", "owasp-2025"]), 0);
+      assert.equal(await router.dispatch(["get", "owasp-2021"]), 0);
+      assert.equal(await router.dispatch(["get", "owasp", "--section", "Supply Chain"]), 0);
+      assert.equal(await router.dispatch(["get", "owasp-03-2025"]), 0);
+      assert.equal(await router.dispatch(["get", "a10:2025"]), 0);
+      assert.equal(await router.dispatch(["get", "a06:2021"]), 0);
+      assert.equal(await router.dispatch(["get", "a10:2021", "--section", "Attack Scenarios"]), 0);
+      assert.equal(await router.dispatch(["get", "ui-design"]), 0);
+      assert.equal(await router.dispatch(["get", "figma"]), 0);
+      assert.equal(await router.dispatch(["get", "hig"]), 0);
+      assert.equal(await router.dispatch(["get", "apple-hig", "--section", "User Agency"]), 0);
+      assert.equal(await router.dispatch(["get", "devsecops"]), 0);
+      assert.equal(await router.dispatch(["get", "wstg"]), 0);
+      assert.equal(await router.dispatch(["get", "owasp-wstg"]), 0);
+      assert.equal(
+        await router.dispatch(["get", "web-security-testing", "--section", "WSTG-CLNT"]),
+        0,
+      );
+      assert.equal(await router.dispatch(["get", "cheatsheet"]), 0);
+      assert.equal(await router.dispatch(["get", "oauth2"]), 0);
+      assert.equal(await router.dispatch(["get", "csp"]), 0);
+      assert.equal(await router.dispatch(["get", "prompt-injection", "--section", "AI Agent"]), 0);
+      assert.equal(await router.dispatch(["get", "asvs"]), 0);
+      assert.equal(await router.dispatch(["get", "owasp-asvs"]), 0);
+      assert.equal(await router.dispatch(["get", "asvs-5", "--section", "V17"]), 0);
+      assert.equal(await router.dispatch(["get", "webrtc", "--section", "WebRTC"]), 0);
+      assert.equal(await router.dispatch(["get", "isc2"]), 0);
+      assert.equal(await router.dispatch(["get", "bcp", "--section", "BIA"]), 0);
+      assert.equal(await router.dispatch(["get", "pdpa"]), 0);
+      assert.equal(await router.dispatch(["get", "ncsa", "--section", "CII"]), 0);
     } finally {
       await rm(tempRepo, { recursive: true, force: true });
     }

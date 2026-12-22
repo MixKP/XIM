@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { COMMIT_TYPES, type CommitType } from "../../../domain/model/git-commit.js";
+import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
 import { gitCommitService } from "../../../domain/class/git-commit-service.js";
 import type { GitCommitGateway } from "../../../domain/repository/git-workflow-gateway.js";
 import { changeVerificationService } from "../../../domain/class/change-verification-service.js";
@@ -119,10 +120,14 @@ export class CreateCommitTool implements McpTool {
         content: [{ type: "text", text: gitCommitService.formatCommitReceipt(outcome) }],
       };
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
       return {
         isError: true,
-        content: [{ type: "text", text: `error: ${message}` }],
+        content: [
+          {
+            type: "text",
+            text: diagnosticErrorService.formatCaughtError("xim_create_commit", error),
+          },
+        ],
       };
     }
   }

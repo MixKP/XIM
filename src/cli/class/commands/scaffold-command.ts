@@ -7,6 +7,7 @@ import {
   type ScaffoldPreset,
   type ScaffoldTopology,
 } from "../../../domain/model/project-scaffold.js";
+import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
 import { projectScaffoldService } from "../../../domain/class/project-scaffold-service.js";
 import type { ProjectScaffolderFactory } from "../../../domain/interface/project-scaffolder.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
@@ -212,8 +213,8 @@ export class ScaffoldCommand implements CliCommand {
       process.stdout.write(`${projectScaffoldService.formatScaffoldReceipt(outcome)}\n`);
       return 0;
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      process.stderr.write(`error: ${message}\n`);
+      const formatted = diagnosticErrorService.formatCaughtError("xim create", error);
+      process.stderr.write(`${formatted}\n`);
       return 1;
     }
   }

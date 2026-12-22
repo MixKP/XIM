@@ -1,6 +1,22 @@
-import { KNOWLEDGE_CATEGORIES, type KnowledgeCategory } from "../model/knowledge.js";
+import {
+  KNOWLEDGE_CATEGORIES,
+  type KnowledgeCategory,
+  type OwaspGroupFilter,
+  type OwaspPlaybookCoordinates,
+} from "../model/knowledge.js";
 
 const KNOWLEDGE_CATEGORY_SET: ReadonlySet<string> = new Set(KNOWLEDGE_CATEGORIES);
+const OWASP_PLAYBOOK_SLUG_PATTERN = /^owasp-(\d{2})-(2\d{3})$/;
+const OWASP_GROUP_ALL_ALIASES: ReadonlySet<string> = new Set([
+  "owasp",
+  "owasp-top-10",
+  "owasp-top10",
+  "owasp-all",
+  "top10",
+  "top-10",
+]);
+const OWASP_GROUP_YEAR_PATTERN = /^(?:owasp-(?:top-?10-)?|top-?10-)(2\d{3})$/;
+const OWASP_ITEM_SHORTHAND_PATTERN = /^(?:owasp[-_:]?)?a?(\d{1,2})[-_:](2\d{3})$/;
 
 const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   ts: "typescript-best-practices",
@@ -71,11 +87,71 @@ const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   modeling: "software-design-and-modeling",
   dfd: "software-design-and-modeling",
   uml: "software-design-and-modeling",
-  "ui-design": "software-design-and-modeling",
+  "ui-design": "ui-design-principles",
+  ux: "ui-design-principles",
+  "ui-ux": "ui-design-principles",
+  "design-system": "ui-design-principles",
+  figma: "ui-design-principles",
+  hig: "ui-design-principles",
+  "apple-hig": "ui-design-principles",
   coupling: "engineering-principles",
   cohesion: "engineering-principles",
   security: "secure-coding-and-metrics",
-  owasp: "secure-coding-and-metrics",
+  "supply-chain": "owasp-03-2025",
+  devsecops: "owasp-devsecops-guideline",
+  "owasp-devsecops": "owasp-devsecops-guideline",
+  secops: "owasp-devsecops-guideline",
+  "cicd-security": "owasp-devsecops-guideline",
+  "pipeline-security": "owasp-devsecops-guideline",
+  wstg: "owasp-wstg-testing-guide",
+  "owasp-wstg": "owasp-wstg-testing-guide",
+  "web-security-testing": "owasp-wstg-testing-guide",
+  "security-testing": "owasp-wstg-testing-guide",
+  cheatsheet: "owasp-cheat-sheet-series",
+  cheatsheets: "owasp-cheat-sheet-series",
+  "cheat-sheet": "owasp-cheat-sheet-series",
+  "owasp-cheatsheet": "owasp-cheat-sheet-series",
+  "owasp-cheatsheets": "owasp-cheat-sheet-series",
+  "prompt-injection": "owasp-cheat-sheet-series",
+  oauth2: "owasp-cheat-sheet-series",
+  csp: "owasp-cheat-sheet-series",
+  asvs: "owasp-asvs-verification-standard",
+  "owasp-asvs": "owasp-asvs-verification-standard",
+  asvs5: "owasp-asvs-verification-standard",
+  "asvs-5": "owasp-asvs-verification-standard",
+  sri: "owasp-asvs-verification-standard",
+  webrtc: "owasp-asvs-verification-standard",
+  cybersecurity: "cybersecurity-and-appsec",
+  appsec: "cybersecurity-and-appsec",
+  "threat-modeling": "cybersecurity-and-appsec",
+  "ethical-hacking": "cybersecurity-and-appsec",
+  pentest: "cybersecurity-and-appsec",
+  csrf: "cybersecurity-and-appsec",
+  ssrf: "cybersecurity-and-appsec",
+  hardening: "cybersecurity-and-appsec",
+  isc2: "isc2-cybersecurity-fundamentals",
+  "isc2-cc": "isc2-cybersecurity-fundamentals",
+  cc: "isc2-cybersecurity-fundamentals",
+  bcp: "isc2-cybersecurity-fundamentals",
+  drp: "isc2-cybersecurity-fundamentals",
+  irp: "isc2-cybersecurity-fundamentals",
+  bia: "isc2-cybersecurity-fundamentals",
+  cpted: "isc2-cybersecurity-fundamentals",
+  rbac: "isc2-cybersecurity-fundamentals",
+  abac: "isc2-cybersecurity-fundamentals",
+  pam: "isc2-cybersecurity-fundamentals",
+  siem: "isc2-cybersecurity-fundamentals",
+  "zero-trust": "isc2-cybersecurity-fundamentals",
+  "thai-law": "thai-cybersecurity-and-pdpa-compliance",
+  "thai-cybersecurity": "thai-cybersecurity-and-pdpa-compliance",
+  pdpa: "thai-cybersecurity-and-pdpa-compliance",
+  pdpc: "thai-cybersecurity-and-pdpa-compliance",
+  ncsa: "thai-cybersecurity-and-pdpa-compliance",
+  thnca: "thai-cybersecurity-and-pdpa-compliance",
+  cii: "thai-cybersecurity-and-pdpa-compliance",
+  "nist-csf": "thai-cybersecurity-and-pdpa-compliance",
+  csf2: "thai-cybersecurity-and-pdpa-compliance",
+  "traffic-log": "thai-cybersecurity-and-pdpa-compliance",
   metrics: "secure-coding-and-metrics",
   complexity: "secure-coding-and-metrics",
   review: "secure-coding-and-metrics",
@@ -203,7 +279,103 @@ const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
 class KnowledgeService {
   public resolvePlaybookSlugAlias(rawSlug: string): string {
     const normalized = rawSlug.trim().toLowerCase();
-    return PLAYBOOK_SLUG_ALIASES[normalized] ?? normalized;
+    const mapped = PLAYBOOK_SLUG_ALIASES[normalized];
+    if (mapped !== undefined) {
+      return mapped;
+    }
+    const shorthandMatch = OWASP_ITEM_SHORTHAND_PATTERN.exec(normalized);
+    if (shorthandMatch !== null) {
+      const rank = Number.parseInt(shorthandMatch[1] ?? "0", 10);
+      const year = shorthandMatch[2] ?? "";
+      if (rank >= 1 && rank <= 99) {
+        return `owasp-${String(rank).padStart(2, "0")}-${year}`;
+      }
+    }
+    return normalized;
+  }
+
+  public parseOwaspPlaybookSlug(slug: string): OwaspPlaybookCoordinates | null {
+    const match = OWASP_PLAYBOOK_SLUG_PATTERN.exec(slug.trim().toLowerCase());
+    if (match === null) {
+      return null;
+    }
+    const rank = Number.parseInt(match[1] ?? "0", 10);
+    const year = Number.parseInt(match[2] ?? "0", 10);
+    if (rank < 1) {
+      return null;
+    }
+    return { rank, year };
+  }
+
+  public resolveOwaspGroupFilter(rawSlug: string): OwaspGroupFilter | null {
+    const normalized = rawSlug.trim().toLowerCase();
+    if (OWASP_GROUP_ALL_ALIASES.has(normalized)) {
+      return {};
+    }
+    const yearMatch = OWASP_GROUP_YEAR_PATTERN.exec(normalized);
+    if (yearMatch !== null) {
+      return { year: Number.parseInt(yearMatch[1] ?? "0", 10) };
+    }
+    return null;
+  }
+
+  public compareOwaspSlugs(leftSlug: string, rightSlug: string): number {
+    const left = this.parseOwaspPlaybookSlug(leftSlug);
+    const right = this.parseOwaspPlaybookSlug(rightSlug);
+    if (left !== null && right !== null) {
+      if (left.year !== right.year) {
+        return right.year - left.year;
+      }
+      return left.rank - right.rank;
+    }
+    if (left !== null) {
+      return -1;
+    }
+    if (right !== null) {
+      return 1;
+    }
+    return leftSlug.localeCompare(rightSlug);
+  }
+
+  public resolveActiveOwaspEditionYear(slugs: readonly string[]): number | null {
+    const ranksByYear = new Map<number, Set<number>>();
+    for (const slug of slugs) {
+      const coords = this.parseOwaspPlaybookSlug(slug);
+      if (coords === null) {
+        continue;
+      }
+      const rankSet = ranksByYear.get(coords.year) ?? new Set<number>();
+      rankSet.add(coords.rank);
+      ranksByYear.set(coords.year, rankSet);
+    }
+
+    if (ranksByYear.size === 0) {
+      return null;
+    }
+
+    let highestCompleteYear: number | null = null;
+    let highestAnyYear: number | null = null;
+    for (const [year, rankSet] of ranksByYear.entries()) {
+      if (highestAnyYear === null || year > highestAnyYear) {
+        highestAnyYear = year;
+      }
+      if (rankSet.size >= 10 && (highestCompleteYear === null || year > highestCompleteYear)) {
+        highestCompleteYear = year;
+      }
+    }
+    return highestCompleteYear ?? highestAnyYear;
+  }
+
+  public isOwaspSlugEligibleForRecommendation(
+    slug: string,
+    activeEditionYear: number | null,
+    queryTokens: ReadonlySet<string>,
+  ): boolean {
+    const coords = this.parseOwaspPlaybookSlug(slug);
+    if (coords === null || activeEditionYear === null || coords.year >= activeEditionYear) {
+      return true;
+    }
+    return queryTokens.has(String(coords.year));
   }
 
   public isKnowledgeCategory(value: string): value is KnowledgeCategory {

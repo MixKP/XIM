@@ -1,10 +1,16 @@
 #!/usr/bin/env node
 import os from "node:os";
 import path from "node:path";
+import type {
+  GitWorkflowConfig,
+  McpServerStarter,
+  XimConfig,
+} from "./domain/model/setup-config.js";
 import { HttpArchitectureStudioLauncher } from "./adapters/class/http-architecture-studio-launcher.js";
 import { WorkspaceArchitectureRepository } from "./adapters/repository/workspace-architecture-repository.js";
 import { GitCliGateway } from "./adapters/class/git-cli-gateway.js";
 import { GitDiffVerifier } from "./adapters/class/git-diff-verifier.js";
+import { FilesystemCodeScanner } from "./adapters/class/filesystem-code-scanner.js";
 import { AntigravityPluginInstallerStrategy } from "./adapters/class/antigravity-plugin-installer-strategy.js";
 import { ClientInstallerRegistry } from "./adapters/class/client-installer-registry.js";
 import { McpAndSkillInstallerStrategy } from "./adapters/class/mcp-and-skill-installer-strategy.js";
@@ -26,13 +32,10 @@ import { McpCommand } from "./cli/class/commands/mcp-command.js";
 import { MergeCommand } from "./cli/class/commands/merge-command.js";
 import { RecommendCommand } from "./cli/class/commands/recommend-command.js";
 import { ScaffoldCommand } from "./cli/class/commands/scaffold-command.js";
+import { ScanCommand } from "./cli/class/commands/scan-command.js";
 import { VerifyCommand } from "./cli/class/commands/verify-command.js";
 import { WorktreeCommand } from "./cli/class/commands/worktree-command.js";
-import type {
-  GitWorkflowConfig,
-  McpServerStarter,
-  XimConfig,
-} from "./domain/model/setup-config.js";
+import { diagnosticErrorService } from "./domain/class/diagnostic-error-service.js";
 import { CreateCommitTool } from "./mcp/class/tools/create-commit-tool.js";
 import { DesignArchitectureTool } from "./mcp/class/tools/design-architecture-tool.js";
 import { DoctorTool } from "./mcp/class/tools/doctor-tool.js";
@@ -43,6 +46,7 @@ import { PrepareWorktreeTool } from "./mcp/class/tools/prepare-worktree-tool.js"
 import { ReadArchitectureTool } from "./mcp/class/tools/read-architecture-tool.js";
 import { RecommendPatternTool } from "./mcp/class/tools/recommend-pattern-tool.js";
 import { ScaffoldProjectTool } from "./mcp/class/tools/scaffold-project-tool.js";
+import { ScanCodeTool } from "./mcp/class/tools/scan-code-tool.js";
 import { VerifyChangesTool } from "./mcp/class/tools/verify-changes-tool.js";
 import { ximMcpServerService } from "./mcp/class/xim-mcp-server.js";
 
@@ -66,6 +70,7 @@ const runCli = async (): Promise<void> => {
     new AntigravityPluginInstallerStrategy(),
   ]);
   const changeVerifier = new GitDiffVerifier();
+  const codeScanner = new FilesystemCodeScanner();
   const environmentChecker = new SystemEnvironmentChecker();
   const prompter = new ReadlineCliPrompter();
   const architectureRepository = new WorkspaceArchitectureRepository();
@@ -84,6 +89,7 @@ const runCli = async (): Promise<void> => {
       new MergeBranchTool(gitGateway),
       new PrepareWorktreeTool(gitGateway),
       new VerifyChangesTool(changeVerifier),
+      new ScanCodeTool(codeScanner),
       new DesignArchitectureTool(architectureRepository, architectureStudioLauncher),
       new ReadArchitectureTool(architectureRepository),
       new ScaffoldProjectTool(createProjectScaffolder(config.gitWorkflow)),
@@ -106,6 +112,7 @@ const runCli = async (): Promise<void> => {
     new ArchCommand(architectureRepository, architectureStudioLauncher),
     new RecommendCommand(configLoader, createKnowledgeRepository, stackDetector),
     new VerifyCommand(changeVerifier),
+    new ScanCommand(codeScanner),
     new CommitCommand(configLoader, createGitGateway),
     new MergeCommand(configLoader, createGitGateway),
     new WorktreeCommand(configLoader, createGitGateway),
@@ -121,7 +128,8 @@ const runCli = async (): Promise<void> => {
 };
 
 runCli().catch((error: unknown) => {
-  const message = error instanceof Error ? error.message : String(error);
-  process.stderr.write(`xim error: ${message}\n`);
+  process.stderr.write(
+    `${diagnosticErrorService.formatCaughtError("xim CLI entrypoint", error)}\n`,
+  );
   process.exitCode = 1;
 });

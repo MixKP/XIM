@@ -12,11 +12,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 43 catalog/language/framework/workflow guides, and all 308 classified rules", async () => {
+  void it("loads all 8 core playbooks, 71 catalog/language/framework/owasp/workflow guides, and all 416 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 51);
+    assert.equal(allSummaries.length, 79);
     assert.ok(
       allSummaries.every((summary) => summary.tags.length > 0),
       "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
@@ -39,13 +39,17 @@ void describe("MarkdownKnowledgeRepository", () => {
     assert.ok(antiSlopSummaries.some((summary) => summary.slug === "technical-debt-management"));
 
     const principleSummaries = await repository.findSummaries({ category: "principle" });
-    assert.equal(principleSummaries.length, 5);
+    assert.equal(principleSummaries.length, 6);
 
     const languageSummaries = await repository.findSummaries({ category: "language" });
     assert.equal(languageSummaries.length, 14);
 
     const frameworkSummaries = await repository.findSummaries({ category: "framework" });
     assert.equal(frameworkSummaries.length, 12);
+
+    assert.equal(knowledgeService.isKnowledgeCategory("owasp"), true);
+    const owaspSummaries = await repository.findSummaries({ category: "owasp" });
+    assert.equal(owaspSummaries.length, 24);
 
     const microservicesMatches = await repository.findSummaries({ tag: "microservices" });
     assert.equal(microservicesMatches.length, 1);
@@ -126,7 +130,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       },
       {
         slug: "typescript-best-practices",
-        expectedCount: 8,
+        expectedCount: 12,
         expectedClassification: "TypeScript Idiom",
       },
       {
@@ -300,6 +304,11 @@ void describe("MarkdownKnowledgeRepository", () => {
         expectedClassification: "Security & Metrics Practice",
       },
       {
+        slug: "cybersecurity-and-appsec",
+        expectedCount: 6,
+        expectedClassification: "Cybersecurity & AppSec Defense",
+      },
+      {
         slug: "software-testing-techniques",
         expectedCount: 5,
         expectedClassification: "Test Design Technique",
@@ -308,6 +317,141 @@ void describe("MarkdownKnowledgeRepository", () => {
         slug: "software-maintenance-and-scm",
         expectedCount: 5,
         expectedClassification: "SCM & Maintenance Practice",
+      },
+      {
+        slug: "owasp-01-2025",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2025",
+      },
+      {
+        slug: "owasp-02-2025",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2025",
+      },
+      {
+        slug: "owasp-03-2025",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2025",
+      },
+      {
+        slug: "owasp-04-2025",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2025",
+      },
+      {
+        slug: "owasp-05-2025",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2025",
+      },
+      {
+        slug: "owasp-06-2025",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2025",
+      },
+      {
+        slug: "owasp-07-2025",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2025",
+      },
+      {
+        slug: "owasp-08-2025",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2025",
+      },
+      {
+        slug: "owasp-09-2025",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2025",
+      },
+      {
+        slug: "owasp-10-2025",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2025",
+      },
+      {
+        slug: "owasp-01-2021",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2021",
+      },
+      {
+        slug: "owasp-02-2021",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2021",
+      },
+      {
+        slug: "owasp-03-2021",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2021",
+      },
+      {
+        slug: "owasp-04-2021",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2021",
+      },
+      {
+        slug: "owasp-05-2021",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2021",
+      },
+      {
+        slug: "owasp-06-2021",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2021",
+      },
+      {
+        slug: "owasp-07-2021",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2021",
+      },
+      {
+        slug: "owasp-08-2021",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2021",
+      },
+      {
+        slug: "owasp-09-2021",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2021",
+      },
+      {
+        slug: "owasp-10-2021",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2021",
+      },
+      {
+        slug: "owasp-devsecops-guideline",
+        expectedCount: 8,
+        expectedClassification: "OWASP DevSecOps Guideline",
+      },
+      {
+        slug: "owasp-wstg-testing-guide",
+        expectedCount: 8,
+        expectedClassification: "OWASP Web Security Testing Guide",
+      },
+      {
+        slug: "owasp-cheat-sheet-series",
+        expectedCount: 8,
+        expectedClassification: "OWASP Cheat Sheet Series",
+      },
+      {
+        slug: "owasp-asvs-verification-standard",
+        expectedCount: 8,
+        expectedClassification: "OWASP Application Security Verification Standard",
+      },
+      {
+        slug: "ui-design-principles",
+        expectedCount: 12,
+        expectedClassification: "UI & Design System Principle",
+      },
+      {
+        slug: "isc2-cybersecurity-fundamentals",
+        expectedCount: 8,
+        expectedClassification: "ISC2 Cybersecurity Foundation",
+      },
+      {
+        slug: "thai-cybersecurity-and-pdpa-compliance",
+        expectedCount: 6,
+        expectedClassification: "Thai Cybersecurity & Privacy Compliance",
       },
     ];
 
@@ -325,7 +469,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 308);
+    assert.equal(totalPatternCount, 416);
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("howto"),
       "ui-components-and-howto-recipes",
@@ -512,17 +656,237 @@ void describe("MarkdownKnowledgeRepository", () => {
     );
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("dfd"), "software-design-and-modeling");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("uml"), "software-design-and-modeling");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("ui-design"), "ui-design-principles");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("ux"), "ui-design-principles");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("ui-ux"), "ui-design-principles");
     assert.equal(
-      knowledgeService.resolvePlaybookSlugAlias("ui-design"),
-      "software-design-and-modeling",
+      knowledgeService.resolvePlaybookSlugAlias("design-system"),
+      "ui-design-principles",
     );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("figma"), "ui-design-principles");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("hig"), "ui-design-principles");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("apple-hig"), "ui-design-principles");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("coupling"), "engineering-principles");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("cohesion"), "engineering-principles");
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("security"),
       "secure-coding-and-metrics",
     );
-    assert.equal(knowledgeService.resolvePlaybookSlugAlias("owasp"), "secure-coding-and-metrics");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("a01:2025"), "owasp-01-2025");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("A10-2025"), "owasp-10-2025");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("a06:2021"), "owasp-06-2021");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("A10-2021"), "owasp-10-2021");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("owasp-1-2026"), "owasp-01-2026");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("supply-chain"), "owasp-03-2025");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("devsecops"),
+      "owasp-devsecops-guideline",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("owasp-devsecops"),
+      "owasp-devsecops-guideline",
+    );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("secops"), "owasp-devsecops-guideline");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("cicd-security"),
+      "owasp-devsecops-guideline",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("pipeline-security"),
+      "owasp-devsecops-guideline",
+    );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("wstg"), "owasp-wstg-testing-guide");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("owasp-wstg"),
+      "owasp-wstg-testing-guide",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("web-security-testing"),
+      "owasp-wstg-testing-guide",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("security-testing"),
+      "owasp-wstg-testing-guide",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("cheatsheet"),
+      "owasp-cheat-sheet-series",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("cheatsheets"),
+      "owasp-cheat-sheet-series",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("cheat-sheet"),
+      "owasp-cheat-sheet-series",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("owasp-cheatsheet"),
+      "owasp-cheat-sheet-series",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("prompt-injection"),
+      "owasp-cheat-sheet-series",
+    );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("oauth2"), "owasp-cheat-sheet-series");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("csp"), "owasp-cheat-sheet-series");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("asvs"),
+      "owasp-asvs-verification-standard",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("owasp-asvs"),
+      "owasp-asvs-verification-standard",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("asvs5"),
+      "owasp-asvs-verification-standard",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("asvs-5"),
+      "owasp-asvs-verification-standard",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("sri"),
+      "owasp-asvs-verification-standard",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("webrtc"),
+      "owasp-asvs-verification-standard",
+    );
+    const expectedAllOwaspSlugs: readonly string[] = [
+      "owasp-01-2025",
+      "owasp-02-2025",
+      "owasp-03-2025",
+      "owasp-04-2025",
+      "owasp-05-2025",
+      "owasp-06-2025",
+      "owasp-07-2025",
+      "owasp-08-2025",
+      "owasp-09-2025",
+      "owasp-10-2025",
+      "owasp-01-2021",
+      "owasp-02-2021",
+      "owasp-03-2021",
+      "owasp-04-2021",
+      "owasp-05-2021",
+      "owasp-06-2021",
+      "owasp-07-2021",
+      "owasp-08-2021",
+      "owasp-09-2021",
+      "owasp-10-2021",
+      "owasp-asvs-verification-standard",
+      "owasp-cheat-sheet-series",
+      "owasp-devsecops-guideline",
+      "owasp-wstg-testing-guide",
+    ];
+    const owaspEntries = await repository.findManyBySlugs(["owasp"]);
+    assert.deepEqual(
+      owaspEntries.map((entry) => entry.slug),
+      expectedAllOwaspSlugs,
+    );
+    const top10Entries = await repository.findManyBySlugs(["top10"]);
+    assert.deepEqual(
+      top10Entries.map((entry) => entry.slug),
+      expectedAllOwaspSlugs,
+    );
+    const owasp2025Entries = await repository.findManyBySlugs(["top10-2025"]);
+    assert.deepEqual(
+      owasp2025Entries.map((entry) => entry.slug),
+      expectedAllOwaspSlugs.slice(0, 10),
+    );
+    const owasp2021Entries = await repository.findManyBySlugs(["top10-2021"]);
+    assert.deepEqual(
+      owasp2021Entries.map((entry) => entry.slug),
+      expectedAllOwaspSlugs.slice(10, 20),
+    );
+    const owasp012025 = await repository.findBySlug("owasp-01-2025");
+    assert.match(owasp012025?.content ?? "", /Mapped CWEs/);
+    assert.match(owasp012025?.content ?? "", /40/);
+    assert.match(owasp012025?.content ?? "", /CWE-918/);
+    assert.match(owasp012025?.content ?? "", /Example Attack Scenarios/);
+    const owasp032025 = await repository.findBySlug("owasp-03-2025");
+    assert.match(owasp032025?.content ?? "", /CWE-1395/);
+    assert.match(owasp032025?.content ?? "", /owasp-03-2025-unpinned-container-image/);
+    const owasp102025 = await repository.findBySlug("owasp-10-2025");
+    assert.match(owasp102025?.content ?? "", /24/);
+    assert.match(owasp102025?.content ?? "", /CWE-636/);
+    assert.match(owasp102025?.content ?? "", /Example Attack Scenarios/);
+    const owasp062021 = await repository.findBySlug("owasp-06-2021");
+    assert.match(owasp062021?.content ?? "", /Vulnerable and Outdated Components/);
+    assert.match(owasp062021?.content ?? "", /CWE-1104/);
+    assert.match(owasp062021?.content ?? "", /Example Attack Scenarios/);
+    const owasp102021 = await repository.findBySlug("owasp-10-2021");
+    assert.match(owasp102021?.content ?? "", /Server-Side Request Forgery/);
+    assert.match(owasp102021?.content ?? "", /CWE-918/);
+    assert.match(owasp102021?.content ?? "", /Example Attack Scenarios/);
+    const wstgGuide = await repository.findBySlug("owasp-wstg-testing-guide");
+    const wstgContent = wstgGuide?.content ?? "";
+    for (const prefix of [
+      "WSTG-INFO",
+      "WSTG-CONF",
+      "WSTG-IDNT",
+      "WSTG-ATHN",
+      "WSTG-ATHZ",
+      "WSTG-SESS",
+      "WSTG-INPV",
+      "WSTG-ERRH",
+      "WSTG-CRYP",
+      "WSTG-BUSL",
+      "WSTG-CLNT",
+      "WSTG-APIT",
+    ]) {
+      assert.equal(wstgContent.includes(prefix), true, `Expected ${prefix} in WSTG guide`);
+    }
+    const cheatSheetGuide = await repository.findBySlug("owasp-cheat-sheet-series");
+    const cheatSheetContent = cheatSheetGuide?.content ?? "";
+    for (const topic of [
+      "PKCE",
+      "Argon2id",
+      "Content-Security-Policy",
+      "Prompt Injection",
+      "AI Agent",
+      "docker.sock",
+    ]) {
+      assert.equal(
+        cheatSheetContent.includes(topic),
+        true,
+        `Expected ${topic} in OWASP Cheat Sheet Series playbook`,
+      );
+    }
+    const asvsGuide = await repository.findBySlug("owasp-asvs-verification-standard");
+    const asvsContent = asvsGuide?.content ?? "";
+    for (const marker of [
+      "V1",
+      "V3",
+      "V9",
+      "V10",
+      "V12",
+      "V17",
+      "L1",
+      "L2",
+      "L3",
+      "4.0.3",
+      "Subresource Integrity",
+      "WebRTC",
+    ]) {
+      assert.equal(
+        asvsContent.includes(marker),
+        true,
+        `Expected ${marker} in OWASP ASVS 5.0 playbook`,
+      );
+    }
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("cybersecurity"),
+      "cybersecurity-and-appsec",
+    );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("appsec"), "cybersecurity-and-appsec");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("threat-modeling"),
+      "cybersecurity-and-appsec",
+    );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("csrf"), "cybersecurity-and-appsec");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("ssrf"), "cybersecurity-and-appsec");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("metrics"), "secure-coding-and-metrics");
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("complexity"),
@@ -569,6 +933,73 @@ void describe("MarkdownKnowledgeRepository", () => {
       knowledgeService.resolvePlaybookSlugAlias("legacy"),
       "software-maintenance-and-scm",
     );
+    const isc2Guide = await repository.findBySlug("isc2-cybersecurity-fundamentals");
+    const isc2Content = isc2Guide?.content ?? "";
+    for (const marker of ["IAAA", "CPTED", "Mantrap", "Two-Person", "3-2-1", "RTO", "SETA"]) {
+      assert.equal(
+        isc2Content.includes(marker),
+        true,
+        `Expected ${marker} in ISC2 Cybersecurity Fundamentals playbook`,
+      );
+    }
+    const thaiLawGuide = await repository.findBySlug("thai-cybersecurity-and-pdpa-compliance");
+    const thaiLawContent = thaiLawGuide?.content ?? "";
+    for (const marker of [
+      "NIST CSF 2.0",
+      "NCSA",
+      "CII",
+      "72",
+      "PDPA",
+      "Section 26",
+      "90",
+      "9near",
+    ]) {
+      assert.equal(
+        thaiLawContent.includes(marker),
+        true,
+        `Expected ${marker} in Thai Cybersecurity & PDPA Compliance playbook`,
+      );
+    }
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("isc2"),
+      "isc2-cybersecurity-fundamentals",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("isc2-cc"),
+      "isc2-cybersecurity-fundamentals",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("bcp"),
+      "isc2-cybersecurity-fundamentals",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("drp"),
+      "isc2-cybersecurity-fundamentals",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("cpted"),
+      "isc2-cybersecurity-fundamentals",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("rbac"),
+      "isc2-cybersecurity-fundamentals",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("thai-law"),
+      "thai-cybersecurity-and-pdpa-compliance",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("pdpa"),
+      "thai-cybersecurity-and-pdpa-compliance",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("ncsa"),
+      "thai-cybersecurity-and-pdpa-compliance",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("cii"),
+      "thai-cybersecurity-and-pdpa-compliance",
+    );
   });
 
   void it("allows later knowledge directories to override built-in slugs and add custom guides", async () => {
@@ -611,8 +1042,58 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 52);
+      assert.equal(summaries.length, 80);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  void it("preserves multi-year owasp-xx-2xxx playbooks under unified 'owasp' without overwriting prior years", async () => {
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "xim-owasp-multi-year-"));
+    try {
+      await writeFile(
+        path.join(tempDir, "owasp-01-2026.md"),
+        [
+          "---",
+          "title: OWASP 01 (2026) AI Prompt Injection",
+          "category: owasp",
+          "tags: [owasp, owasp-2026, owasp-01-2026]",
+          "summary: Hypothetical 2026 #1 entry coexisting with 2025 #1 Broken Access Control.",
+          "isCore: false",
+          "---",
+          "",
+          "# OWASP 01 (2026): AI Prompt Injection",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR, tempDir]);
+      const allOwasp = await repository.findManyBySlugs(["owasp"]);
+      assert.equal(allOwasp.length, 25);
+      assert.equal(allOwasp[0]?.slug, "owasp-01-2026");
+      assert.equal(allOwasp[1]?.slug, "owasp-01-2025");
+      assert.equal(allOwasp[10]?.slug, "owasp-10-2025");
+      assert.equal(allOwasp[11]?.slug, "owasp-01-2021");
+      assert.equal(allOwasp[20]?.slug, "owasp-10-2021");
+      assert.equal(allOwasp[21]?.slug, "owasp-asvs-verification-standard");
+      assert.equal(allOwasp[22]?.slug, "owasp-cheat-sheet-series");
+      assert.equal(allOwasp[23]?.slug, "owasp-devsecops-guideline");
+      assert.equal(allOwasp[24]?.slug, "owasp-wstg-testing-guide");
+
+      const year2026 = await repository.findManyBySlugs(["owasp-2026"]);
+      assert.deepEqual(
+        year2026.map((entry) => entry.slug),
+        ["owasp-01-2026"],
+      );
+
+      const year2025 = await repository.findManyBySlugs(["owasp-2025"]);
+      assert.equal(year2025.length, 10);
+      assert.equal(year2025[0]?.slug, "owasp-01-2025");
+
+      const year2021 = await repository.findManyBySlugs(["owasp-2021"]);
+      assert.equal(year2021.length, 10);
+      assert.equal(year2021[0]?.slug, "owasp-01-2021");
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }
