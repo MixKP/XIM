@@ -12,11 +12,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 54 catalog/language/framework/owasp/workflow guides, and all 338 classified rules", async () => {
+  void it("loads all 8 core playbooks, 55 catalog/language/framework/owasp/workflow guides, and all 346 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 62);
+    assert.equal(allSummaries.length, 63);
     assert.ok(
       allSummaries.every((summary) => summary.tags.length > 0),
       "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
@@ -39,7 +39,7 @@ void describe("MarkdownKnowledgeRepository", () => {
     assert.ok(antiSlopSummaries.some((summary) => summary.slug === "technical-debt-management"));
 
     const principleSummaries = await repository.findSummaries({ category: "principle" });
-    assert.equal(principleSummaries.length, 5);
+    assert.equal(principleSummaries.length, 6);
 
     const languageSummaries = await repository.findSummaries({ category: "language" });
     assert.equal(languageSummaries.length, 14);
@@ -368,6 +368,11 @@ void describe("MarkdownKnowledgeRepository", () => {
         expectedCount: 2,
         expectedClassification: "OWASP Top 10:2025",
       },
+      {
+        slug: "ui-design-principles",
+        expectedCount: 8,
+        expectedClassification: "UI & Design System Principle",
+      },
     ];
 
     let totalPatternCount = 0;
@@ -384,7 +389,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 338);
+    assert.equal(totalPatternCount, 346);
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("howto"),
       "ui-components-and-howto-recipes",
@@ -571,10 +576,14 @@ void describe("MarkdownKnowledgeRepository", () => {
     );
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("dfd"), "software-design-and-modeling");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("uml"), "software-design-and-modeling");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("ui-design"), "ui-design-principles");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("ux"), "ui-design-principles");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("ui-ux"), "ui-design-principles");
     assert.equal(
-      knowledgeService.resolvePlaybookSlugAlias("ui-design"),
-      "software-design-and-modeling",
+      knowledgeService.resolvePlaybookSlugAlias("design-system"),
+      "ui-design-principles",
     );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("figma"), "ui-design-principles");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("coupling"), "engineering-principles");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("cohesion"), "engineering-principles");
     assert.equal(
@@ -700,7 +709,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 63);
+      assert.equal(summaries.length, 64);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });

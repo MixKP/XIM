@@ -116,6 +116,43 @@ void describe("xim MCP tools", () => {
       /## Key-Value Pair Selection \(Map<K, V> vs Record<K, V>\) & Exact Optional Properties \[TypeScript Idiom\]/,
     );
 
+    const uiHierarchyResponse = await tool.execute({
+      taskOrSmell:
+        "flat cluttered ui screen competing focal points arbitrary font sizes typographic hierarchy",
+    });
+    const uiHierarchyText = uiHierarchyResponse.content[0]?.text ?? "";
+    assert.match(
+      uiHierarchyText,
+      /## Visual Hierarchy, Modular Type Ramp & Single Focal Point \[UI & Design System Principle\]/,
+    );
+    assert.match(uiHierarchyText, /`ui-design-principles`/);
+
+    const uiGridResponse = await tool.execute({
+      taskOrSmell: "gestalt proximity inner card padding larger than outer gap 8px spacing grid",
+    });
+    assert.match(
+      uiGridResponse.content[0]?.text ?? "",
+      /## 4px\/8px Spatial Grid, Auto-Layout Alignment & Gestalt Proximity \[UI & Design System Principle\]/,
+    );
+
+    const uiStatesResponse = await tool.execute({
+      taskOrSmell:
+        "missing empty state loading skeleton focus-visible ring error recovery state matrix",
+    });
+    assert.match(
+      uiStatesResponse.content[0]?.text ?? "",
+      /## Complete 8-State Interactive Matrix & Immediate System Feedback \[UI & Design System Principle\]/,
+    );
+
+    const uiFittsResponse = await tool.execute({
+      taskOrSmell:
+        "tiny 20px icon button touch target destructive delete button next to save fitts law",
+    });
+    assert.match(
+      uiFittsResponse.content[0]?.text ?? "",
+      /## Fitts's Law Touch Targets \(>= 44x44px\), Safe Destructive Zones & Affordance \[UI & Design System Principle\]/,
+    );
+
     const javaResponse = await tool.execute({
       taskOrSmell: "mutable java pojo boilerplate getters setters closed domain hierarchy",
     });
