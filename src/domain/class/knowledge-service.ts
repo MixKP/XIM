@@ -1,6 +1,20 @@
-import { KNOWLEDGE_CATEGORIES, type KnowledgeCategory } from "../model/knowledge.js";
+import {
+  KNOWLEDGE_CATEGORIES,
+  type KnowledgeCategory,
+  type OwaspGroupFilter,
+  type OwaspPlaybookCoordinates,
+} from "../model/knowledge.js";
 
 const KNOWLEDGE_CATEGORY_SET: ReadonlySet<string> = new Set(KNOWLEDGE_CATEGORIES);
+const OWASP_PLAYBOOK_SLUG_PATTERN = /^owasp-(\d{2})-(2\d{3})$/;
+const OWASP_GROUP_ALL_ALIASES: ReadonlySet<string> = new Set([
+  "owasp",
+  "owasp-top-10",
+  "owasp-top10",
+  "owasp-all",
+]);
+const OWASP_GROUP_YEAR_PATTERN = /^owasp-(?:top-?10-)?(2\d{3})$/;
+const OWASP_ITEM_SHORTHAND_PATTERN = /^(?:owasp[-_:]?)?a?(\d{1,2})[-_:](2\d{3})$/;
 
 const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   ts: "typescript-best-practices",
@@ -75,9 +89,7 @@ const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   coupling: "engineering-principles",
   cohesion: "engineering-principles",
   security: "secure-coding-and-metrics",
-  owasp: "secure-coding-and-metrics",
-  "owasp-2025": "cybersecurity-and-appsec",
-  "supply-chain": "cybersecurity-and-appsec",
+  "supply-chain": "owasp-03-2025",
   cybersecurity: "cybersecurity-and-appsec",
   appsec: "cybersecurity-and-appsec",
   "threat-modeling": "cybersecurity-and-appsec",
@@ -213,7 +225,56 @@ const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
 class KnowledgeService {
   public resolvePlaybookSlugAlias(rawSlug: string): string {
     const normalized = rawSlug.trim().toLowerCase();
-    return PLAYBOOK_SLUG_ALIASES[normalized] ?? normalized;
+    const mapped = PLAYBOOK_SLUG_ALIASES[normalized];
+    if (mapped !== undefined) {
+      return mapped;
+    }
+    const shorthandMatch = OWASP_ITEM_SHORTHAND_PATTERN.exec(normalized);
+    if (shorthandMatch !== null) {
+      const rank = Number.parseInt(shorthandMatch[1] ?? "0", 10);
+      const year = shorthandMatch[2] ?? "";
+      if (rank >= 1 && rank <= 99) {
+        return `owasp-${String(rank).padStart(2, "0")}-${year}`;
+      }
+    }
+    return normalized;
+  }
+
+  public parseOwaspPlaybookSlug(slug: string): OwaspPlaybookCoordinates | null {
+    const match = OWASP_PLAYBOOK_SLUG_PATTERN.exec(slug.trim().toLowerCase());
+    if (match === null) {
+      return null;
+    }
+    const rank = Number.parseInt(match[1] ?? "0", 10);
+    const year = Number.parseInt(match[2] ?? "0", 10);
+    if (rank < 1) {
+      return null;
+    }
+    return { rank, year };
+  }
+
+  public resolveOwaspGroupFilter(rawSlug: string): OwaspGroupFilter | null {
+    const normalized = rawSlug.trim().toLowerCase();
+    if (OWASP_GROUP_ALL_ALIASES.has(normalized)) {
+      return {};
+    }
+    const yearMatch = OWASP_GROUP_YEAR_PATTERN.exec(normalized);
+    if (yearMatch !== null) {
+      return { year: Number.parseInt(yearMatch[1] ?? "0", 10) };
+    }
+    return null;
+  }
+
+  public compareOwaspSlugs(leftSlug: string, rightSlug: string): number {
+    const left = this.parseOwaspPlaybookSlug(leftSlug);
+    const right = this.parseOwaspPlaybookSlug(rightSlug);
+    if (left !== null && right !== null) {
+      if (left.year !== right.year) {
+        return right.year - left.year;
+      }
+      return left.rank - right.rank;
+    }
+    return leftSlug.localeCompare(rightSlug);
   }
 
   public isKnowledgeCategory(value: string): value is KnowledgeCategory {

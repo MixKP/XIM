@@ -33,7 +33,7 @@ void describe("CLI and MCP parity (DoctorTool, RecommendCommand, VerifyCommand, 
     const text = response.content[0]?.text ?? "";
 
     assert.equal(response.isError, undefined);
-    assert.match(text, /Playbooks: 52 loaded/);
+    assert.match(text, /Playbooks: 62 loaded/);
     assert.match(text, /Health audit: OK \(0 issues\)/);
     assert.match(text, /languages=\[typescript-best-practices\]/);
   });
@@ -79,6 +79,10 @@ void describe("CLI and MCP parity (DoctorTool, RecommendCommand, VerifyCommand, 
         await router.dispatch(["get", "sdlc", "--section", "Non-Functional Requirements"]),
         0,
       );
+      assert.equal(await router.dispatch(["get", "owasp"]), 0);
+      assert.equal(await router.dispatch(["get", "owasp", "--section", "Supply Chain"]), 0);
+      assert.equal(await router.dispatch(["get", "owasp-03-2025"]), 0);
+      assert.equal(await router.dispatch(["get", "a10:2025"]), 0);
     } finally {
       await rm(tempRepo, { recursive: true, force: true });
     }

@@ -3,7 +3,10 @@ import {
   CORS_CREDENTIALS_PATTERN,
   CORS_WILDCARD_PATTERN,
   HARDCODED_SECRET_PATTERNS,
+  OWASP_HARDCODED_SECRET_RULE,
   OWASP_LINE_RULES,
+  OWASP_PERMISSIVE_CORS_RULE,
+  OWASP_SECRET_FILE_RULE,
 } from "../model/owasp-rule-catalog.js";
 import { gitCommitService } from "./git-commit-service.js";
 
@@ -175,15 +178,15 @@ const scanLineForRules = (
   const snippet = trimSnippet(rawLine);
   if (HARDCODED_SECRET_PATTERNS.some((pattern) => pattern.test(rawLine))) {
     findings.push({
-      ruleId: "owasp-a04-hardcoded-secret",
+      ruleId: OWASP_HARDCODED_SECRET_RULE.ruleId,
       category: "security",
-      severity: "critical",
-      owaspCategory: "A04:2025-Cryptographic Failures",
+      severity: OWASP_HARDCODED_SECRET_RULE.severity,
+      owaspCategory: OWASP_HARDCODED_SECRET_RULE.owaspCategory,
       filePath,
       lineNumber,
       codeSnippet: "[redacted secret literal]",
-      message: "Hardcoded credential or private key detected.",
-      hint: "Revoke the exposed secret, move it to environment variables or a secret manager, and keep .env out of Git.",
+      message: OWASP_HARDCODED_SECRET_RULE.message,
+      hint: OWASP_HARDCODED_SECRET_RULE.hint,
     });
   }
 
@@ -211,13 +214,13 @@ class OwaspRuleService {
     const blockedSecrets = gitCommitService.findBlockedSecretFiles([filePath]);
     if (blockedSecrets.length > 0) {
       findings.push({
-        ruleId: "owasp-a04-secret-file",
+        ruleId: OWASP_SECRET_FILE_RULE.ruleId,
         category: "security",
-        severity: "critical",
-        owaspCategory: "A04:2025-Cryptographic Failures",
+        severity: OWASP_SECRET_FILE_RULE.severity,
+        owaspCategory: OWASP_SECRET_FILE_RULE.owaspCategory,
         filePath,
         message: `Secret or credential file '${filePath}' must never be stored in source control.`,
-        hint: "Remove the file from the repository, add its pattern to .gitignore, and rotate any exposed keys.",
+        hint: OWASP_SECRET_FILE_RULE.hint,
       });
       return findings;
     }
@@ -247,15 +250,15 @@ class OwaspRuleService {
 
     if (corsWildcardLine !== -1 && hasCorsCredentials) {
       findings.push({
-        ruleId: "owasp-a01-permissive-cors",
+        ruleId: OWASP_PERMISSIVE_CORS_RULE.ruleId,
         category: "security",
-        severity: "high",
-        owaspCategory: "A01:2025-Broken Access Control",
+        severity: OWASP_PERMISSIVE_CORS_RULE.severity,
+        owaspCategory: OWASP_PERMISSIVE_CORS_RULE.owaspCategory,
         filePath,
         lineNumber: corsWildcardLine,
         codeSnippet: corsWildcardSnippet,
-        message: "Wildcard CORS origin '*' combined with credentials allows cross-origin theft.",
-        hint: "Replace origin '*' with an explicit allowlist of trusted origins when credentials: true is enabled.",
+        message: OWASP_PERMISSIVE_CORS_RULE.message,
+        hint: OWASP_PERMISSIVE_CORS_RULE.hint,
       });
     }
 

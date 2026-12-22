@@ -1,10 +1,65 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { knowledgeService } from "../../../domain/class/knowledge-service.js";
+import type { KnowledgeEntry } from "../../../domain/model/knowledge.js";
 import type { KnowledgeRepository } from "../../../domain/repository/knowledge-repository.js";
 import { markdownSectionService } from "../../../domain/class/markdown-section-service.js";
 import type { McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";
+
+const isRequestedSlugFound = (
+  rawSlug: string,
+  entries: readonly KnowledgeEntry[],
+  foundSlugSet: ReadonlySet<string>,
+): boolean => {
+  const lower = rawSlug.trim().toLowerCase();
+  if (
+    foundSlugSet.has(lower) ||
+    foundSlugSet.has(knowledgeService.resolvePlaybookSlugAlias(lower))
+  ) {
+    return true;
+  }
+  const owaspGroup = knowledgeService.resolveOwaspGroupFilter(lower);
+  if (owaspGroup === null) {
+    return false;
+  }
+  return entries.some((entry) => {
+    const coords = knowledgeService.parseOwaspPlaybookSlug(entry.slug);
+    if (entry.category !== "owasp" && coords === null) {
+      return false;
+    }
+    return owaspGroup.year === undefined || coords?.year === owaspGroup.year;
+  });
+};
+
+const renderFilteredEntrySections = (
+  entries: readonly KnowledgeEntry[],
+  sectionFilters: readonly string[],
+): string[] => {
+  const extractedEntries = entries.map((entry) => ({
+    entry,
+    extracted: markdownSectionService.extractMarkdownSections(entry.content, sectionFilters),
+  }));
+  const matchedEntries = extractedEntries.filter(
+    (item) => item.extracted.matchedMarkdown.length > 0,
+  );
+  if (entries.length > 1 && matchedEntries.length > 0) {
+    return matchedEntries.map(
+      ({ entry, extracted }) =>
+        `<!-- playbook: ${entry.slug} (${entry.category}) [sections: ${extracted.matchedHeadings.join(", ")}] -->\n${extracted.matchedMarkdown}`,
+    );
+  }
+  return extractedEntries.map(({ entry, extracted }) => {
+    if (extracted.matchedMarkdown.length > 0) {
+      return `<!-- playbook: ${entry.slug} (${entry.category}) [sections: ${extracted.matchedHeadings.join(", ")}] -->\n${extracted.matchedMarkdown}`;
+    }
+    const headingsHint =
+      extracted.availableHeadings.length > 0
+        ? ` Available sections: ${extracted.availableHeadings.join(", ")}.`
+        : "";
+    return `<!-- playbook: ${entry.slug} (${entry.category}) -->\nNo sections matched [${sectionFilters.join(", ")}].${headingsHint}`;
+  });
+};
 
 const GET_KNOWLEDGE_INPUT_SCHEMA = {
   slug: z
@@ -85,13 +140,9 @@ export class GetKnowledgeTool implements McpTool {
 
     const entries = await this.repository.findManyBySlugs(requestedSlugs);
     const foundSlugSet = new Set(entries.map((entry) => entry.slug.toLowerCase()));
-    const missingSlugs = requestedSlugs.filter((slug) => {
-      const lower = slug.trim().toLowerCase();
-      return (
-        !foundSlugSet.has(lower) &&
-        !foundSlugSet.has(knowledgeService.resolvePlaybookSlugAlias(lower))
-      );
-    });
+    const missingSlugs = requestedSlugs.filter(
+      (slug) => !isRequestedSlugFound(slug, entries, foundSlugSet),
+    );
 
     if (entries.length === 0) {
       const available = await this.repository.findSummaries();
@@ -113,25 +164,15 @@ export class GetKnowledgeTool implements McpTool {
       .filter((section) => section.length > 0);
     const hasSectionFilters = sectionFilters.length > 0;
 
-    const sections = entries.map((entry) => {
-      if (hasSectionFilters && !shouldIncludeFrontmatter) {
-        const extracted = markdownSectionService.extractMarkdownSections(
-          entry.content,
-          sectionFilters,
-        );
-        if (extracted.matchedMarkdown.length > 0) {
-          return `<!-- playbook: ${entry.slug} (${entry.category}) [sections: ${extracted.matchedHeadings.join(", ")}] -->\n${extracted.matchedMarkdown}`;
-        }
-        const headingsHint =
-          extracted.availableHeadings.length > 0
-            ? ` Available sections: ${extracted.availableHeadings.join(", ")}.`
-            : "";
-        return `<!-- playbook: ${entry.slug} (${entry.category}) -->\nNo sections matched [${sectionFilters.join(", ")}].${headingsHint}`;
-      }
-
-      const bodyText = shouldIncludeFrontmatter ? entry.rawMarkdown.trim() : entry.content.trim();
-      return `<!-- playbook: ${entry.slug} (${entry.category}) -->\n${bodyText}`;
-    });
+    const sections =
+      hasSectionFilters && !shouldIncludeFrontmatter
+        ? renderFilteredEntrySections(entries, sectionFilters)
+        : entries.map((entry) => {
+            const bodyText = shouldIncludeFrontmatter
+              ? entry.rawMarkdown.trim()
+              : entry.content.trim();
+            return `<!-- playbook: ${entry.slug} (${entry.category}) -->\n${bodyText}`;
+          });
 
     if (missingSlugs.length > 0) {
       sections.push(`Note: Playbook(s) not found: ${missingSlugs.join(", ")}`);

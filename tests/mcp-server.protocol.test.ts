@@ -222,7 +222,15 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
 
       const { resources } = await client.listResources();
       assert.ok(resources.some((resource) => resource.uri === "xim://playbooks/core"));
+      assert.ok(resources.some((resource) => resource.uri === "xim://playbooks/owasp"));
       assert.ok(resources.length >= 30);
+
+      const owaspResource = await client.readResource({ uri: "xim://playbooks/owasp" });
+      const owaspFirst = owaspResource.contents[0];
+      assert.ok(owaspFirst !== undefined && "text" in owaspFirst);
+      assert.match(owaspFirst.text, /owasp-01-2025/);
+      assert.match(owaspFirst.text, /owasp-10-2025/);
+      assert.equal(owaspFirst.text.includes("isCore:"), false);
 
       const { resourceTemplates } = await client.listResourceTemplates();
       assert.ok(
@@ -462,6 +470,16 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
       });
       assert.notEqual(getRes.isError, true);
       assert.match(extractFirstTextContent(getRes.content), /Naming Conventions/i);
+
+      const getOwaspRes = await client.callTool({
+        name: "xim_get_knowledge",
+        arguments: { slug: "owasp" },
+      });
+      assert.notEqual(getOwaspRes.isError, true);
+      const getOwaspText = extractFirstTextContent(getOwaspRes.content);
+      assert.match(getOwaspText, /owasp-01-2025/);
+      assert.match(getOwaspText, /owasp-10-2025/);
+      assert.equal(getOwaspText.includes("Playbook(s) not found"), false);
 
       const recRes = await client.callTool({
         name: "xim_recommend_pattern",

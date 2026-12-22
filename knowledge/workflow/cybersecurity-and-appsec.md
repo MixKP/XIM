@@ -94,18 +94,22 @@ patterns:
 
 A strictly defensive, Secure-by-Design engineering playbook aligned with **OWASP Top 10:2025** and core cybersecurity engineering controls (CIA Triad, 5-Phase Kill-Chain Threat Modeling, Supply Chain Hardening, Web/API/Network/Cloud Defense, Cryptography, and Fail-Closed Exception Handling).
 
-## 1. Official OWASP Top 10:2025 Taxonomy & Controls
+## 1. Official OWASP Top 10:2025 Playbook Collection (`owasp-01-2025` .. `owasp-10-2025`)
 
-- **A01:2025 Broken Access Control (includes SSRF):** Enforce deny-by-default object-level authorization, strict CORS allowlists, canonicalized path-traversal containment, safe redirects, and outbound SSRF allowlists blocking loopback/private/cloud-metadata IPs.
-- **A02:2025 Security Misconfiguration:** Harden session cookies (`HttpOnly`, `Secure`, `SameSite`), disable XML DTD/external entities (XXE), strip server banners, and remove default/debug settings.
-- **A03:2025 Software Supply Chain Failures:** Pin GitHub Actions to immutable versions or commit SHAs, lock dependency manifests with zero floating `"latest"`/`http://` specs, ban `curl | bash` remote script execution, and audit transitive vulnerabilities (`npm audit`, Trivy, Socket).
-- **A04:2025 Cryptographic Failures:** Never store secret files or hardcoded keys in Git; enforce TLS 1.2+/1.3 with certificate validation, AEAD ciphers (`AES-256-GCM`/`ChaCha20-Poly1305`), CSPRNG randomness, and `Argon2id`/`scrypt` password KDFs.
-- **A05:2025 Injection:** Use parameterized SQL queries, argument-array process execution (`execFile`), contextual output escaping/DOM sanitizers (never `eval`, `.innerHTML`, or single-pass `<script>` regex stripping).
-- **A06:2025 Insecure Design:** Perform threat modeling upfront, keep CSRF protection enabled, and store uploaded files outside web-served public roots with randomized object keys.
-- **A07:2025 Authentication Failures:** Verify JWT signatures with pinned strong algorithms (never `"none"`), regenerate sessions on login, and throttle brute-force attempts.
-- **A08:2025 Software or Data Integrity Failures:** Ban unsafe binary deserialization (`pickle.loads`, `BinaryFormatter`, unsafe `yaml.load`), verify data/token signatures, and block `__proto__` prototype pollution.
-- **A09:2025 Security Logging and Alerting Failures:** Emit tamper-evident structured security audit events with alerting while redacting passwords/tokens/PII and stripping control newlines.
-- **A10:2025 Mishandling of Exceptional Conditions:** Fail closed on auth/validation exceptions (never `catch { return true; }`), never swallow or ignore caught error context, and never expose raw `error.stack` to external clients.
+Detailed, edition-versioned OWASP Top 10 controls live in dedicated playbooks under `knowledge/owasp/` (`category: owasp`) so future editions (such as `owasp-01-2026`) coexist alongside `2025` without overwriting historical vulnerabilities:
+
+- Read the entire OWASP collection in one call via `xim read owasp`, `xim_get_knowledge({ slug: "owasp" })`, or MCP resource `xim://playbooks/owasp` (or filter by year via `owasp-2025`).
+- Read an individual category book directly via `owasp-01-2025` through `owasp-10-2025` (or shorthands such as `a01:2025` .. `a10:2025`):
+  - `owasp-01-2025`: Broken Access Control (includes SSRF)
+  - `owasp-02-2025`: Security Misconfiguration
+  - `owasp-03-2025`: Software Supply Chain Failures
+  - `owasp-04-2025`: Cryptographic Failures
+  - `owasp-05-2025`: Injection
+  - `owasp-06-2025`: Insecure Design
+  - `owasp-07-2025`: Authentication Failures
+  - `owasp-08-2025`: Software or Data Integrity Failures
+  - `owasp-09-2025`: Security Logging and Alerting Failures
+  - `owasp-10-2025`: Mishandling of Exceptional Conditions
 
 ## 2. CIA Triad & 5-Phase Kill-Chain Threat Modeling
 

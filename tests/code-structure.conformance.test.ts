@@ -91,6 +91,7 @@ const ALLOWED_KNOWLEDGE_CATEGORY_DIRS: ReadonlySet<string> = new Set([
   "core",
   "frameworks",
   "languages",
+  "owasp",
   "patterns",
   "principles",
   "workflow",

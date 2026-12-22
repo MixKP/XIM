@@ -5,6 +5,7 @@ export const KNOWLEDGE_CATEGORIES = [
   "framework",
   "language",
   "naming",
+  "owasp",
   "principle",
   "testing",
   "workflow",
@@ -12,6 +13,15 @@ export const KNOWLEDGE_CATEGORIES = [
 ] as const;
 
 export type KnowledgeCategory = (typeof KNOWLEDGE_CATEGORIES)[number];
+
+export interface OwaspPlaybookCoordinates {
+  readonly rank: number;
+  readonly year: number;
+}
+
+export interface OwaspGroupFilter {
+  readonly year?: number;
+}
 
 export interface PatternRule {
   readonly patternName: string;

@@ -53,9 +53,9 @@ export class GetCommand implements CliCommand {
 
     const { config } = await this.configLoader.load(options.getConfigPath());
     const repository = this.createKnowledgeRepository(config);
-    const entry = await repository.findBySlug(slug);
+    const entries = await repository.findManyBySlugs([slug]);
 
-    if (entry === null) {
+    if (entries.length === 0) {
       const available = await repository.findSummaries();
       const slugs = available.map((summary) => summary.slug).join(", ");
       process.stderr.write(`Playbook '${slug}' not found. Available: ${slugs}\n`);
@@ -64,27 +64,34 @@ export class GetCommand implements CliCommand {
 
     const sectionQueries = options.getSectionQueries();
     if (sectionQueries.length > 0) {
-      const extracted = markdownSectionService.extractMarkdownSections(
-        entry.content,
-        sectionQueries,
+      const extractedList = entries.map((entry) =>
+        markdownSectionService.extractMarkdownSections(entry.content, sectionQueries),
       );
-      if (extracted.matchedMarkdown.length === 0) {
+      const matchedBlocks = extractedList
+        .map((extracted) => extracted.matchedMarkdown)
+        .filter((markdown) => markdown.length > 0);
+      if (matchedBlocks.length === 0) {
+        const availableHeadings = Array.from(
+          new Set(extractedList.flatMap((extracted) => extracted.availableHeadings)),
+        );
         const headingsHint =
-          extracted.availableHeadings.length > 0
-            ? ` Available sections: ${extracted.availableHeadings.join(", ")}`
+          availableHeadings.length > 0
+            ? ` Available sections: ${availableHeadings.join(", ")}`
             : "";
         process.stderr.write(
           `No sections matched [${sectionQueries.join(", ")}] in '${slug}'.${headingsHint}\n`,
         );
         return 1;
       }
-      process.stdout.write(`${extracted.matchedMarkdown}\n`);
+      process.stdout.write(`${matchedBlocks.join("\n\n---\n\n")}\n`);
       return 0;
     }
 
-    const output = options.getShouldIncludeRaw()
-      ? entry.rawMarkdown.trimEnd()
-      : entry.content.trimEnd();
+    const output = entries
+      .map((entry) =>
+        options.getShouldIncludeRaw() ? entry.rawMarkdown.trimEnd() : entry.content.trimEnd(),
+      )
+      .join("\n\n---\n\n");
     process.stdout.write(`${output}\n`);
     return 0;
   }

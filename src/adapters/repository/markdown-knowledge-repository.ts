@@ -311,6 +311,26 @@ const auditSingleRecord = (record: LoadedKnowledgeRecord): KnowledgeAuditIssue[]
   return issues;
 };
 
+const resolveOwaspGroupEntries = (
+  records: readonly LoadedKnowledgeRecord[],
+  rawSlug: string,
+): readonly KnowledgeEntry[] => {
+  const groupFilter = knowledgeService.resolveOwaspGroupFilter(rawSlug);
+  if (groupFilter === null) {
+    return [];
+  }
+  return records
+    .map((record) => record.entry)
+    .filter((entry) => {
+      const coords = knowledgeService.parseOwaspPlaybookSlug(entry.slug);
+      if (entry.category !== "owasp" && coords === null) {
+        return false;
+      }
+      return groupFilter.year === undefined || coords?.year === groupFilter.year;
+    })
+    .sort((left, right) => knowledgeService.compareOwaspSlugs(left.slug, right.slug));
+};
+
 export class MarkdownKnowledgeRepository implements KnowledgeRepository {
   private readonly knowledgeDirs: readonly string[];
   private readonly coreSlugSet: ReadonlySet<string>;
@@ -354,6 +374,16 @@ export class MarkdownKnowledgeRepository implements KnowledgeRepository {
     const seenSlugs = new Set<string>();
 
     for (const slug of slugs) {
+      const groupEntries = resolveOwaspGroupEntries(records, slug);
+      if (groupEntries.length > 0) {
+        for (const entry of groupEntries) {
+          if (!seenSlugs.has(entry.slug)) {
+            seenSlugs.add(entry.slug);
+            matched.push(entry);
+          }
+        }
+        continue;
+      }
       const normalized = slug.trim().toLowerCase();
       const found =
         entryMap.get(normalized) ??

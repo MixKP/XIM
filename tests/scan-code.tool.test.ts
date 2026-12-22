@@ -134,19 +134,19 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
 
       assert.equal(report.summary.qualityGate, "FAILED");
       assert.equal(report.summary.securityRating, "E");
-      assert.equal(ruleIds.has("owasp-a01-permissive-cors"), true);
-      assert.equal(ruleIds.has("owasp-a04-hardcoded-secret"), true);
-      assert.equal(ruleIds.has("owasp-a04-weak-crypto"), true);
-      assert.equal(ruleIds.has("owasp-a04-insecure-tls"), true);
-      assert.equal(ruleIds.has("owasp-a05-sql-injection"), true);
-      assert.equal(ruleIds.has("owasp-a05-xss-sink"), true);
-      assert.equal(ruleIds.has("owasp-a05-incomplete-sanitization"), true);
-      assert.equal(ruleIds.has("owasp-a05-code-injection"), true);
-      assert.equal(ruleIds.has("owasp-a08-unsafe-deserialization"), true);
+      assert.equal(ruleIds.has("owasp-01-2025-permissive-cors"), true);
+      assert.equal(ruleIds.has("owasp-04-2025-hardcoded-secret"), true);
+      assert.equal(ruleIds.has("owasp-04-2025-weak-crypto"), true);
+      assert.equal(ruleIds.has("owasp-04-2025-insecure-tls"), true);
+      assert.equal(ruleIds.has("owasp-05-2025-sql-injection"), true);
+      assert.equal(ruleIds.has("owasp-05-2025-xss-sink"), true);
+      assert.equal(ruleIds.has("owasp-05-2025-incomplete-sanitization"), true);
+      assert.equal(ruleIds.has("owasp-05-2025-code-injection"), true);
+      assert.equal(ruleIds.has("owasp-08-2025-unsafe-deserialization"), true);
       for (const finding of report.findings) {
         assert.ok(finding.hint.trim().length > 0, `Expected hint for ${finding.ruleId}`);
         if (finding.owaspCategory !== undefined) {
-          assert.match(finding.owaspCategory, /^A\d{2}:2025-/);
+          assert.match(finding.owaspCategory, /^owasp-\d{2}-2025 \| A\d{2}:2025-/);
         }
       }
 
@@ -412,25 +412,25 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       }
       const ruleIds = new Set(outcome.report.findings.map((finding) => finding.ruleId));
       assert.equal(outcome.report.summary.qualityGate, "FAILED");
-      assert.equal(ruleIds.has("owasp-a01-open-redirect"), true);
-      assert.equal(ruleIds.has("owasp-a01-path-traversal-sink"), true);
-      assert.equal(ruleIds.has("owasp-a01-ssrf-sink"), true);
-      assert.equal(ruleIds.has("owasp-a02-insecure-cookie"), true);
-      assert.equal(ruleIds.has("owasp-a02-xxe-external-entities"), true);
-      assert.equal(ruleIds.has("owasp-a03-remote-script-pipe"), true);
-      assert.equal(ruleIds.has("owasp-a03-unpinned-supply-chain"), true);
-      assert.equal(ruleIds.has("owasp-a04-insecure-randomness"), true);
-      assert.equal(ruleIds.has("owasp-a04-weak-cipher"), true);
-      assert.equal(ruleIds.has("owasp-a06-insecure-design-control"), true);
-      assert.equal(ruleIds.has("owasp-a07-jwt-none-or-unverified"), true);
-      assert.equal(ruleIds.has("owasp-a08-prototype-pollution"), true);
-      assert.equal(ruleIds.has("owasp-a09-sensitive-data-logged"), true);
-      assert.equal(ruleIds.has("owasp-a10-mishandled-exception"), true);
+      assert.equal(ruleIds.has("owasp-01-2025-open-redirect"), true);
+      assert.equal(ruleIds.has("owasp-01-2025-path-traversal-sink"), true);
+      assert.equal(ruleIds.has("owasp-01-2025-ssrf-sink"), true);
+      assert.equal(ruleIds.has("owasp-02-2025-insecure-cookie"), true);
+      assert.equal(ruleIds.has("owasp-02-2025-xxe-external-entities"), true);
+      assert.equal(ruleIds.has("owasp-03-2025-remote-script-pipe"), true);
+      assert.equal(ruleIds.has("owasp-03-2025-unpinned-supply-chain"), true);
+      assert.equal(ruleIds.has("owasp-04-2025-insecure-randomness"), true);
+      assert.equal(ruleIds.has("owasp-04-2025-weak-cipher"), true);
+      assert.equal(ruleIds.has("owasp-06-2025-insecure-design-control"), true);
+      assert.equal(ruleIds.has("owasp-07-2025-jwt-none-or-unverified"), true);
+      assert.equal(ruleIds.has("owasp-08-2025-prototype-pollution"), true);
+      assert.equal(ruleIds.has("owasp-09-2025-sensitive-data-logged"), true);
+      assert.equal(ruleIds.has("owasp-10-2025-mishandled-exception"), true);
       for (const finding of outcome.report.findings) {
         assert.ok(finding.hint.trim().length > 0);
         assert.ok((finding.codeSnippet ?? "").trim().length > 0);
         if (finding.owaspCategory !== undefined) {
-          assert.match(finding.owaspCategory, /^A\d{2}:2025-/);
+          assert.match(finding.owaspCategory, /^owasp-\d{2}-2025 \| A\d{2}:2025-/);
         }
       }
     } finally {
@@ -457,6 +457,16 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
         "owasp top 10 2025 supply chain failures mishandling exceptional conditions fail open",
     });
     assert.match(threatRes.content[0]?.text ?? "", /`cybersecurity-and-appsec`/);
+
+    const supplyChainRes = await tool.execute({
+      taskOrSmell: "owasp-03-2025 software supply chain unpinned action curl pipe bash",
+    });
+    assert.match(supplyChainRes.content[0]?.text ?? "", /`owasp-03-2025`/);
+
+    const exceptionalRes = await tool.execute({
+      taskOrSmell: "owasp-10-2025 mishandling exceptional conditions fail open catch stack trace",
+    });
+    assert.match(exceptionalRes.content[0]?.text ?? "", /`owasp-10-2025`/);
   });
 
   void it("dogfoods xim own src/ directory with PASSED Quality Gate and A Security/Reliability ratings", async () => {
