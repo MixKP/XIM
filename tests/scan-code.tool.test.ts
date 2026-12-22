@@ -58,6 +58,19 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
           "  }",
           "  return Number((subtotal * (1 + taxRate)).toFixed(2));",
           "};",
+          'export const safeTlsOpts = { minVersion: "TLSv1.3" };',
+          "export const safeJwtOpts = { ignoreExpiration: false };",
+          'export const makeIceServer = (userId: string, ephemeralTurnToken: string): Record<string, string> => ({ urls: "turns:turn.example.com:5349", username: userId, credential: ephemeralTurnToken });',
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      await mkdir(path.join(tempDir, "public"), { recursive: true });
+      await writeFile(
+        path.join(tempDir, "public", "safe.html"),
+        [
+          '<script src="https://cdn.example.com/widget.js" integrity="sha384-oqVuAfXRKap7fdgcCY5uykM6+R9GqQ8K/uxy9rx7HNQlGYl1kPzQho1wx4JwY8wC" crossorigin="anonymous"></script>',
+          '<script src="/assets/app.js"></script>',
           "",
         ].join("\n"),
         "utf8",
@@ -441,6 +454,9 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
           "export const cspHeader = \"default-src 'self'; script-src 'self' 'unsafe-inline'\";",
           'export const oauthUrl = "https://idp.example.com/authorize?response_type=token&client_id=web";',
           'export const mongoFilter = (expr: string): Record<string, string> => ({ "$where": expr });',
+          "export const weakJwtVerify = { ignoreExpiration: true };",
+          'export const legacyTls = { minVersion: "TLSv1.1" };',
+          'export const internalTurn = { urls: "turn:10.0.0.15:3478" };',
           "",
         ].join("\n"),
         "utf8",
@@ -448,7 +464,11 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       await mkdir(path.join(tempDir, "public"), { recursive: true });
       await writeFile(
         path.join(tempDir, "public", "embed.html"),
-        '<script>window.parent.postMessage({ secret: "1" }, "*");</script>\n',
+        [
+          '<script>window.parent.postMessage({ secret: "1" }, "*");</script>',
+          '<script src="https://cdn.example.com/widget.js"></script>',
+          "",
+        ].join("\n"),
         "utf8",
       );
 
@@ -464,6 +484,7 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       assert.equal(ruleIds.has("owasp-01-2025-path-traversal-sink"), true);
       assert.equal(ruleIds.has("owasp-01-2025-ssrf-sink"), true);
       assert.equal(ruleIds.has("owasp-01-2025-wildcard-postmessage"), true);
+      assert.equal(ruleIds.has("owasp-01-2025-webrtc-turn-exposure"), true);
       assert.equal(ruleIds.has("owasp-02-2025-insecure-cookie"), true);
       assert.equal(ruleIds.has("owasp-02-2025-xxe-external-entities"), true);
       assert.equal(ruleIds.has("owasp-02-2025-container-root-or-privileged"), true);
@@ -477,13 +498,16 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       assert.equal(ruleIds.has("owasp-04-2025-insecure-randomness"), true);
       assert.equal(ruleIds.has("owasp-04-2025-weak-cipher"), true);
       assert.equal(ruleIds.has("owasp-04-2025-cleartext-websocket"), true);
+      assert.equal(ruleIds.has("owasp-04-2025-deprecated-tls-version"), true);
       assert.equal(ruleIds.has("owasp-05-2025-ci-expression-injection"), true);
       assert.equal(ruleIds.has("owasp-05-2025-nosql-where-injection"), true);
       assert.equal(ruleIds.has("owasp-06-2025-insecure-design-control"), true);
       assert.equal(ruleIds.has("owasp-07-2025-jwt-none-or-unverified"), true);
       assert.equal(ruleIds.has("owasp-07-2025-browser-storage-secret"), true);
       assert.equal(ruleIds.has("owasp-07-2025-oauth-implicit-grant"), true);
+      assert.equal(ruleIds.has("owasp-07-2025-jwt-expiration-ignored"), true);
       assert.equal(ruleIds.has("owasp-08-2025-prototype-pollution"), true);
+      assert.equal(ruleIds.has("owasp-08-2025-missing-subresource-integrity"), true);
       assert.equal(ruleIds.has("owasp-09-2025-sensitive-data-logged"), true);
       assert.equal(ruleIds.has("owasp-10-2025-mishandled-exception"), true);
       for (const finding of outcome.report.findings) {
@@ -564,6 +588,16 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       taskOrSmell: "oauth2 pkce implicit grant response_type token",
     });
     assert.match(oauthPkceRes.content[0]?.text ?? "", /`owasp-cheat-sheet-series`/);
+
+    const asvsLevelsRes = await tool.execute({
+      taskOrSmell: "owasp asvs 5.0 l1 l2 l3 verification standard v3 subresource integrity",
+    });
+    assert.match(asvsLevelsRes.content[0]?.text ?? "", /`owasp-asvs-verification-standard`/);
+
+    const asvsWebRtcRes = await tool.execute({
+      taskOrSmell: "asvs v9 self-contained tokens ignoreExpiration v17 webrtc turn srtp dtls",
+    });
+    assert.match(asvsWebRtcRes.content[0]?.text ?? "", /`owasp-asvs-verification-standard`/);
   });
 
   void it("dogfoods xim own src/ directory with PASSED Quality Gate and A Security/Reliability ratings", async () => {

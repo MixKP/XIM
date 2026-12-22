@@ -180,6 +180,18 @@ export const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
   },
   {
     ...createRuleMetadata(
+      "owasp-01-2025",
+      "webrtc-turn-exposure",
+      "high",
+      "WebRTC TURN configuration targets internal/loopback IP space or embeds a static TURN credential (ASVS 5.0 V17).",
+      "Block loopback, RFC1918, and metadata peer/relay IPs on TURN servers and issue short-lived HMAC TURN credentials from the backend instead of static client secrets.",
+    ),
+    pattern:
+      /(?:["'][t]urns?:(?:localhost\b|127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.)|["'][t]urns?:[^"'\n]{1,120}["'][^}\n]{0,140}\b[c]redential\s*:\s*["'][^"'\n]{3,}["'])/i,
+    shouldMatchCodeOnly: false,
+  },
+  {
+    ...createRuleMetadata(
       "owasp-02-2025",
       "insecure-cookie",
       "high",
@@ -354,6 +366,18 @@ export const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
   },
   {
     ...createRuleMetadata(
+      "owasp-04-2025",
+      "deprecated-tls-version",
+      "high",
+      "Deprecated SSL/TLS protocol version (SSLv3, TLS 1.0, or TLS 1.1) configured (ASVS 5.0 V12).",
+      "Enforce TLS 1.2 or TLS 1.3 minimum (e.g., minVersion: 'TLSv1.2' or 'TLSv1.3') and disable legacy SSL/TLS versions.",
+    ),
+    pattern:
+      /(?:\b(?:[m]inVersion|[m]axVersion|[s]ecureProtocol)\s*:\s*["'](?:SSLv[23]|TLSv1(?:\.1|_1)?(?:_method)?)["']|\b(?:[P]ROTOCOL_(?:SSLv[23]|TLSv1(?:_1)?)|[T]LSVersion\.TLSv1(?:_1)?|tls\.[V]ersion(?:SSL30|TLS1[01]))\b)/,
+    shouldMatchCodeOnly: false,
+  },
+  {
+    ...createRuleMetadata(
       "owasp-05-2025",
       "sql-injection",
       "critical",
@@ -482,6 +506,18 @@ export const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
   },
   {
     ...createRuleMetadata(
+      "owasp-07-2025",
+      "jwt-expiration-ignored",
+      "high",
+      "Self-contained token validation disables expiration, issuer, or audience claim checks (ASVS 5.0 V9).",
+      "Enforce strict exp, nbf, iss, and aud claim verification on every JWT or self-contained token.",
+    ),
+    pattern:
+      /(?:\b[i]gnore(?:Expiration|NotBefore)\s*:\s*true\b|["']?[v]erify_(?:exp|aud|iss)["']?\s*:\s*False\b)/,
+    shouldMatchCodeOnly: false,
+  },
+  {
+    ...createRuleMetadata(
       "owasp-08-2025",
       "unsafe-deserialization",
       "critical",
@@ -511,6 +547,18 @@ export const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
       "Reject '__proto__', 'constructor', and 'prototype' keys on untrusted input or store dynamic maps in Map / Object.create(null).",
     ),
     pattern: /(?:\[\s*["']__proto__["']\s*\]\s*=|\.__proto__\s*=)/,
+    shouldMatchCodeOnly: false,
+  },
+  {
+    ...createRuleMetadata(
+      "owasp-08-2025",
+      "missing-subresource-integrity",
+      "high",
+      "External third-party script loaded over HTTP(S) without Subresource Integrity verification (ASVS 5.0 V3).",
+      "Add integrity='sha384-...' and crossorigin='anonymous' attributes to external CDN script tags or self-host the bundle.",
+    ),
+    pattern:
+      /<[s]cript\b(?![^>\n]{0,240}\bintegrity\s*=)[^>\n]{0,240}\bsrc\s*=\s*["']https?:\/\/(?!(?:localhost|127\.0\.0\.1)\b)/i,
     shouldMatchCodeOnly: false,
   },
   {

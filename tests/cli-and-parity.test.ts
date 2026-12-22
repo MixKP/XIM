@@ -33,7 +33,7 @@ void describe("CLI and MCP parity (DoctorTool, RecommendCommand, VerifyCommand, 
     const text = response.content[0]?.text ?? "";
 
     assert.equal(response.isError, undefined);
-    assert.match(text, /Playbooks: 76 loaded/);
+    assert.match(text, /Playbooks: 77 loaded/);
     assert.match(text, /Health audit: OK \(0 issues\)/);
     assert.match(text, /languages=\[typescript-best-practices\]/);
   });
@@ -103,6 +103,10 @@ void describe("CLI and MCP parity (DoctorTool, RecommendCommand, VerifyCommand, 
       assert.equal(await router.dispatch(["get", "oauth2"]), 0);
       assert.equal(await router.dispatch(["get", "csp"]), 0);
       assert.equal(await router.dispatch(["get", "prompt-injection", "--section", "AI Agent"]), 0);
+      assert.equal(await router.dispatch(["get", "asvs"]), 0);
+      assert.equal(await router.dispatch(["get", "owasp-asvs"]), 0);
+      assert.equal(await router.dispatch(["get", "asvs-5", "--section", "V17"]), 0);
+      assert.equal(await router.dispatch(["get", "webrtc", "--section", "WebRTC"]), 0);
     } finally {
       await rm(tempRepo, { recursive: true, force: true });
     }

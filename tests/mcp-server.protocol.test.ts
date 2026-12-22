@@ -232,6 +232,7 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
       assert.match(owaspFirst.text, /owasp-10-2025/);
       assert.match(owaspFirst.text, /owasp-01-2021/);
       assert.match(owaspFirst.text, /owasp-10-2021/);
+      assert.match(owaspFirst.text, /owasp-asvs-verification-standard/);
       assert.match(owaspFirst.text, /owasp-cheat-sheet-series/);
       assert.match(owaspFirst.text, /owasp-wstg-testing-guide/);
       assert.equal(owaspFirst.text.includes("isCore:"), false);
@@ -485,6 +486,7 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
       assert.match(getOwaspText, /owasp-10-2025/);
       assert.match(getOwaspText, /owasp-01-2021/);
       assert.match(getOwaspText, /owasp-10-2021/);
+      assert.match(getOwaspText, /owasp-asvs-verification-standard/);
       assert.match(getOwaspText, /owasp-cheat-sheet-series/);
       assert.match(getOwaspText, /owasp-wstg-testing-guide/);
       assert.equal(getOwaspText.includes("Playbook(s) not found"), false);
