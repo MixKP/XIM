@@ -587,4 +587,62 @@ void describe("Architectural & role-folder conformance (Hexagonal + model/reposi
       assert.deepEqual(orphanedFiles, []);
     }
   });
+
+  void it("keeps cspell.json valid, sorted, duplicate-free, and excluded from Docker build context", async () => {
+    const rawCspell = await readFile(path.join(PACKAGE_ROOT, "cspell.json"), "utf8");
+    const parsed: unknown = JSON.parse(rawCspell);
+    assert.ok(typeof parsed === "object" && parsed !== null);
+    assert.ok("version" in parsed && parsed.version === "0.2");
+    assert.ok("language" in parsed && parsed.language === "en");
+
+    assert.ok("ignorePaths" in parsed && Array.isArray(parsed.ignorePaths));
+    const ignorePaths: string[] = [];
+    for (const item of parsed.ignorePaths) {
+      assert.equal(typeof item, "string");
+      if (typeof item === "string") {
+        ignorePaths.push(item);
+      }
+    }
+    for (const expectedIgnore of ["dist/**", "node_modules/**", "package-lock.json"]) {
+      assert.equal(ignorePaths.includes(expectedIgnore), true);
+    }
+
+    assert.ok("words" in parsed && Array.isArray(parsed.words) && parsed.words.length > 0);
+    const words: string[] = [];
+    for (const item of parsed.words) {
+      assert.equal(typeof item, "string");
+      if (typeof item === "string") {
+        assert.match(item, /^[a-z][a-z0-9]*$/);
+        words.push(item);
+      }
+    }
+
+    const uniqueWords = new Set(words);
+    assert.equal(uniqueWords.size, words.length);
+    const sortedWords = [...words].sort((left, right) =>
+      left < right ? -1 : left > right ? 1 : 0,
+    );
+    assert.deepEqual(words, sortedWords);
+
+    for (const requiredWord of [
+      "scaffolder",
+      "scaffolders",
+      "antigravity",
+      "drawio",
+      "isc2",
+      "mixkp",
+      "ncsa",
+      "owasp",
+      "pdpa",
+      "worktree",
+      "xim",
+    ]) {
+      assert.equal(uniqueWords.has(requiredWord), true, `Missing required word '${requiredWord}'`);
+    }
+    assert.equal(uniqueWords.has("craete"), false);
+
+    const dockerignore = await readFile(path.join(PACKAGE_ROOT, ".dockerignore"), "utf8");
+    const dockerignoreLines = dockerignore.split(/\r?\n/).map((line) => line.trim());
+    assert.equal(dockerignoreLines.includes("cspell.json"), true);
+  });
 });
