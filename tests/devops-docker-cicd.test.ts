@@ -388,6 +388,11 @@ void describe("SemVer auto-tagger, multi-stage Docker build, Trivy & optional So
 
     assert.match(workflowYml, /push:/);
     assert.match(workflowYml, /^\s*name:\s*Verify Quality Gates\s*$/m);
+    assert.match(workflowYml, /Run CSpell repository spell check/);
+    assert.match(
+      workflowYml,
+      /npx --yes cspell@10 --no-progress --no-must-find-files --dot "\*\*"/,
+    );
     assert.match(workflowYml, /"v\*\.\*\.\*"/);
     assert.match(workflowYml, /npm run test:coverage:lcov/);
     assert.match(

@@ -640,6 +640,36 @@ void describe("Architectural & role-folder conformance (Hexagonal + model/reposi
       assert.equal(uniqueWords.has(requiredWord), true, `Missing required word '${requiredWord}'`);
     }
     assert.equal(uniqueWords.has("craete"), false);
+    assert.equal(uniqueWords.has("creat"), false);
+
+    assert.ok(
+      "overrides" in parsed && Array.isArray(parsed.overrides) && parsed.overrides.length > 0,
+    );
+    const firstOverride: unknown = parsed.overrides[0];
+    assert.ok(
+      typeof firstOverride === "object" &&
+        firstOverride !== null &&
+        "filename" in firstOverride &&
+        firstOverride.filename === "**/tests/**/*.test.ts",
+    );
+
+    const rawPackageJson = await readFile(path.join(PACKAGE_ROOT, "package.json"), "utf8");
+    const parsedPackageJson: unknown = JSON.parse(rawPackageJson);
+    assert.ok(typeof parsedPackageJson === "object" && parsedPackageJson !== null);
+    if (
+      "dependencies" in parsedPackageJson &&
+      typeof parsedPackageJson.dependencies === "object" &&
+      parsedPackageJson.dependencies !== null
+    ) {
+      assert.equal("cspell" in parsedPackageJson.dependencies, false);
+    }
+    if (
+      "devDependencies" in parsedPackageJson &&
+      typeof parsedPackageJson.devDependencies === "object" &&
+      parsedPackageJson.devDependencies !== null
+    ) {
+      assert.equal("cspell" in parsedPackageJson.devDependencies, false);
+    }
 
     const dockerignore = await readFile(path.join(PACKAGE_ROOT, ".dockerignore"), "utf8");
     const dockerignoreLines = dockerignore.split(/\r?\n/).map((line) => line.trim());

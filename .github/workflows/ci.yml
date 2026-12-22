@@ -42,6 +42,9 @@ jobs:
       - name: Run typecheck, ESLint, markdownlint, and Prettier check
         run: npm run check
 
+      - name: Run CSpell repository spell check
+        run: npx --yes cspell@10 --no-progress --no-must-find-files --dot "**"
+
       - name: Verify all Hexagonal architecture boundaries
         run: |
           ! grep -rn 'adapters/' src/cli/
