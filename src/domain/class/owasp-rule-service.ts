@@ -166,7 +166,7 @@ const maskQuotedAndRegex = (commentStripped: string, isPython: boolean): string 
   return output.join("");
 };
 
-const HASH_COMMENT_FILE_PATTERN = /(?:\.(?:py|sh|yml|yaml)$|(?:^|\/)Dockerfile(?:\.[^/]+)?$)/i;
+const HASH_COMMENT_FILE_PATTERN = /(?:\.(?:py|sh|yml|yaml|tf)$|(?:^|\/)Dockerfile(?:\.[^/]+)?$)/i;
 
 const scanLineForRules = (
   filePath: string,

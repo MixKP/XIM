@@ -96,6 +96,11 @@ const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   cohesion: "engineering-principles",
   security: "secure-coding-and-metrics",
   "supply-chain": "owasp-03-2025",
+  devsecops: "owasp-devsecops-guideline",
+  "owasp-devsecops": "owasp-devsecops-guideline",
+  secops: "owasp-devsecops-guideline",
+  "cicd-security": "owasp-devsecops-guideline",
+  "pipeline-security": "owasp-devsecops-guideline",
   cybersecurity: "cybersecurity-and-appsec",
   appsec: "cybersecurity-and-appsec",
   "threat-modeling": "cybersecurity-and-appsec",
@@ -279,6 +284,12 @@ class KnowledgeService {
         return right.year - left.year;
       }
       return left.rank - right.rank;
+    }
+    if (left !== null) {
+      return -1;
+    }
+    if (right !== null) {
+      return 1;
     }
     return leftSlug.localeCompare(rightSlug);
   }

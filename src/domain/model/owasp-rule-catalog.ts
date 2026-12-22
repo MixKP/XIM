@@ -193,6 +193,29 @@ export const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
   },
   {
     ...createRuleMetadata(
+      "owasp-02-2025",
+      "container-root-or-privileged",
+      "high",
+      "Container or Kubernetes manifest runs with root user or privileged escalation enabled.",
+      "Run containers with a dedicated non-root USER (e.g., USER node), set privileged: false, and set allowPrivilegeEscalation: false.",
+    ),
+    pattern:
+      /(?:^\s*USER\s+(?:root|0(?::0)?)\s*$|^\s*privileged\s*:\s*true\b|^\s*allowPrivilegeEscalation\s*:\s*true\b)/i,
+    shouldMatchCodeOnly: false,
+  },
+  {
+    ...createRuleMetadata(
+      "owasp-02-2025",
+      "ci-excessive-permissions",
+      "high",
+      "CI workflow grants overly broad write-all token permissions or uses pull_request_target.",
+      "Declare minimal top-level permissions (contents: read), scope write tokens per job, and avoid checking out untrusted PR code under pull_request_target.",
+    ),
+    pattern: /(?:^\s*permissions\s*:\s*write-all\b|^\s*pull_request_target\s*:)/,
+    shouldMatchCodeOnly: false,
+  },
+  {
+    ...createRuleMetadata(
       "owasp-03-2025",
       "remote-script-pipe",
       "critical",
@@ -212,6 +235,18 @@ export const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
     ),
     pattern:
       /(?:\buses:\s*[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@(?:main|master|HEAD|latest)\b|"[a-z0-9@/_.-]+"\s*:\s*"(?:latest|http:\/\/[^"]+)")/i,
+    shouldMatchCodeOnly: false,
+  },
+  {
+    ...createRuleMetadata(
+      "owasp-03-2025",
+      "unpinned-container-image",
+      "high",
+      "Dockerfile uses a mutable ':latest' base image or unverified remote ADD URL.",
+      "Pin base images to explicit version tags or SHA-256 digests (e.g., node:22-alpine) and download remote artifacts with checksum verification instead of ADD URL.",
+    ),
+    pattern:
+      /(?:^\s*FROM\s+(?:--platform=[^\s]+\s+)?[A-Za-z0-9._/-]+:latest(?:\s|$)|^\s*ADD\s+https?:\/\/)/i,
     shouldMatchCodeOnly: false,
   },
   {
@@ -317,6 +352,18 @@ export const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
       "Escape HTML entities (&, <, >, \", ') or use a dedicated DOM/HTML sanitizer library instead of regex replacement.",
     ),
     pattern: /\.replace\s*\(\s*\/[^/\n]*<\s*script\b/i,
+    shouldMatchCodeOnly: false,
+  },
+  {
+    ...createRuleMetadata(
+      "owasp-05-2025",
+      "ci-expression-injection",
+      "critical",
+      "Untrusted GitHub event expression interpolated directly in CI workflow risks command injection.",
+      "Pass untrusted github.event fields via an intermediate 'env:' variable and quote the shell variable inside run commands.",
+    ),
+    pattern:
+      /\$\{\{\s*github\.(?:head_ref|event\.(?:issue\.(?:title|body)|pull_request\.(?:title|body|head\.(?:ref|label))|comment\.body|review\.body|discussion\.(?:title|body)|head_commit\.message))\s*\}\}/,
     shouldMatchCodeOnly: false,
   },
   {

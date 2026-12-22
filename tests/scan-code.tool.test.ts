@@ -395,7 +395,27 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       );
       await writeFile(
         path.join(tempDir, ".github", "workflows", "deploy.yml"),
-        "jobs:\n  deploy:\n    steps:\n      - uses: actions/checkout@main\n",
+        [
+          "permissions: write-all",
+          "jobs:",
+          "  deploy:",
+          "    steps:",
+          "      - uses: actions/checkout@main",
+          '      - run: echo "${{ github.event.pull_request.title }}"',
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempDir, "Dockerfile"),
+        ["FROM node:latest", "ADD https://example.com/agent.tar.gz /app/", "USER root", ""].join(
+          "\n",
+        ),
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempDir, "k8s-pod.yaml"),
+        ["securityContext:", "  privileged: true", ""].join("\n"),
         "utf8",
       );
       await writeFile(
@@ -417,10 +437,14 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       assert.equal(ruleIds.has("owasp-01-2025-ssrf-sink"), true);
       assert.equal(ruleIds.has("owasp-02-2025-insecure-cookie"), true);
       assert.equal(ruleIds.has("owasp-02-2025-xxe-external-entities"), true);
+      assert.equal(ruleIds.has("owasp-02-2025-container-root-or-privileged"), true);
+      assert.equal(ruleIds.has("owasp-02-2025-ci-excessive-permissions"), true);
       assert.equal(ruleIds.has("owasp-03-2025-remote-script-pipe"), true);
       assert.equal(ruleIds.has("owasp-03-2025-unpinned-supply-chain"), true);
+      assert.equal(ruleIds.has("owasp-03-2025-unpinned-container-image"), true);
       assert.equal(ruleIds.has("owasp-04-2025-insecure-randomness"), true);
       assert.equal(ruleIds.has("owasp-04-2025-weak-cipher"), true);
+      assert.equal(ruleIds.has("owasp-05-2025-ci-expression-injection"), true);
       assert.equal(ruleIds.has("owasp-06-2025-insecure-design-control"), true);
       assert.equal(ruleIds.has("owasp-07-2025-jwt-none-or-unverified"), true);
       assert.equal(ruleIds.has("owasp-08-2025-prototype-pollution"), true);
@@ -467,6 +491,11 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       taskOrSmell: "owasp-10-2025 mishandling exceptional conditions fail open catch stack trace",
     });
     assert.match(exceptionalRes.content[0]?.text ?? "", /`owasp-10-2025`/);
+
+    const devSecOpsRes = await tool.execute({
+      taskOrSmell: "devsecops pipeline pre-commit secret scanning sast dast sca sbom",
+    });
+    assert.match(devSecOpsRes.content[0]?.text ?? "", /`owasp-devsecops-guideline`/);
   });
 
   void it("dogfoods xim own src/ directory with PASSED Quality Gate and A Security/Reliability ratings", async () => {
