@@ -12,8 +12,10 @@ const OWASP_GROUP_ALL_ALIASES: ReadonlySet<string> = new Set([
   "owasp-top-10",
   "owasp-top10",
   "owasp-all",
+  "top10",
+  "top-10",
 ]);
-const OWASP_GROUP_YEAR_PATTERN = /^owasp-(?:top-?10-)?(2\d{3})$/;
+const OWASP_GROUP_YEAR_PATTERN = /^(?:owasp-(?:top-?10-)?|top-?10-)(2\d{3})$/;
 const OWASP_ITEM_SHORTHAND_PATTERN = /^(?:owasp[-_:]?)?a?(\d{1,2})[-_:](2\d{3})$/;
 
 const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
@@ -292,6 +294,47 @@ class KnowledgeService {
       return 1;
     }
     return leftSlug.localeCompare(rightSlug);
+  }
+
+  public resolveActiveOwaspEditionYear(slugs: readonly string[]): number | null {
+    const ranksByYear = new Map<number, Set<number>>();
+    for (const slug of slugs) {
+      const coords = this.parseOwaspPlaybookSlug(slug);
+      if (coords === null) {
+        continue;
+      }
+      const rankSet = ranksByYear.get(coords.year) ?? new Set<number>();
+      rankSet.add(coords.rank);
+      ranksByYear.set(coords.year, rankSet);
+    }
+
+    if (ranksByYear.size === 0) {
+      return null;
+    }
+
+    let highestCompleteYear: number | null = null;
+    let highestAnyYear: number | null = null;
+    for (const [year, rankSet] of ranksByYear.entries()) {
+      if (highestAnyYear === null || year > highestAnyYear) {
+        highestAnyYear = year;
+      }
+      if (rankSet.size >= 10 && (highestCompleteYear === null || year > highestCompleteYear)) {
+        highestCompleteYear = year;
+      }
+    }
+    return highestCompleteYear ?? highestAnyYear;
+  }
+
+  public isOwaspSlugEligibleForRecommendation(
+    slug: string,
+    activeEditionYear: number | null,
+    queryTokens: ReadonlySet<string>,
+  ): boolean {
+    const coords = this.parseOwaspPlaybookSlug(slug);
+    if (coords === null || activeEditionYear === null || coords.year >= activeEditionYear) {
+      return true;
+    }
+    return queryTokens.has(String(coords.year));
   }
 
   public isKnowledgeCategory(value: string): value is KnowledgeCategory {

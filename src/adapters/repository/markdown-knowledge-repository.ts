@@ -401,40 +401,55 @@ export class MarkdownKnowledgeRepository implements KnowledgeRepository {
   ): Promise<readonly PatternRecommendation[]> {
     const options: PatternSearchOptions =
       typeof search === "string" ? { problemDescription: search } : search;
-    const records = await this.loadAllRecords();
-
-    const activeLanguageSlugs = new Set(
-      (options.languageSlugs ?? []).map((slug) => slug.trim().toLowerCase()),
-    );
-    const activeFrameworkSlugs = new Set(
-      (options.frameworkSlugs ?? []).map((slug) => slug.trim().toLowerCase()),
-    );
-
-    const eligibleEntries = records
-      .map((record) => record.entry)
-      .filter((entry) =>
-        projectStackService.isEntryCompatibleWithStack(
-          entry,
-          activeLanguageSlugs,
-          activeFrameworkSlugs,
-        ),
-      );
-
     const problemLower = options.problemDescription.toLowerCase();
     const queryTokens = new Set(tokenizeSearchTerms(options.problemDescription));
     if (queryTokens.size === 0) {
       return [];
     }
 
+    const records = await this.loadAllRecords();
+    const activeLanguageSlugs = new Set(
+      (options.languageSlugs ?? []).map((slug) => slug.trim().toLowerCase()),
+    );
+    const activeFrameworkSlugs = new Set(
+      (options.frameworkSlugs ?? []).map((slug) => slug.trim().toLowerCase()),
+    );
+    const activeOwaspYear = knowledgeService.resolveActiveOwaspEditionYear(
+      records.map((record) => record.entry.slug),
+    );
+
+    const eligibleEntries = records
+      .map((record) => record.entry)
+      .filter(
+        (entry) =>
+          projectStackService.isEntryCompatibleWithStack(
+            entry,
+            activeLanguageSlugs,
+            activeFrameworkSlugs,
+          ) &&
+          knowledgeService.isOwaspSlugEligibleForRecommendation(
+            entry.slug,
+            activeOwaspYear,
+            queryTokens,
+          ),
+      );
+
     const allRecommendations = eligibleEntries.flatMap((entry) =>
       entry.patterns.map((rule) => scorePatternRule(rule, entry.slug, problemLower, queryTokens)),
     );
     const matchedRecommendations = allRecommendations.filter((item) => item.score > 0);
 
-    return matchedRecommendations.sort(
-      (left, right) =>
-        right.score - left.score || left.patternName.localeCompare(right.patternName),
-    );
+    return matchedRecommendations.sort((left, right) => {
+      if (right.score !== left.score) {
+        return right.score - left.score;
+      }
+      const leftOwasp = knowledgeService.parseOwaspPlaybookSlug(left.sourceSlug);
+      const rightOwasp = knowledgeService.parseOwaspPlaybookSlug(right.sourceSlug);
+      if (leftOwasp !== null && rightOwasp !== null && leftOwasp.year !== rightOwasp.year) {
+        return rightOwasp.year - leftOwasp.year;
+      }
+      return left.patternName.localeCompare(right.patternName);
+    });
   }
 
   public async auditHealth(): Promise<readonly KnowledgeAuditIssue[]> {

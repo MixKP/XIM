@@ -496,6 +496,23 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       taskOrSmell: "devsecops pipeline pre-commit secret scanning sast dast sca sbom",
     });
     assert.match(devSecOpsRes.content[0]?.text ?? "", /`owasp-devsecops-guideline`/);
+
+    const legacy2021ComponentsRes = await tool.execute({
+      taskOrSmell: "a06:2021 vulnerable and outdated components cwe-1104",
+    });
+    assert.match(legacy2021ComponentsRes.content[0]?.text ?? "", /`owasp-06-2021`/);
+
+    const legacy2021SsrfRes = await tool.execute({
+      taskOrSmell: "a10:2021 server side request forgery ssrf cwe-918",
+    });
+    assert.match(legacy2021SsrfRes.content[0]?.text ?? "", /`owasp-10-2021`/);
+
+    const unversionedAccessRes = await tool.execute({
+      taskOrSmell: "broken access control bola idor permissive wildcard cors",
+    });
+    const unversionedAccessText = unversionedAccessRes.content[0]?.text ?? "";
+    assert.match(unversionedAccessText, /`owasp-01-2025`/);
+    assert.equal(unversionedAccessText.includes("`owasp-01-2021`"), false);
   });
 
   void it("dogfoods xim own src/ directory with PASSED Quality Gate and A Security/Reliability ratings", async () => {

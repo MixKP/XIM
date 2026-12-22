@@ -12,11 +12,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 56 catalog/language/framework/owasp/workflow guides, and all 358 classified rules", async () => {
+  void it("loads all 8 core playbooks, 66 catalog/language/framework/owasp/workflow guides, and all 378 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 64);
+    assert.equal(allSummaries.length, 74);
     assert.ok(
       allSummaries.every((summary) => summary.tags.length > 0),
       "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
@@ -49,7 +49,7 @@ void describe("MarkdownKnowledgeRepository", () => {
 
     assert.equal(knowledgeService.isKnowledgeCategory("owasp"), true);
     const owaspSummaries = await repository.findSummaries({ category: "owasp" });
-    assert.equal(owaspSummaries.length, 11);
+    assert.equal(owaspSummaries.length, 21);
 
     const microservicesMatches = await repository.findSummaries({ tag: "microservices" });
     assert.equal(microservicesMatches.length, 1);
@@ -369,6 +369,56 @@ void describe("MarkdownKnowledgeRepository", () => {
         expectedClassification: "OWASP Top 10:2025",
       },
       {
+        slug: "owasp-01-2021",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2021",
+      },
+      {
+        slug: "owasp-02-2021",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2021",
+      },
+      {
+        slug: "owasp-03-2021",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2021",
+      },
+      {
+        slug: "owasp-04-2021",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2021",
+      },
+      {
+        slug: "owasp-05-2021",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2021",
+      },
+      {
+        slug: "owasp-06-2021",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2021",
+      },
+      {
+        slug: "owasp-07-2021",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2021",
+      },
+      {
+        slug: "owasp-08-2021",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2021",
+      },
+      {
+        slug: "owasp-09-2021",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2021",
+      },
+      {
+        slug: "owasp-10-2021",
+        expectedCount: 2,
+        expectedClassification: "OWASP Top 10:2021",
+      },
+      {
         slug: "owasp-devsecops-guideline",
         expectedCount: 8,
         expectedClassification: "OWASP DevSecOps Guideline",
@@ -394,7 +444,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 358);
+    assert.equal(totalPatternCount, 378);
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("howto"),
       "ui-components-and-howto-recipes",
@@ -599,6 +649,8 @@ void describe("MarkdownKnowledgeRepository", () => {
     );
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("a01:2025"), "owasp-01-2025");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("A10-2025"), "owasp-10-2025");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("a06:2021"), "owasp-06-2021");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("A10-2021"), "owasp-10-2021");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("owasp-1-2026"), "owasp-01-2026");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("supply-chain"), "owasp-03-2025");
     assert.equal(
@@ -618,23 +670,69 @@ void describe("MarkdownKnowledgeRepository", () => {
       knowledgeService.resolvePlaybookSlugAlias("pipeline-security"),
       "owasp-devsecops-guideline",
     );
+    const expectedAllOwaspSlugs: readonly string[] = [
+      "owasp-01-2025",
+      "owasp-02-2025",
+      "owasp-03-2025",
+      "owasp-04-2025",
+      "owasp-05-2025",
+      "owasp-06-2025",
+      "owasp-07-2025",
+      "owasp-08-2025",
+      "owasp-09-2025",
+      "owasp-10-2025",
+      "owasp-01-2021",
+      "owasp-02-2021",
+      "owasp-03-2021",
+      "owasp-04-2021",
+      "owasp-05-2021",
+      "owasp-06-2021",
+      "owasp-07-2021",
+      "owasp-08-2021",
+      "owasp-09-2021",
+      "owasp-10-2021",
+      "owasp-devsecops-guideline",
+    ];
     const owaspEntries = await repository.findManyBySlugs(["owasp"]);
     assert.deepEqual(
       owaspEntries.map((entry) => entry.slug),
-      [
-        "owasp-01-2025",
-        "owasp-02-2025",
-        "owasp-03-2025",
-        "owasp-04-2025",
-        "owasp-05-2025",
-        "owasp-06-2025",
-        "owasp-07-2025",
-        "owasp-08-2025",
-        "owasp-09-2025",
-        "owasp-10-2025",
-        "owasp-devsecops-guideline",
-      ],
+      expectedAllOwaspSlugs,
     );
+    const top10Entries = await repository.findManyBySlugs(["top10"]);
+    assert.deepEqual(
+      top10Entries.map((entry) => entry.slug),
+      expectedAllOwaspSlugs,
+    );
+    const owasp2025Entries = await repository.findManyBySlugs(["top10-2025"]);
+    assert.deepEqual(
+      owasp2025Entries.map((entry) => entry.slug),
+      expectedAllOwaspSlugs.slice(0, 10),
+    );
+    const owasp2021Entries = await repository.findManyBySlugs(["top10-2021"]);
+    assert.deepEqual(
+      owasp2021Entries.map((entry) => entry.slug),
+      expectedAllOwaspSlugs.slice(10, 20),
+    );
+    const owasp012025 = await repository.findBySlug("owasp-01-2025");
+    assert.match(owasp012025?.content ?? "", /Mapped CWEs/);
+    assert.match(owasp012025?.content ?? "", /40/);
+    assert.match(owasp012025?.content ?? "", /CWE-918/);
+    assert.match(owasp012025?.content ?? "", /Example Attack Scenarios/);
+    const owasp032025 = await repository.findBySlug("owasp-03-2025");
+    assert.match(owasp032025?.content ?? "", /CWE-1395/);
+    assert.match(owasp032025?.content ?? "", /owasp-03-2025-unpinned-container-image/);
+    const owasp102025 = await repository.findBySlug("owasp-10-2025");
+    assert.match(owasp102025?.content ?? "", /24/);
+    assert.match(owasp102025?.content ?? "", /CWE-636/);
+    assert.match(owasp102025?.content ?? "", /Example Attack Scenarios/);
+    const owasp062021 = await repository.findBySlug("owasp-06-2021");
+    assert.match(owasp062021?.content ?? "", /Vulnerable and Outdated Components/);
+    assert.match(owasp062021?.content ?? "", /CWE-1104/);
+    assert.match(owasp062021?.content ?? "", /Example Attack Scenarios/);
+    const owasp102021 = await repository.findBySlug("owasp-10-2021");
+    assert.match(owasp102021?.content ?? "", /Server-Side Request Forgery/);
+    assert.match(owasp102021?.content ?? "", /CWE-918/);
+    assert.match(owasp102021?.content ?? "", /Example Attack Scenarios/);
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("cybersecurity"),
       "cybersecurity-and-appsec",
@@ -734,7 +832,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 65);
+      assert.equal(summaries.length, 75);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });
@@ -762,11 +860,13 @@ void describe("MarkdownKnowledgeRepository", () => {
 
       const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR, tempDir]);
       const allOwasp = await repository.findManyBySlugs(["owasp"]);
-      assert.equal(allOwasp.length, 12);
+      assert.equal(allOwasp.length, 22);
       assert.equal(allOwasp[0]?.slug, "owasp-01-2026");
       assert.equal(allOwasp[1]?.slug, "owasp-01-2025");
       assert.equal(allOwasp[10]?.slug, "owasp-10-2025");
-      assert.equal(allOwasp[11]?.slug, "owasp-devsecops-guideline");
+      assert.equal(allOwasp[11]?.slug, "owasp-01-2021");
+      assert.equal(allOwasp[20]?.slug, "owasp-10-2021");
+      assert.equal(allOwasp[21]?.slug, "owasp-devsecops-guideline");
 
       const year2026 = await repository.findManyBySlugs(["owasp-2026"]);
       assert.deepEqual(
@@ -777,6 +877,10 @@ void describe("MarkdownKnowledgeRepository", () => {
       const year2025 = await repository.findManyBySlugs(["owasp-2025"]);
       assert.equal(year2025.length, 10);
       assert.equal(year2025[0]?.slug, "owasp-01-2025");
+
+      const year2021 = await repository.findManyBySlugs(["owasp-2021"]);
+      assert.equal(year2021.length, 10);
+      assert.equal(year2021[0]?.slug, "owasp-01-2021");
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }
