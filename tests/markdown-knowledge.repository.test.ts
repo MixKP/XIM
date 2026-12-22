@@ -12,11 +12,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 66 catalog/language/framework/owasp/workflow guides, and all 378 classified rules", async () => {
+  void it("loads all 8 core playbooks, 67 catalog/language/framework/owasp/workflow guides, and all 386 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 74);
+    assert.equal(allSummaries.length, 75);
     assert.ok(
       allSummaries.every((summary) => summary.tags.length > 0),
       "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
@@ -49,7 +49,7 @@ void describe("MarkdownKnowledgeRepository", () => {
 
     assert.equal(knowledgeService.isKnowledgeCategory("owasp"), true);
     const owaspSummaries = await repository.findSummaries({ category: "owasp" });
-    assert.equal(owaspSummaries.length, 21);
+    assert.equal(owaspSummaries.length, 22);
 
     const microservicesMatches = await repository.findSummaries({ tag: "microservices" });
     assert.equal(microservicesMatches.length, 1);
@@ -424,6 +424,11 @@ void describe("MarkdownKnowledgeRepository", () => {
         expectedClassification: "OWASP DevSecOps Guideline",
       },
       {
+        slug: "owasp-wstg-testing-guide",
+        expectedCount: 8,
+        expectedClassification: "OWASP Web Security Testing Guide",
+      },
+      {
         slug: "ui-design-principles",
         expectedCount: 12,
         expectedClassification: "UI & Design System Principle",
@@ -444,7 +449,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 378);
+    assert.equal(totalPatternCount, 386);
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("howto"),
       "ui-components-and-howto-recipes",
@@ -670,6 +675,19 @@ void describe("MarkdownKnowledgeRepository", () => {
       knowledgeService.resolvePlaybookSlugAlias("pipeline-security"),
       "owasp-devsecops-guideline",
     );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("wstg"), "owasp-wstg-testing-guide");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("owasp-wstg"),
+      "owasp-wstg-testing-guide",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("web-security-testing"),
+      "owasp-wstg-testing-guide",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("security-testing"),
+      "owasp-wstg-testing-guide",
+    );
     const expectedAllOwaspSlugs: readonly string[] = [
       "owasp-01-2025",
       "owasp-02-2025",
@@ -692,6 +710,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       "owasp-09-2021",
       "owasp-10-2021",
       "owasp-devsecops-guideline",
+      "owasp-wstg-testing-guide",
     ];
     const owaspEntries = await repository.findManyBySlugs(["owasp"]);
     assert.deepEqual(
@@ -733,6 +752,24 @@ void describe("MarkdownKnowledgeRepository", () => {
     assert.match(owasp102021?.content ?? "", /Server-Side Request Forgery/);
     assert.match(owasp102021?.content ?? "", /CWE-918/);
     assert.match(owasp102021?.content ?? "", /Example Attack Scenarios/);
+    const wstgGuide = await repository.findBySlug("owasp-wstg-testing-guide");
+    const wstgContent = wstgGuide?.content ?? "";
+    for (const prefix of [
+      "WSTG-INFO",
+      "WSTG-CONF",
+      "WSTG-IDNT",
+      "WSTG-ATHN",
+      "WSTG-ATHZ",
+      "WSTG-SESS",
+      "WSTG-INPV",
+      "WSTG-ERRH",
+      "WSTG-CRYP",
+      "WSTG-BUSL",
+      "WSTG-CLNT",
+      "WSTG-APIT",
+    ]) {
+      assert.equal(wstgContent.includes(prefix), true, `Expected ${prefix} in WSTG guide`);
+    }
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("cybersecurity"),
       "cybersecurity-and-appsec",
@@ -832,7 +869,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 75);
+      assert.equal(summaries.length, 76);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });
@@ -860,13 +897,14 @@ void describe("MarkdownKnowledgeRepository", () => {
 
       const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR, tempDir]);
       const allOwasp = await repository.findManyBySlugs(["owasp"]);
-      assert.equal(allOwasp.length, 22);
+      assert.equal(allOwasp.length, 23);
       assert.equal(allOwasp[0]?.slug, "owasp-01-2026");
       assert.equal(allOwasp[1]?.slug, "owasp-01-2025");
       assert.equal(allOwasp[10]?.slug, "owasp-10-2025");
       assert.equal(allOwasp[11]?.slug, "owasp-01-2021");
       assert.equal(allOwasp[20]?.slug, "owasp-10-2021");
       assert.equal(allOwasp[21]?.slug, "owasp-devsecops-guideline");
+      assert.equal(allOwasp[22]?.slug, "owasp-wstg-testing-guide");
 
       const year2026 = await repository.findManyBySlugs(["owasp-2026"]);
       assert.deepEqual(

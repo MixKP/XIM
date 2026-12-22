@@ -169,6 +169,17 @@ export const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
   },
   {
     ...createRuleMetadata(
+      "owasp-01-2025",
+      "wildcard-postmessage",
+      "high",
+      "Cross-window postMessage uses wildcard '*' targetOrigin (WSTG-CLNT-11).",
+      "Pass an explicit trusted target origin (e.g., 'https://app.example.com') to postMessage and verify event.origin in message listeners.",
+    ),
+    pattern: /\.[p]ostMessage\s*\([^;\n]{1,180},\s*["']\*["']\s*\)/,
+    shouldMatchCodeOnly: false,
+  },
+  {
+    ...createRuleMetadata(
       "owasp-02-2025",
       "insecure-cookie",
       "high",
@@ -213,6 +224,17 @@ export const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
     ),
     pattern: /(?:^\s*permissions\s*:\s*write-all\b|^\s*pull_request_target\s*:)/,
     shouldMatchCodeOnly: false,
+  },
+  {
+    ...createRuleMetadata(
+      "owasp-02-2025",
+      "graphql-introspection-enabled",
+      "high",
+      "GraphQL introspection or GraphiQL IDE is unconditionally enabled (WSTG-APIT-01).",
+      "Disable GraphQL schema introspection and interactive GraphiQL consoles in production environments.",
+    ),
+    pattern: /\b(?:[i]ntrospection|[g]raphiql)\s*:\s*(?:true|True)\b/,
+    shouldMatchCodeOnly: true,
   },
   {
     ...createRuleMetadata(
@@ -295,6 +317,17 @@ export const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
     ),
     pattern:
       /(?:\brejectUnauthorized\s*:\s*false\b|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*["']0["']|\bverify\s*=\s*False\b|\bInsecureSkipVerify\s*:\s*true\b)/,
+    shouldMatchCodeOnly: false,
+  },
+  {
+    ...createRuleMetadata(
+      "owasp-04-2025",
+      "cleartext-websocket",
+      "high",
+      "Unencrypted 'ws://' WebSocket connection to a remote host risks traffic interception (WSTG-CLNT-10 / WSTG-CRYP-03).",
+      "Upgrade remote WebSocket connections to TLS-encrypted 'wss://' and validate Origin headers during the WebSocket handshake.",
+    ),
+    pattern: /\bnew\s+[W]ebSocket\s*\(\s*["'`]ws:\/\/(?!(?:localhost|127\.0\.0\.1)\b)/i,
     shouldMatchCodeOnly: false,
   },
   {
@@ -388,6 +421,18 @@ export const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
     ),
     pattern:
       /(?:\balgorithms\s*:\s*\[[^\]\n]*["']none["']|["']?verify_signature["']?\s*:\s*False\b)/i,
+    shouldMatchCodeOnly: false,
+  },
+  {
+    ...createRuleMetadata(
+      "owasp-07-2025",
+      "browser-storage-secret",
+      "high",
+      "Storing authentication tokens or secrets in browser localStorage/sessionStorage exposes them to XSS theft (WSTG-CLNT-12).",
+      "Store session tokens in HttpOnly, Secure, SameSite cookies instead of Web Storage.",
+    ),
+    pattern:
+      /\b(?:local|session)Storage\.[s]etItem\s*\(\s*["'][A-Za-z0-9_.-]*(?:token|jwt|secret|password|api[_-]?key)[A-Za-z0-9_.-]*["']/i,
     shouldMatchCodeOnly: false,
   },
   {

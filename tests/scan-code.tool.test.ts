@@ -423,6 +423,22 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
         '{\n  "name": "demo",\n  "dependencies": {\n    "left-pad": "latest"\n  }\n}\n',
         "utf8",
       );
+      await writeFile(
+        path.join(tempDir, "src", "client-api.ts"),
+        [
+          "export const graphqlCfg = { introspection: true, graphiql: true };",
+          'export const saveAuth = (jwt: string): void => { localStorage.setItem("accessToken", jwt); };',
+          'export const openStream = (): WebSocket => new WebSocket("ws://stream.example.com/live");',
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      await mkdir(path.join(tempDir, "public"), { recursive: true });
+      await writeFile(
+        path.join(tempDir, "public", "embed.html"),
+        '<script>window.parent.postMessage({ secret: "1" }, "*");</script>\n',
+        "utf8",
+      );
 
       const scanner = new FilesystemCodeScanner();
       const outcome = await scanner.scan({ rootPath: tempDir });
@@ -435,18 +451,22 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       assert.equal(ruleIds.has("owasp-01-2025-open-redirect"), true);
       assert.equal(ruleIds.has("owasp-01-2025-path-traversal-sink"), true);
       assert.equal(ruleIds.has("owasp-01-2025-ssrf-sink"), true);
+      assert.equal(ruleIds.has("owasp-01-2025-wildcard-postmessage"), true);
       assert.equal(ruleIds.has("owasp-02-2025-insecure-cookie"), true);
       assert.equal(ruleIds.has("owasp-02-2025-xxe-external-entities"), true);
       assert.equal(ruleIds.has("owasp-02-2025-container-root-or-privileged"), true);
       assert.equal(ruleIds.has("owasp-02-2025-ci-excessive-permissions"), true);
+      assert.equal(ruleIds.has("owasp-02-2025-graphql-introspection-enabled"), true);
       assert.equal(ruleIds.has("owasp-03-2025-remote-script-pipe"), true);
       assert.equal(ruleIds.has("owasp-03-2025-unpinned-supply-chain"), true);
       assert.equal(ruleIds.has("owasp-03-2025-unpinned-container-image"), true);
       assert.equal(ruleIds.has("owasp-04-2025-insecure-randomness"), true);
       assert.equal(ruleIds.has("owasp-04-2025-weak-cipher"), true);
+      assert.equal(ruleIds.has("owasp-04-2025-cleartext-websocket"), true);
       assert.equal(ruleIds.has("owasp-05-2025-ci-expression-injection"), true);
       assert.equal(ruleIds.has("owasp-06-2025-insecure-design-control"), true);
       assert.equal(ruleIds.has("owasp-07-2025-jwt-none-or-unverified"), true);
+      assert.equal(ruleIds.has("owasp-07-2025-browser-storage-secret"), true);
       assert.equal(ruleIds.has("owasp-08-2025-prototype-pollution"), true);
       assert.equal(ruleIds.has("owasp-09-2025-sensitive-data-logged"), true);
       assert.equal(ruleIds.has("owasp-10-2025-mishandled-exception"), true);
@@ -513,6 +533,11 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
     const unversionedAccessText = unversionedAccessRes.content[0]?.text ?? "";
     assert.match(unversionedAccessText, /`owasp-01-2025`/);
     assert.equal(unversionedAccessText.includes("`owasp-01-2021`"), false);
+
+    const wstgRes = await tool.execute({
+      taskOrSmell: "wstg web security testing guide wstg-clnt postmessage wstg-apit graphql",
+    });
+    assert.match(wstgRes.content[0]?.text ?? "", /`owasp-wstg-testing-guide`/);
   });
 
   void it("dogfoods xim own src/ directory with PASSED Quality Gate and A Security/Reliability ratings", async () => {

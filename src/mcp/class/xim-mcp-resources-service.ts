@@ -43,7 +43,7 @@ const registerXimResources = (server: McpServer, repository: KnowledgeRepository
     {
       title: "xim Versioned OWASP Playbooks (owasp-xx-2xxx)",
       description:
-        "Concatenated versioned OWASP playbooks (owasp-01-2025..owasp-10-2025, owasp-01-2021..owasp-10-2021, owasp-devsecops-guideline, and future editions) with YAML frontmatter stripped.",
+        "Concatenated OWASP playbooks (owasp-01-2025..owasp-10-2025, owasp-01-2021..owasp-10-2021, owasp-devsecops-guideline, owasp-wstg-testing-guide, and future editions) with YAML frontmatter stripped.",
       mimeType: "text/markdown",
     },
     async (uri) => {
