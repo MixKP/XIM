@@ -143,7 +143,7 @@ Supported presets: `vite`, `nextjs`, `angular`, `nestjs`, `hono`, `turborepo`, `
 - **GoF Design Patterns**: `creational-patterns`, `structural-patterns`, `behavioral-patterns`
 - **Languages & UI**: `typescript`, `javascript`, `html`, `css-styling`, `ui-components-and-howto-recipes` (`howto`), `java`, `kotlin`, `csharp-dotnet`, `python`, `go`, `rust`, `c-cpp`, `php`, `bash-shell` (`<lang>-best-practices`)
 - **Frameworks**: `vue`, `angular`, `react-nextjs`, `bootstrap`, `asp-aspnet`, `dotnet-framework`, `nestjs`, `express-hono`, `spring-boot`, `fastapi`, `django`, `go-http-frameworks` (`<fw>-best-practices`)
-- **Testing, Security & Workflow**: `project-bootstrap`, `technical-debt-management`, `secure-coding-and-metrics`, `software-testing-techniques`, `software-maintenance-and-scm`
+- **Testing, Security & Workflow**: `project-bootstrap`, `technical-debt-management`, `secure-coding-and-metrics`, `cybersecurity-and-appsec`, `software-testing-techniques`, `software-maintenance-and-scm`
 
 Add custom playbooks by placing `kebab-case.md` files with YAML frontmatter in `knowledge/` or any path configured in `xim.config.json` (`knowledgeDirs`).
 

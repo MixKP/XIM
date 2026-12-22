@@ -4,8 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { FilesystemCodeScanner } from "../src/adapters/class/filesystem-code-scanner.js";
+import { ManifestProjectStackDetector } from "../src/adapters/class/manifest-project-stack-detector.js";
+import { MarkdownKnowledgeRepository } from "../src/adapters/repository/markdown-knowledge-repository.js";
 import { ScanCommand } from "../src/cli/class/commands/scan-command.js";
 import { ScanOptions } from "../src/cli/class/options/scan-options.js";
+import { RecommendPatternTool } from "../src/mcp/class/tools/recommend-pattern-tool.js";
 import { ScanCodeTool } from "../src/mcp/class/tools/scan-code-tool.js";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
@@ -347,6 +350,81 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }
+  });
+
+  void it("detects expanded defensive AppSec rules (open redirect, path traversal, weak cipher, insecure randomness/cookie, XXE, JWT none, prototype pollution, SSRF)", async () => {
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "xim-scan-appsec-"));
+    try {
+      await mkdir(path.join(tempDir, "src"), { recursive: true });
+      await writeFile(
+        path.join(tempDir, "src", "web-handler.ts"),
+        [
+          'import { createCipheriv } from "node:crypto";',
+          'import { readFileSync } from "node:fs";',
+          "export const handleRedirect = (req: { query: { next: string } }, res: { redirect: (u: string) => void }): void => { res.redirect(req.query.next); };",
+          "export const readDoc = (req: { params: { file: string } }): string => readFileSync(req.params.file, 'utf8');",
+          "export const makeSessionToken = (): string => { const sessionToken = Math.random().toString(36); return sessionToken; };",
+          'export const oldEncrypt = (key: Buffer, iv: Buffer): unknown => createCipheriv("des-ede3-cbc", key, iv);',
+          'export const cookieOpts = { httpOnly: false, secure: false, sameSite: "none" };',
+          'export const jwtOpts = { algorithms: ["none"] };',
+          'export const mergeUnsafe = (target: Record<string, unknown>, val: unknown): void => { target["__proto__"] = val; };',
+          "export const proxyUrl = (req: { query: { url: string } }): Promise<Response> => fetch(req.query.url);",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempDir, "src", "xml-parser.py"),
+        ["from lxml import etree", "parser = etree.XMLParser(resolve_entities=True)", ""].join(
+          "\n",
+        ),
+        "utf8",
+      );
+
+      const scanner = new FilesystemCodeScanner();
+      const outcome = await scanner.scan({ rootPath: tempDir });
+      assert.equal(outcome.status, "completed");
+      if (outcome.status !== "completed") {
+        return;
+      }
+      const ruleIds = new Set(outcome.report.findings.map((finding) => finding.ruleId));
+      assert.equal(outcome.report.summary.qualityGate, "FAILED");
+      assert.equal(ruleIds.has("owasp-a01-open-redirect"), true);
+      assert.equal(ruleIds.has("owasp-a01-path-traversal-sink"), true);
+      assert.equal(ruleIds.has("owasp-a02-insecure-randomness"), true);
+      assert.equal(ruleIds.has("owasp-a02-weak-cipher"), true);
+      assert.equal(ruleIds.has("owasp-a05-insecure-cookie"), true);
+      assert.equal(ruleIds.has("owasp-a05-xxe-external-entities"), true);
+      assert.equal(ruleIds.has("owasp-a07-jwt-none-or-unverified"), true);
+      assert.equal(ruleIds.has("owasp-a08-prototype-pollution"), true);
+      assert.equal(ruleIds.has("owasp-a10-ssrf-sink"), true);
+      for (const finding of outcome.report.findings) {
+        assert.ok(finding.hint.trim().length > 0);
+        assert.ok((finding.codeSnippet ?? "").trim().length > 0);
+      }
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  void it("recommends defensive cybersecurity-and-appsec playbook rules for session hijacking, CSRF, SSRF, and threat modeling", async () => {
+    const repository = new MarkdownKnowledgeRepository([path.join(PACKAGE_ROOT, "knowledge")]);
+    const tool = new RecommendPatternTool(repository, new ManifestProjectStackDetector());
+
+    const sessionRes = await tool.execute({
+      taskOrSmell: "session hijacking cookie httponly samesite csrf token fixation",
+    });
+    assert.match(sessionRes.content[0]?.text ?? "", /`cybersecurity-and-appsec`/);
+
+    const ssrfRes = await tool.execute({
+      taskOrSmell: "ssrf cloud metadata 169.254.169.254 xxe prototype pollution",
+    });
+    assert.match(ssrfRes.content[0]?.text ?? "", /`cybersecurity-and-appsec`/);
+
+    const threatRes = await tool.execute({
+      taskOrSmell: "cia triad reconnaissance footprinting rate limiting brute force audit log",
+    });
+    assert.match(threatRes.content[0]?.text ?? "", /`cybersecurity-and-appsec`/);
   });
 
   void it("dogfoods xim own src/ directory with PASSED Quality Gate and A Security/Reliability ratings", async () => {
