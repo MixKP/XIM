@@ -22,9 +22,11 @@ const buildTechSelectOptionsHtml = (): string => {
     .join("");
 };
 
-const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
+const buildStudioHtmlPage = (diagramRelativeLabel: string, cspNonce?: string): string => {
   const safeLabel = escapeHtml(diagramRelativeLabel);
   const techOptionsHtml = buildTechSelectOptionsHtml();
+  const nonceAttr =
+    cspNonce !== undefined && cspNonce.length > 0 ? ` nonce="${escapeHtml(cspNonce)}"` : "";
   const libraryEntriesJson = JSON.stringify(
     drawioXmlRendererService.buildDrawioCustomLibraryEntries(),
   ).replace(/<\//g, "<\\/");
@@ -35,34 +37,42 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>xim arch — ${safeLabel}</title>
-  <style>
+  <style${nonceAttr}>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: 100%; width: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #f8fafc; }
-    .topbar { height: 52px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #1e293b; border-bottom: 1px solid #334155; }
+    .topbar { min-height: 52px; padding: 6px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #1e293b; border-bottom: 1px solid #334155; flex-wrap: wrap; }
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; min-width: 0; }
+    .file-path { color: #94a3b8; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 280px; }
     .badge { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: #0f766e; color: #ecfdf5; font-weight: 500; white-space: nowrap; }
-    .badge.saving { background: #b45309; }
-    .badge.error { background: #b91c1c; }
-    .actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+    .badge.saving { background: #1d4ed8; color: #eff6ff; }
+    .badge.warning { background: #b45309; color: #fffbeb; }
+    .badge.error { background: #b91c1c; color: #fef2f2; }
+    .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     select { border: 1px solid #475569; background: #0f172a; color: #f8fafc; padding: 5px 8px; border-radius: 6px; font-size: 13px; }
-    button, a.btn { border: 1px solid #475569; background: #334155; color: #f8fafc; padding: 6px 11px; border-radius: 6px; font-size: 13px; cursor: pointer; font-weight: 500; text-decoration: none; white-space: nowrap; }
+    button, a.btn { border: 1px solid #475569; background: #334155; color: #f8fafc; padding: 6px 11px; border-radius: 6px; font-size: 13px; cursor: pointer; font-weight: 500; text-decoration: none; white-space: nowrap; transition: background 120ms ease; }
     button:hover, a.btn:hover { background: #475569; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    select:focus-visible, button:focus-visible, a.btn:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
     button.primary { background: #2563eb; border-color: #3b82f6; }
     button.primary:hover { background: #1d4ed8; }
     button.accent { background: #0284c7; border-color: #38bdf8; }
     button.accent:hover { background: #0369a1; }
-    #offlineHint { display: none; background: #78350f; color: #fef3c7; padding: 8px 16px; font-size: 13px; border-bottom: 1px solid #b45309; }
+    #offlineHint { display: none; background: #78350f; color: #fef3c7; padding: 8px 16px; font-size: 13px; border-bottom: 1px solid #b45309; align-items: center; justify-content: space-between; gap: 12px; }
     #diagramFrame { width: 100%; height: calc(100vh - 52px); border: 0; display: block; background: #ffffff; }
     #doneBanner { display: none; height: calc(100vh - 52px); align-items: center; justify-content: center; flex-direction: column; gap: 12px; text-align: center; padding: 24px; }
+    .done-copy { color: #94a3b8; max-width: 520px; line-height: 1.5; }
     #fileInput { display: none; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
   </style>
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
       <span>xim arch</span>
-      <code style="color:#94a3b8;font-size:12px;">${safeLabel}</code>
-      <span id="statusBadge" class="badge">Loading draw.io...</span>
+      <code class="file-path">${safeLabel}</code>
+      <span id="statusBadge" class="badge" role="status" aria-live="polite">Loading draw.io...</span>
     </div>
     <div class="actions">
       <select id="techSelect" aria-label="Select technology stack logo">${techOptionsHtml}</select>
@@ -74,21 +84,27 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
       <button id="finishBtn" class="primary" type="button">Approve &amp; Finish</button>
     </div>
   </header>
-  <div id="offlineHint">
-    Unable to reach <code>embed.diagrams.net</code>. Your diagram at <code>${safeLabel}</code> already embeds self-contained SVG tech icons and can be opened offline in draw.io Desktop or the VS Code Draw.io extension.
+  <div id="offlineHint" role="alert">
+    <span>Unable to reach <code>embed.diagrams.net</code>. Your diagram at <code>${safeLabel}</code> already embeds self-contained SVG tech icons and can be opened offline in draw.io Desktop or the VS Code Draw.io extension.</span>
+    <button id="retryLoadBtn" type="button">Retry</button>
   </div>
-  <iframe id="diagramFrame" src="${DRAWIO_EMBED_URL}"></iframe>
+  <iframe id="diagramFrame" title="draw.io Architecture Diagram Editor" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-downloads allow-popups allow-modals allow-forms" src="${DRAWIO_EMBED_URL}"></iframe>
   <div id="doneBanner">
     <h2>Architecture Saved</h2>
-    <p style="color:#94a3b8;">Your changes were synced to <code>${safeLabel}</code>. You can close this tab and return to your terminal or AI assistant.</p>
+    <p class="done-copy">Your changes were synced to <code>${safeLabel}</code>. You can close this tab and return to your terminal or AI assistant.</p>
   </div>
-  <script>
+  <script${nonceAttr}>
     const frame = document.getElementById("diagramFrame");
     const statusBadge = document.getElementById("statusBadge");
     const fileInput = document.getElementById("fileInput");
     const doneBanner = document.getElementById("doneBanner");
     const offlineHint = document.getElementById("offlineHint");
     const techSelect = document.getElementById("techSelect");
+    const addTechBtn = document.getElementById("addTechBtn");
+    const importBtn = document.getElementById("importBtn");
+    const reloadBtn = document.getElementById("reloadBtn");
+    const finishBtn = document.getElementById("finishBtn");
+    const retryLoadBtn = document.getElementById("retryLoadBtn");
     const ximLibraryItems = ${libraryEntriesJson};
     let currentXml = "";
     let isClosed = false;
@@ -96,7 +112,7 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
 
     const offlineTimer = setTimeout(() => {
       if (!isEditorReady) {
-        offlineHint.style.display = "block";
+        offlineHint.style.display = "flex";
         setStatus("Offline mode", "error");
       }
     }, 10000);
@@ -104,6 +120,14 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
     function setStatus(text, variant) {
       statusBadge.textContent = text;
       statusBadge.className = variant ? "badge " + variant : "badge";
+    }
+
+    function setControlsBusy(isBusy) {
+      addTechBtn.disabled = isBusy;
+      importBtn.disabled = isBusy;
+      reloadBtn.disabled = isBusy;
+      finishBtn.disabled = isBusy;
+      techSelect.disabled = isBusy;
     }
 
     function sendEditorConfig() {
@@ -136,16 +160,25 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
     }
 
     async function loadFromDisk() {
-      const response = await fetch("/api/diagram");
-      const data = await response.json();
-      currentXml = data.xml || "";
-      frame.contentWindow.postMessage(JSON.stringify({
-        action: "load",
-        autosave: 1,
-        title: data.title || "architecture.drawio",
-        xml: currentXml
-      }), "${DRAWIO_EMBED_ORIGIN}");
-      setStatus("Synced with disk", "");
+      setControlsBusy(true);
+      try {
+        const response = await fetch("/api/diagram");
+        if (!response.ok) {
+          setStatus("Load failed", "error");
+          return;
+        }
+        const data = await response.json();
+        currentXml = data.xml || "";
+        frame.contentWindow.postMessage(JSON.stringify({
+          action: "load",
+          autosave: 1,
+          title: data.title || "architecture.drawio",
+          xml: currentXml
+        }), "${DRAWIO_EMBED_ORIGIN}");
+        setStatus("Synced with disk", "");
+      } finally {
+        setControlsBusy(false);
+      }
     }
 
     async function saveToDisk(xml) {
@@ -161,7 +194,9 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
         return false;
       }
       const data = await response.json();
-      setStatus("Saved (" + data.nodeCount + " nodes, " + data.edgeCount + " edges)", "");
+      const hasWarnings = typeof data.warningCount === "number" && data.warningCount > 0;
+      const summaryLabel = "Saved (" + data.nodeCount + " nodes, " + data.edgeCount + " edges" + (hasWarnings ? " • " + data.warningCount + " warning(s)" : "") + ")";
+      setStatus(summaryLabel, hasWarnings ? "warning" : "");
       frame.contentWindow.postMessage(JSON.stringify({
         action: "status",
         message: "Saved to disk",
@@ -173,6 +208,7 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
     async function finishSession() {
       if (isClosed) return;
       isClosed = true;
+      setControlsBusy(true);
       await fetch("/api/close", { method: "POST" }).catch(() => undefined);
       frame.style.display = "none";
       offlineHint.style.display = "none";
@@ -182,6 +218,7 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
 
     window.addEventListener("message", async (event) => {
       if (event.origin !== "${DRAWIO_EMBED_ORIGIN}") return;
+      if (event.source !== frame.contentWindow) return;
       if (typeof event.data !== "string") return;
       let message;
       try {
@@ -211,53 +248,70 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
       }
     });
 
-    document.getElementById("addTechBtn").addEventListener("click", async () => {
+    addTechBtn.addEventListener("click", async () => {
       const selectedTech = techSelect.value;
       if (!selectedTech) return;
+      setControlsBusy(true);
       setStatus("Adding " + selectedTech + "...", "saving");
-      const response = await fetch("/api/nodes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tech: selectedTech })
-      });
-      if (!response.ok) {
-        setStatus("Add failed", "error");
-        return;
+      try {
+        const response = await fetch("/api/nodes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tech: selectedTech })
+        });
+        if (!response.ok) {
+          setStatus("Add failed", "error");
+          return;
+        }
+        const data = await response.json();
+        currentXml = data.xml || currentXml;
+        frame.contentWindow.postMessage(JSON.stringify({
+          action: "load",
+          autosave: 1,
+          xml: currentXml
+        }), "${DRAWIO_EMBED_ORIGIN}");
+        const hasWarnings = typeof data.warningCount === "number" && data.warningCount > 0;
+        setStatus("Added (" + data.nodeCount + " nodes" + (hasWarnings ? " • " + data.warningCount + " warning(s)" : "") + ")", hasWarnings ? "warning" : "");
+      } finally {
+        setControlsBusy(false);
       }
-      const data = await response.json();
-      currentXml = data.xml || currentXml;
-      frame.contentWindow.postMessage(JSON.stringify({
-        action: "load",
-        autosave: 1,
-        xml: currentXml
-      }), "${DRAWIO_EMBED_ORIGIN}");
-      setStatus("Added (" + data.nodeCount + " nodes)", "");
     });
 
-    document.getElementById("reloadBtn").addEventListener("click", () => {
+    reloadBtn.addEventListener("click", () => {
       void loadFromDisk();
     });
 
-    document.getElementById("importBtn").addEventListener("click", () => {
+    retryLoadBtn.addEventListener("click", () => {
+      offlineHint.style.display = "none";
+      setStatus("Retrying draw.io...", "saving");
+      frame.src = "${DRAWIO_EMBED_URL}";
+    });
+
+    importBtn.addEventListener("click", () => {
       fileInput.click();
     });
 
     fileInput.addEventListener("change", async () => {
       const selected = fileInput.files && fileInput.files[0];
       if (!selected) return;
-      const importedXml = await selected.text();
-      const didSave = await saveToDisk(importedXml);
-      if (didSave) {
-        frame.contentWindow.postMessage(JSON.stringify({
-          action: "load",
-          autosave: 1,
-          title: selected.name,
-          xml: importedXml
-        }), "${DRAWIO_EMBED_ORIGIN}");
+      setControlsBusy(true);
+      try {
+        const importedXml = await selected.text();
+        const didSave = await saveToDisk(importedXml);
+        if (didSave) {
+          frame.contentWindow.postMessage(JSON.stringify({
+            action: "load",
+            autosave: 1,
+            title: selected.name,
+            xml: importedXml
+          }), "${DRAWIO_EMBED_ORIGIN}");
+        }
+      } finally {
+        setControlsBusy(false);
       }
     });
 
-    document.getElementById("finishBtn").addEventListener("click", () => {
+    finishBtn.addEventListener("click", () => {
       void finishSession();
     });
   </script>
@@ -267,8 +321,8 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string): string => {
 };
 
 class ArchitectureStudioPageService {
-  public buildStudioHtmlPage(diagramRelativeLabel: string): string {
-    return buildStudioHtmlPage(diagramRelativeLabel);
+  public buildStudioHtmlPage(diagramRelativeLabel: string, cspNonce?: string): string {
+    return buildStudioHtmlPage(diagramRelativeLabel, cspNonce);
   }
 }
 

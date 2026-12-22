@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import path from "node:path";
 import { architectureAuditService } from "../../domain/class/architecture-audit-service.js";
@@ -15,13 +16,97 @@ import { filesystemPathService } from "./filesystem-path-service.js";
 import { architectureStudioPageService } from "./architecture-studio-page-service.js";
 
 const LOOPBACK_HOST = "127.0.0.1";
+const ALLOWED_FETCH_SITES: ReadonlySet<string> = new Set(["same-origin", "none"]);
 
 interface StudioRequestContext {
   readonly diagramFilePath: string;
-  readonly htmlPage: string;
+  readonly displayLabel: string;
+  readonly expectedHost: string;
   readonly studioUrl: string;
   readonly closeServer: () => Promise<void>;
 }
+
+type StudioSecurityCheckOutcome =
+  | { readonly isAllowed: true }
+  | { readonly isAllowed: false; readonly statusCode: number; readonly errorMessage: string };
+
+const buildStudioCspHeader = (cspNonce: string): string => {
+  return [
+    "default-src 'none'",
+    `script-src 'nonce-${cspNonce}'`,
+    `style-src 'nonce-${cspNonce}'`,
+    "connect-src 'self'",
+    "img-src 'self' data:",
+    "frame-src https://embed.diagrams.net",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+  ].join("; ");
+};
+
+const isAllowedMutationOrigin = (request: IncomingMessage, studioUrl: string): boolean => {
+  const originHeader = request.headers.origin;
+  if (originHeader !== undefined && originHeader !== studioUrl) {
+    return false;
+  }
+  const refererHeader = request.headers.referer;
+  if (
+    refererHeader !== undefined &&
+    refererHeader !== studioUrl &&
+    !refererHeader.startsWith(`${studioUrl}/`)
+  ) {
+    return false;
+  }
+  return true;
+};
+
+const validateStudioRequestSecurity = (
+  request: IncomingMessage,
+  context: StudioRequestContext,
+): StudioSecurityCheckOutcome => {
+  if (request.headers.host !== context.expectedHost) {
+    return { isAllowed: false, statusCode: 403, errorMessage: "Forbidden host header." };
+  }
+
+  const secFetchSite = request.headers["sec-fetch-site"];
+  if (typeof secFetchSite === "string" && !ALLOWED_FETCH_SITES.has(secFetchSite)) {
+    return {
+      isAllowed: false,
+      statusCode: 403,
+      errorMessage: "Forbidden cross-site studio request.",
+    };
+  }
+
+  const method = request.method ?? "GET";
+  if (
+    (method === "PUT" || method === "POST") &&
+    !isAllowedMutationOrigin(request, context.studioUrl)
+  ) {
+    return {
+      isAllowed: false,
+      statusCode: 403,
+      errorMessage: "Forbidden cross-origin studio mutation.",
+    };
+  }
+
+  const requestUrl = request.url ?? "/";
+  const isJsonMutationEndpoint =
+    (method === "PUT" && requestUrl === "/api/diagram") ||
+    (method === "POST" && requestUrl === "/api/nodes");
+  if (isJsonMutationEndpoint) {
+    const contentType = request.headers["content-type"] ?? "";
+    if (!contentType.toLowerCase().startsWith("application/json")) {
+      return {
+        isAllowed: false,
+        statusCode: 415,
+        errorMessage: "Expected Content-Type 'application/json'.",
+      };
+    }
+  }
+
+  return { isAllowed: true };
+};
 
 export class HttpArchitectureStudioLauncher implements ArchitectureStudioLauncher {
   private readonly repository: ArchitectureRepository;
@@ -55,7 +140,6 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
       relativeLabel.length > 0 && !relativeLabel.startsWith("..")
         ? relativeLabel
         : path.basename(diagramFilePath);
-    const htmlPage = architectureStudioPageService.buildStudioHtmlPage(displayLabel);
 
     let resolveClosed: (() => void) | null = null;
     const closedPromise = new Promise<void>((resolve) => {
@@ -85,10 +169,12 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
     };
 
     let studioUrl = "";
+    let expectedHost = "";
     httpServer = createServer((req, res) => {
       void this.handleRequest(req, res, {
         diagramFilePath,
-        htmlPage,
+        displayLabel,
+        expectedHost,
         studioUrl,
         closeServer,
       });
@@ -105,7 +191,8 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
     const addressInfo = httpServer.address();
     const boundPort =
       addressInfo !== null && typeof addressInfo !== "string" ? addressInfo.port : listenPort;
-    studioUrl = `http://${LOOPBACK_HOST}:${boundPort}`;
+    expectedHost = `${LOOPBACK_HOST}:${boundPort}`;
+    studioUrl = `http://${expectedHost}`;
 
     this.activeCloseHandler = closeServer;
 
@@ -131,25 +218,34 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
     response: ServerResponse,
     context: StudioRequestContext,
   ): Promise<void> {
+    const securityCheck = validateStudioRequestSecurity(request, context);
+    if (!securityCheck.isAllowed) {
+      httpJsonService.sendJsonResponse(response, securityCheck.statusCode, {
+        error: securityCheck.errorMessage,
+      });
+      return;
+    }
+
     const requestUrl = request.url ?? "/";
     const method = request.method ?? "GET";
 
-    if (method === "PUT" || method === "POST") {
-      const originHeader = request.headers.origin;
-      if (originHeader !== undefined && originHeader !== context.studioUrl) {
-        httpJsonService.sendJsonResponse(response, 403, {
-          error: "Forbidden cross-origin studio mutation.",
-        });
-        return;
-      }
-    }
-
     if (method === "GET" && (requestUrl === "/" || requestUrl.startsWith("/?"))) {
+      const cspNonce = randomBytes(16).toString("base64");
+      const htmlPage = architectureStudioPageService.buildStudioHtmlPage(
+        context.displayLabel,
+        cspNonce,
+      );
       response.writeHead(200, {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-store",
+        "Content-Security-Policy": buildStudioCspHeader(cspNonce),
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Cross-Origin-Resource-Policy": "same-origin",
       });
-      response.end(context.htmlPage);
+      response.end(htmlPage);
       return;
     }
 
@@ -157,7 +253,10 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
       response.writeHead(200, {
         "Content-Type": "application/xml; charset=utf-8",
         "Cache-Control": "no-store",
-        "Access-Control-Allow-Origin": "*",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+        "Cross-Origin-Resource-Policy": "same-origin",
       });
       response.end(drawioXmlRendererService.renderDrawioCustomLibraryXml());
       return;
@@ -168,7 +267,7 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
       httpJsonService.sendJsonResponse(response, 200, {
         xml,
         title: path.basename(context.diagramFilePath),
-        filePath: context.diagramFilePath,
+        displayPath: context.displayLabel,
       });
       return;
     }
