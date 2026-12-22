@@ -415,7 +415,16 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       );
       await writeFile(
         path.join(tempDir, "k8s-pod.yaml"),
-        ["securityContext:", "  privileged: true", ""].join("\n"),
+        [
+          "spec:",
+          "  hostNetwork: true",
+          "  containers:",
+          "    - securityContext:",
+          "        privileged: true",
+          "      volumeMounts:",
+          "        - mountPath: /var/run/docker.sock",
+          "",
+        ].join("\n"),
         "utf8",
       );
       await writeFile(
@@ -429,6 +438,9 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
           "export const graphqlCfg = { introspection: true, graphiql: true };",
           'export const saveAuth = (jwt: string): void => { localStorage.setItem("accessToken", jwt); };',
           'export const openStream = (): WebSocket => new WebSocket("ws://stream.example.com/live");',
+          "export const cspHeader = \"default-src 'self'; script-src 'self' 'unsafe-inline'\";",
+          'export const oauthUrl = "https://idp.example.com/authorize?response_type=token&client_id=web";',
+          'export const mongoFilter = (expr: string): Record<string, string> => ({ "$where": expr });',
           "",
         ].join("\n"),
         "utf8",
@@ -457,6 +469,8 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       assert.equal(ruleIds.has("owasp-02-2025-container-root-or-privileged"), true);
       assert.equal(ruleIds.has("owasp-02-2025-ci-excessive-permissions"), true);
       assert.equal(ruleIds.has("owasp-02-2025-graphql-introspection-enabled"), true);
+      assert.equal(ruleIds.has("owasp-02-2025-csp-unsafe-script"), true);
+      assert.equal(ruleIds.has("owasp-02-2025-docker-socket-or-host-namespace"), true);
       assert.equal(ruleIds.has("owasp-03-2025-remote-script-pipe"), true);
       assert.equal(ruleIds.has("owasp-03-2025-unpinned-supply-chain"), true);
       assert.equal(ruleIds.has("owasp-03-2025-unpinned-container-image"), true);
@@ -464,9 +478,11 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       assert.equal(ruleIds.has("owasp-04-2025-weak-cipher"), true);
       assert.equal(ruleIds.has("owasp-04-2025-cleartext-websocket"), true);
       assert.equal(ruleIds.has("owasp-05-2025-ci-expression-injection"), true);
+      assert.equal(ruleIds.has("owasp-05-2025-nosql-where-injection"), true);
       assert.equal(ruleIds.has("owasp-06-2025-insecure-design-control"), true);
       assert.equal(ruleIds.has("owasp-07-2025-jwt-none-or-unverified"), true);
       assert.equal(ruleIds.has("owasp-07-2025-browser-storage-secret"), true);
+      assert.equal(ruleIds.has("owasp-07-2025-oauth-implicit-grant"), true);
       assert.equal(ruleIds.has("owasp-08-2025-prototype-pollution"), true);
       assert.equal(ruleIds.has("owasp-09-2025-sensitive-data-logged"), true);
       assert.equal(ruleIds.has("owasp-10-2025-mishandled-exception"), true);
@@ -538,6 +554,16 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       taskOrSmell: "wstg web security testing guide wstg-clnt postmessage wstg-apit graphql",
     });
     assert.match(wstgRes.content[0]?.text ?? "", /`owasp-wstg-testing-guide`/);
+
+    const promptInjectionRes = await tool.execute({
+      taskOrSmell: "llm prompt injection ai agent memory poisoning denial of wallet",
+    });
+    assert.match(promptInjectionRes.content[0]?.text ?? "", /`owasp-cheat-sheet-series`/);
+
+    const oauthPkceRes = await tool.execute({
+      taskOrSmell: "oauth2 pkce implicit grant response_type token",
+    });
+    assert.match(oauthPkceRes.content[0]?.text ?? "", /`owasp-cheat-sheet-series`/);
   });
 
   void it("dogfoods xim own src/ directory with PASSED Quality Gate and A Security/Reliability ratings", async () => {

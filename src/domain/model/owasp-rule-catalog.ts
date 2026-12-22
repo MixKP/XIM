@@ -238,6 +238,28 @@ export const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
   },
   {
     ...createRuleMetadata(
+      "owasp-02-2025",
+      "csp-unsafe-script",
+      "high",
+      "Content-Security-Policy permits 'unsafe-inline' or 'unsafe-eval' script execution (OWASP CSP Cheat Sheet).",
+      "Replace 'unsafe-inline' and 'unsafe-eval' in script-src/default-src with per-request cryptographic nonces or SHA-256/SHA-384 script hashes.",
+    ),
+    pattern: /(?:[s]cript-src|[d]efault-src)\b[^;\n"]{0,160}'unsafe-(?:inline|eval)'/i,
+    shouldMatchCodeOnly: false,
+  },
+  {
+    ...createRuleMetadata(
+      "owasp-02-2025",
+      "docker-socket-or-host-namespace",
+      "critical",
+      "Container manifest mounts the Docker daemon socket or shares host network/PID/IPC namespaces (OWASP Docker/K8s Cheat Sheet).",
+      "Never mount the host Docker daemon socket into workloads and keep hostNetwork, hostPID, and hostIPC disabled to preserve container isolation.",
+    ),
+    pattern: /(?:\/var\/run\/[d]ocker\.sock\b|^\s*host(?:Network|PID|IPC)\s*:\s*true\b)/,
+    shouldMatchCodeOnly: false,
+  },
+  {
+    ...createRuleMetadata(
       "owasp-03-2025",
       "remote-script-pipe",
       "critical",
@@ -401,6 +423,17 @@ export const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
   },
   {
     ...createRuleMetadata(
+      "owasp-05-2025",
+      "nosql-where-injection",
+      "critical",
+      "MongoDB '$where' operator executes server-side JavaScript and risks NoSQL code injection (OWASP Injection Cheat Sheet).",
+      "Replace '$where' JavaScript predicates with typed standard query operators ($eq, $in, $gt) and validate input types so objects cannot be injected.",
+    ),
+    pattern: /(?:["']\$[w]here["']|\b\$[w]here)\s*:/,
+    shouldMatchCodeOnly: false,
+  },
+  {
+    ...createRuleMetadata(
       "owasp-06-2025",
       "insecure-design-control",
       "high",
@@ -433,6 +466,18 @@ export const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
     ),
     pattern:
       /\b(?:local|session)Storage\.[s]etItem\s*\(\s*["'][A-Za-z0-9_.-]*(?:token|jwt|secret|password|api[_-]?key)[A-Za-z0-9_.-]*["']/i,
+    shouldMatchCodeOnly: false,
+  },
+  {
+    ...createRuleMetadata(
+      "owasp-07-2025",
+      "oauth-implicit-grant",
+      "high",
+      "Deprecated OAuth 2.0 Implicit Grant exposes access tokens in URL fragments (OWASP OAuth2 Cheat Sheet).",
+      "Switch to OAuth 2.0 / 2.1 Authorization Code flow with PKCE (authorization code + S256 code challenge).",
+    ),
+    pattern:
+      /(?:[r]esponse_type\s*=\s*token(?:&|["'\s]|$)|\b[r]esponse_?[t]ype\s*:\s*["']token["'])/i,
     shouldMatchCodeOnly: false,
   },
   {
