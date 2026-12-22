@@ -300,18 +300,20 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
       `Expected resolved zod >= 4.6.6 (GHSA-mrhx-c7xc-m3w5), got '${zodVersion}'`,
     );
 
-    const katexPkg = packages["node_modules/katex"];
-    assert.ok(filesystemPathService.isPlainRecord(katexPkg));
-    const katexVersion = typeof katexPkg["version"] === "string" ? katexPkg["version"] : "";
-    assert.equal(
-      compareSemverAtLeast(katexVersion, 0, 19, 1),
-      true,
-      `Expected resolved katex >= 0.19.1 (0.18.11 deprecated upstream), got '${katexVersion}'`,
+    const manifestDependencies = parsedManifest["dependencies"];
+    assert.ok(filesystemPathService.isPlainRecord(manifestDependencies));
+    assert.deepEqual(
+      Object.keys(manifestDependencies).sort((left, right) => left.localeCompare(right)),
+      ["@modelcontextprotocol/sdk", "zod"],
     );
+
+    assert.equal(packages["node_modules/markdownlint"], undefined);
+    assert.equal(packages["node_modules/micromark-extension-math"], undefined);
+    assert.equal(packages["node_modules/katex"], undefined);
 
     const manifestOverrides = parsedManifest["overrides"];
     assert.ok(filesystemPathService.isPlainRecord(manifestOverrides));
-    assert.equal(manifestOverrides["katex"], "^0.19.1");
+    assert.equal(manifestOverrides["katex"], undefined);
     const requiredSocketOverrides: readonly string[] = [
       "es-define-property",
       "function-bind",
