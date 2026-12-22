@@ -29,27 +29,32 @@ export class ScanCommand implements CliCommand {
   }
 
   public async execute(args: readonly string[]): Promise<number> {
-    try {
-      const options = ScanOptions.fromArgs(args);
-      const report = await this.scanner.scan({
-        rootPath: options.getTargetCwd() ?? process.cwd(),
-        targetPaths: options.getTargetPaths(),
-        shouldIncludeTests: options.getShouldIncludeTests(),
-        shouldFailOnMedium: options.getShouldFailOnMedium(),
-      });
-
-      const formatted = codeScanReportService.formatReport(report);
-      if (report.summary.qualityGate === "FAILED") {
-        process.stderr.write(`${formatted}\n`);
-        return 1;
-      }
-
-      process.stdout.write(`${formatted}\n`);
-      return 0;
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      process.stderr.write(`error: ${message}\n`);
+    const parsed = ScanOptions.tryFromArgs(args);
+    if (!parsed.ok) {
+      process.stderr.write(`${codeScanReportService.formatFailure(parsed.failure)}\n`);
       return 1;
     }
+
+    const options = parsed.options;
+    const outcome = await this.scanner.scan({
+      rootPath: options.getTargetCwd() ?? process.cwd(),
+      targetPaths: options.getTargetPaths(),
+      shouldIncludeTests: options.getShouldIncludeTests(),
+      shouldFailOnMedium: options.getShouldFailOnMedium(),
+    });
+
+    if (outcome.status === "failed") {
+      process.stderr.write(`${codeScanReportService.formatFailure(outcome)}\n`);
+      return 1;
+    }
+
+    const formatted = codeScanReportService.formatReport(outcome.report);
+    if (outcome.report.summary.qualityGate === "FAILED") {
+      process.stderr.write(`${formatted}\n`);
+      return 1;
+    }
+
+    process.stdout.write(`${formatted}\n`);
+    return 0;
   }
 }

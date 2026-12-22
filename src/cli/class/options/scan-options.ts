@@ -1,5 +1,10 @@
+import type { CodeScanFailure } from "../../../domain/model/code-scan.js";
 import type { CliArgScanner } from "../cli-arg-scanner.js";
 import { BaseCliOptions } from "./base-cli-options.js";
+
+export type ScanOptionsParseOutcome =
+  | { readonly ok: true; readonly options: ScanOptions }
+  | { readonly ok: false; readonly failure: CodeScanFailure };
 
 export class ScanOptions extends BaseCliOptions {
   private targetCwd: string | undefined;
@@ -14,6 +19,54 @@ export class ScanOptions extends BaseCliOptions {
 
   public static fromArgs(args: readonly string[]): ScanOptions {
     return new ScanOptions(args);
+  }
+
+  public static tryFromArgs(args: readonly string[]): ScanOptionsParseOutcome {
+    const options = new ScanOptions([]);
+    for (let idx = 0; idx < args.length; idx += 1) {
+      const token = args[idx] ?? "";
+      if (token === "--cwd") {
+        const nextValue = args[idx + 1];
+        if (nextValue === undefined || nextValue.trim().length === 0 || nextValue.startsWith("-")) {
+          return {
+            ok: false,
+            failure: {
+              status: "failed",
+              code: "invalid-option",
+              location: "CLI option '--cwd'",
+              reason: "Option '--cwd' requires a directory path value.",
+              hint: "Provide a directory path after '--cwd', e.g. 'xim scan --cwd ./my-app'.",
+            },
+          };
+        }
+        options.setTargetCwd(nextValue);
+        idx += 1;
+        continue;
+      }
+      if (token === "--include-tests") {
+        options.setShouldIncludeTests(true);
+        continue;
+      }
+      if (token === "--strict") {
+        options.setShouldFailOnMedium(true);
+        continue;
+      }
+      if (!token.startsWith("-")) {
+        options.setTargetPaths([...options.getTargetPaths(), token]);
+        continue;
+      }
+      return {
+        ok: false,
+        failure: {
+          status: "failed",
+          code: "invalid-option",
+          location: `CLI argument '${token}'`,
+          reason: `Unknown option '${token}' for 'xim scan'.`,
+          hint: "Use supported options (--cwd <dir>, --include-tests, --strict) or run 'xim help scan'.",
+        },
+      };
+    }
+    return { ok: true, options };
   }
 
   public getTargetCwd(): string | undefined {

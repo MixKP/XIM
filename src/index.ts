@@ -137,10 +137,15 @@ export { owaspRuleService } from "./domain/class/owasp-rule-service.js";
 export { sonarSmellService } from "./domain/class/sonar-smell-service.js";
 export type { WorkspaceCodeScanner } from "./domain/interface/workspace-code-scanner.js";
 export type {
+  CodeScanCompleted,
+  CodeScanFailure,
+  CodeScanFailureCode,
   CodeScanFinding,
+  CodeScanOutcome,
   CodeScanReport,
   CodeScanRequest,
   CodeScanSummary,
+  LexicalToken,
   QualityGateStatus,
   ScanIssueCategory,
   ScanIssueSeverity,

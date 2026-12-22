@@ -1,5 +1,5 @@
-import type { CodeScanReport, CodeScanRequest } from "../model/code-scan.js";
+import type { CodeScanOutcome, CodeScanRequest } from "../model/code-scan.js";
 
 export interface WorkspaceCodeScanner {
-  scan(request: CodeScanRequest): Promise<CodeScanReport>;
+  scan(request: CodeScanRequest): Promise<CodeScanOutcome>;
 }

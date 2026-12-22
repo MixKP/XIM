@@ -7,6 +7,7 @@ interface OwaspLineRule {
   readonly owaspCategory: string;
   readonly pattern: RegExp;
   readonly message: string;
+  readonly hint: string;
   readonly shouldMatchCodeOnly: boolean;
 }
 
@@ -27,7 +28,8 @@ const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
     owaspCategory: "A02:2021-Cryptographic Failures",
     pattern:
       /(?:createHash\s*\(\s*["'](?:md5|sha1)["']\s*\)|hashlib\.(?:md5|sha1)\s*\(|MessageDigest\.getInstance\s*\(\s*["'](?:MD5|SHA-1)["']\s*\))/i,
-    message: "Weak hash algorithm (MD5/SHA-1) detected; use SHA-256+ or Argon2/scrypt for secrets.",
+    message: "Weak hash algorithm (MD5/SHA-1) detected.",
+    hint: "Replace MD5/SHA-1 with SHA-256+ for digests or Argon2id/scrypt for password hashing.",
     shouldMatchCodeOnly: false,
   },
   {
@@ -36,7 +38,8 @@ const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
     owaspCategory: "A02:2021-Cryptographic Failures",
     pattern:
       /(?:\brejectUnauthorized\s*:\s*false\b|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*["']0["']|\bverify\s*=\s*False\b|\bInsecureSkipVerify\s*:\s*true\b)/,
-    message: "TLS certificate verification disabled; enforce strict certificate validation.",
+    message: "TLS certificate verification is disabled.",
+    hint: "Remove the TLS bypass flag and configure trusted CA certificates instead.",
     shouldMatchCodeOnly: false,
   },
   {
@@ -45,8 +48,8 @@ const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
     owaspCategory: "A03:2021-Injection",
     pattern:
       /(?:`[^`]{0,160}\b(?:SELECT\s+[^`]{1,80}\s+FROM|INSERT\s+INTO|UPDATE\s+[A-Za-z_][\w.]*\s+SET|DELETE\s+FROM)\b[^`]{0,200}\$\{|\bf["'][^"']{0,160}\b(?:SELECT\s+[^"']{1,80}\s+FROM|INSERT\s+INTO|UPDATE\s+[A-Za-z_][\w.]*\s+SET|DELETE\s+FROM)\b[^"']{0,200}\{)/i,
-    message:
-      "Potential SQL injection via string interpolation; use parameterized queries or prepared statements.",
+    message: "Potential SQL injection via string interpolation.",
+    hint: "Bind user values with parameterized placeholders ($1, ?, :param) instead of string interpolation.",
     shouldMatchCodeOnly: false,
   },
   {
@@ -55,8 +58,8 @@ const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
     owaspCategory: "A03:2021-Injection",
     pattern:
       /(?:\bdangerouslySetInnerHTML\b|\bv-html\s*=|\[innerHTML\]\s*=|\.(?:innerHTML|outerHTML)\s*=|\bdocument\.write\s*\()/,
-    message:
-      "Unsafe HTML/DOM injection sink detected; use textContent or trusted framework escaping.",
+    message: "Unsafe HTML/DOM injection sink detected.",
+    hint: "Render plain text via textContent or escaped JSX/template bindings, or sanitize with a vetted HTML sanitizer.",
     shouldMatchCodeOnly: true,
   },
   {
@@ -64,8 +67,8 @@ const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
     severity: "critical",
     owaspCategory: "A03:2021-Injection",
     pattern: /(?:(?:^|[^.\w$])eval\s*\(|\bnew\s+Function\s*\(|\bshell\s*[:=]\s*(?:true|True)\b)/,
-    message:
-      "Dangerous dynamic code execution or shell-injection sink detected; use safe parameterized APIs.",
+    message: "Dangerous dynamic code execution or shell-injection sink detected.",
+    hint: "Replace eval/new Function with explicit parser/dispatch logic, and pass argument arrays to execFile without enabling shell mode.",
     shouldMatchCodeOnly: true,
   },
   {
@@ -73,7 +76,8 @@ const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
     severity: "critical",
     owaspCategory: "A03:2021-Injection",
     pattern: /(?:^|[^.\w$])exec(?:Sync)?\s*\(\s*`[^`]*\$\{/,
-    message: "Interpolated shell command in exec/execSync; use execFile with argument arrays.",
+    message: "Interpolated shell command in exec/execSync.",
+    hint: "Switch to execFile/execFileSync with a fixed executable name and an explicit string[] arguments array.",
     shouldMatchCodeOnly: false,
   },
   {
@@ -81,8 +85,8 @@ const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
     severity: "high",
     owaspCategory: "A03:2021-Injection",
     pattern: /\.replace\s*\(\s*\/[^/\n]*<\s*script\b/i,
-    message:
-      "Single-pass regex stripping of <script> tags is bypassable; use an HTML parser or strict escaping.",
+    message: "Single-pass regex stripping of <script> tags is bypassable.",
+    hint: "Escape HTML entities (&, <, >, \", ') or use a dedicated DOM/HTML sanitizer library instead of regex replacement.",
     shouldMatchCodeOnly: false,
   },
   {
@@ -90,7 +94,8 @@ const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
     severity: "critical",
     owaspCategory: "A08:2021-Software and Data Integrity Failures",
     pattern: /(?:\bpickle\.loads\s*\(|\bBinaryFormatter\b)/,
-    message: "Unsafe binary deserialization sink detected; use safe schema-validated JSON formats.",
+    message: "Unsafe binary deserialization sink detected.",
+    hint: "Serialize data with JSON or Protocol Buffers and validate payloads against an explicit schema.",
     shouldMatchCodeOnly: true,
   },
   {
@@ -98,8 +103,8 @@ const OWASP_LINE_RULES: readonly OwaspLineRule[] = [
     severity: "high",
     owaspCategory: "A08:2021-Software and Data Integrity Failures",
     pattern: /(?:\byaml\.load\s*\((?![^)\n]*(?:SafeLoader|Loader\s*=))|\bjwt\.decode\s*\()/,
-    message:
-      "Unsafe YAML loader or unverified JWT decode detected; use yaml.safe_load or jwt.verify.",
+    message: "Unsafe YAML loader or unverified JWT decode detected.",
+    hint: "Use yaml.safe_load() for YAML parsing and jwt.verify() with an explicit algorithm and key for JWTs.",
     shouldMatchCodeOnly: true,
   },
 ];
@@ -109,26 +114,9 @@ const CORS_WILDCARD_PATTERN =
 const CORS_CREDENTIALS_PATTERN =
   /(?:Access-Control-Allow-Credentials["']?\s*[:=,]\s*["']?true["']?|\bcredentials\s*:\s*true\b)/i;
 
-const consumeCommentOnly = (source: string, isPython: boolean): string => {
-  const output: string[] = [];
-  let cursor = 0;
-  while (cursor < source.length) {
-    const ch = source[cursor] ?? "";
-    const next = source[cursor + 1] ?? "";
-    if (ch === "'" || ch === '"' || (!isPython && ch === "`")) {
-      cursor = copyQuotedLiteral(source, cursor, ch, output);
-    } else if (isPython && ch === "#") {
-      cursor = skipLineComment(source, cursor, output);
-    } else if (!isPython && ch === "/" && next === "/") {
-      cursor = skipLineComment(source, cursor, output);
-    } else if (!isPython && ch === "/" && next === "*") {
-      cursor = skipBlockComment(source, cursor, output);
-    } else {
-      output.push(ch);
-      cursor += 1;
-    }
-  }
-  return output.join("");
+const trimSnippet = (rawLine: string): string => {
+  const trimmed = rawLine.trim();
+  return trimmed.length > 140 ? `${trimmed.slice(0, 137)}...` : trimmed;
 };
 
 const copyQuotedLiteral = (
@@ -178,32 +166,36 @@ const skipBlockComment = (source: string, startIndex: number, output: string[]):
   return cursor;
 };
 
-const canStartRegex = (source: string, slashIndex: number): boolean => {
-  let cursor = slashIndex - 1;
-  while (cursor >= 0 && (source[cursor] === " " || source[cursor] === "\t")) {
-    cursor -= 1;
-  }
-  if (cursor < 0 || source[cursor] === "\n") {
-    return true;
-  }
-  return REGEX_PRECEDER_CHARS.includes(source[cursor] ?? "");
-};
-
-const maskQuotedAndRegex = (commentStripped: string, isPython: boolean): string => {
+const consumeCommentOnly = (source: string, isPython: boolean): string => {
   const output: string[] = [];
   let cursor = 0;
-  while (cursor < commentStripped.length) {
-    const ch = commentStripped[cursor] ?? "";
+  while (cursor < source.length) {
+    const ch = source[cursor] ?? "";
+    const next = source[cursor + 1] ?? "";
     if (ch === "'" || ch === '"' || (!isPython && ch === "`")) {
-      cursor = blankDelimited(commentStripped, cursor, ch, output);
-    } else if (!isPython && ch === "/" && canStartRegex(commentStripped, cursor)) {
-      cursor = blankRegex(commentStripped, cursor, output);
+      cursor = copyQuotedLiteral(source, cursor, ch, output);
+    } else if (isPython && ch === "#") {
+      cursor = skipLineComment(source, cursor, output);
+    } else if (!isPython && ch === "/" && next === "/") {
+      cursor = skipLineComment(source, cursor, output);
+    } else if (!isPython && ch === "/" && next === "*") {
+      cursor = skipBlockComment(source, cursor, output);
     } else {
       output.push(ch);
       cursor += 1;
     }
   }
   return output.join("");
+};
+
+const canStartRegex = (source: string, slashIndex: number): boolean => {
+  let cursor = slashIndex - 1;
+  while (cursor >= 0 && (source[cursor] === " " || source[cursor] === "\t")) {
+    cursor -= 1;
+  }
+  return (
+    cursor < 0 || source[cursor] === "\n" || REGEX_PRECEDER_CHARS.includes(source[cursor] ?? "")
+  );
 };
 
 const blankDelimited = (
@@ -259,6 +251,23 @@ const blankRegex = (source: string, startIndex: number, output: string[]): numbe
   return cursor;
 };
 
+const maskQuotedAndRegex = (commentStripped: string, isPython: boolean): string => {
+  const output: string[] = [];
+  let cursor = 0;
+  while (cursor < commentStripped.length) {
+    const ch = commentStripped[cursor] ?? "";
+    if (ch === "'" || ch === '"' || (!isPython && ch === "`")) {
+      cursor = blankDelimited(commentStripped, cursor, ch, output);
+    } else if (!isPython && ch === "/" && canStartRegex(commentStripped, cursor)) {
+      cursor = blankRegex(commentStripped, cursor, output);
+    } else {
+      output.push(ch);
+      cursor += 1;
+    }
+  }
+  return output.join("");
+};
+
 const scanLineForRules = (
   filePath: string,
   lineNumber: number,
@@ -266,6 +275,7 @@ const scanLineForRules = (
   codeOnlyLine: string,
   findings: CodeScanFinding[],
 ): void => {
+  const snippet = trimSnippet(rawLine);
   if (HARDCODED_SECRET_PATTERNS.some((pattern) => pattern.test(rawLine))) {
     findings.push({
       ruleId: "owasp-a02-hardcoded-secret",
@@ -274,7 +284,9 @@ const scanLineForRules = (
       owaspCategory: "A02:2021-Cryptographic Failures",
       filePath,
       lineNumber,
-      message: "Hardcoded credential or private key detected; load from environment or vault.",
+      codeSnippet: "[redacted secret literal]",
+      message: "Hardcoded credential or private key detected.",
+      hint: "Revoke the exposed secret, move it to environment variables or a secret manager, and keep .env out of Git.",
     });
   }
 
@@ -288,7 +300,9 @@ const scanLineForRules = (
         owaspCategory: rule.owaspCategory,
         filePath,
         lineNumber,
+        codeSnippet: snippet,
         message: rule.message,
+        hint: rule.hint,
       });
     }
   }
@@ -306,6 +320,7 @@ class OwaspRuleService {
         owaspCategory: "A02:2021-Cryptographic Failures",
         filePath,
         message: `Secret or credential file '${filePath}' must never be stored in source control.`,
+        hint: "Remove the file from the repository, add its pattern to .gitignore, and rotate any exposed keys.",
       });
       return findings;
     }
@@ -317,6 +332,7 @@ class OwaspRuleService {
     const codeOnlyLines = codeOnly.split(/\r?\n/);
 
     let corsWildcardLine = -1;
+    let corsWildcardSnippet = "";
     let hasCorsCredentials = false;
 
     for (let idx = 0; idx < rawLines.length; idx += 1) {
@@ -324,6 +340,7 @@ class OwaspRuleService {
       const codeOnlyLine = codeOnlyLines[idx] ?? "";
       if (corsWildcardLine === -1 && CORS_WILDCARD_PATTERN.test(rawLine)) {
         corsWildcardLine = idx + 1;
+        corsWildcardSnippet = trimSnippet(rawLine);
       }
       if (CORS_CREDENTIALS_PATTERN.test(rawLine)) {
         hasCorsCredentials = true;
@@ -339,8 +356,9 @@ class OwaspRuleService {
         owaspCategory: "A01:2021-Broken Access Control",
         filePath,
         lineNumber: corsWildcardLine,
-        message:
-          "Wildcard CORS origin '*' combined with credentials allows cross-origin session theft.",
+        codeSnippet: corsWildcardSnippet,
+        message: "Wildcard CORS origin '*' combined with credentials allows cross-origin theft.",
+        hint: "Replace origin '*' with an explicit allowlist of trusted origins when credentials: true is enabled.",
       });
     }
 

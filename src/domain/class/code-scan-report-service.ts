@@ -1,4 +1,5 @@
 import type {
+  CodeScanFailure,
   CodeScanFinding,
   CodeScanReport,
   CodeScanSummary,
@@ -153,6 +154,15 @@ class CodeScanReportService {
     };
   }
 
+  public formatFailure(failure: CodeScanFailure): string {
+    return [
+      `Scan Failed [${failure.code}]`,
+      `Location: ${failure.location}`,
+      `Reason: ${failure.reason}`,
+      `Hint: ${failure.hint}`,
+    ].join("\n");
+  }
+
   public formatReport(report: CodeScanReport): string {
     const { summary, findings } = report;
     const lines = [
@@ -176,6 +186,10 @@ class CodeScanReportService {
       lines.push(
         `- [${item.severity.toUpperCase()}] (${item.ruleId})${owaspSuffix} ${location}: ${item.message}`,
       );
+      if (item.codeSnippet !== undefined && item.codeSnippet.length > 0) {
+        lines.push(`  Code: ${item.codeSnippet}`);
+      }
+      lines.push(`  Hint: ${item.hint}`);
     }
 
     return lines.join("\n");

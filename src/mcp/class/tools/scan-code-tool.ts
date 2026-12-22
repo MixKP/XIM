@@ -35,7 +35,7 @@ export interface ScanCodeInput {
 export class ScanCodeTool implements McpTool {
   public readonly name = "xim_scan_code";
   public readonly description =
-    "Run a zero-dependency OWASP Top 10 security, SonarQube-style bug, cognitive complexity, and static code smell scan across a workspace or target paths, returning A-E ratings and a Quality Gate verdict.";
+    "Run a zero-dependency OWASP Top 10 security, SonarQube-style bug, cognitive complexity, and static code smell scan across a workspace or target paths, returning A-E ratings, actionable hints, and a Quality Gate verdict.";
 
   private readonly scanner: WorkspaceCodeScanner;
 
@@ -62,31 +62,30 @@ export class ScanCodeTool implements McpTool {
   }
 
   public async execute(input: ScanCodeInput = {}): Promise<McpTextResponse> {
-    try {
-      const report = await this.scanner.scan({
-        rootPath: input.cwd ?? process.cwd(),
-        targetPaths: input.paths,
-        shouldIncludeTests: input.shouldIncludeTests ?? false,
-        shouldFailOnMedium: input.shouldFailOnMedium ?? false,
-      });
+    const outcome = await this.scanner.scan({
+      rootPath: input.cwd ?? process.cwd(),
+      targetPaths: input.paths,
+      shouldIncludeTests: input.shouldIncludeTests ?? false,
+      shouldFailOnMedium: input.shouldFailOnMedium ?? false,
+    });
 
-      const formatted = codeScanReportService.formatReport(report);
-      if (report.summary.qualityGate === "FAILED") {
-        return {
-          isError: true,
-          content: [{ type: "text", text: formatted }],
-        };
-      }
-
-      return {
-        content: [{ type: "text", text: formatted }],
-      };
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
+    if (outcome.status === "failed") {
       return {
         isError: true,
-        content: [{ type: "text", text: `error: ${message}` }],
+        content: [{ type: "text", text: codeScanReportService.formatFailure(outcome) }],
       };
     }
+
+    const formatted = codeScanReportService.formatReport(outcome.report);
+    if (outcome.report.summary.qualityGate === "FAILED") {
+      return {
+        isError: true,
+        content: [{ type: "text", text: formatted }],
+      };
+    }
+
+    return {
+      content: [{ type: "text", text: formatted }],
+    };
   }
 }

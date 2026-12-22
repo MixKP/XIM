@@ -53,8 +53,17 @@ const RESERVED_COMPARISON_WORDS: ReadonlySet<string> = new Set([
   "this",
 ]);
 
+const snippetAtLine = (lines: readonly string[], lineNumber: number | undefined): string => {
+  if (lineNumber === undefined || lineNumber < 1) {
+    return "";
+  }
+  const trimmed = (lines[lineNumber - 1] ?? "").trim();
+  return trimmed.length > 140 ? `${trimmed.slice(0, 137)}...` : trimmed;
+};
+
 const detectSelfComparisons = (
   filePath: string,
+  lines: readonly string[],
   tokens: readonly LexicalToken[],
   findings: CodeScanFinding[],
 ): void => {
@@ -81,14 +90,17 @@ const detectSelfComparisons = (
         severity: "high",
         filePath,
         lineNumber: op.line,
+        codeSnippet: snippetAtLine(lines, op.line),
         message: `Identical operand self-comparison '${left.value} ${op.value} ${right.value}' is always constant.`,
+        hint: "Compare two distinct variables or properties; if checking NaN, use Number.isNaN(value).",
       });
     }
   }
 };
 
-const detectEmptyCatchBlocks = (
+const detectCatchIssues = (
   filePath: string,
+  lines: readonly string[],
   tokens: readonly LexicalToken[],
   findings: CodeScanFinding[],
 ): void => {
@@ -98,23 +110,54 @@ const detectEmptyCatchBlocks = (
       continue;
     }
     let braceIndex = idx + 1;
+    let catchParamName: string | null = null;
     if (tokens[braceIndex]?.value === "(") {
       const closeParen = codeLexerService.findMatchingDelim(tokens, braceIndex, "(", ")");
       if (closeParen === -1) {
         continue;
       }
+      const paramToken = tokens[braceIndex + 1];
+      if (paramToken?.kind === "word" && !paramToken.value.startsWith("_")) {
+        catchParamName = paramToken.value;
+      }
       braceIndex = closeParen + 1;
     }
-    if (tokens[braceIndex]?.value === "{" && tokens[braceIndex + 1]?.value === "}") {
+    if (tokens[braceIndex]?.value !== "{") {
+      continue;
+    }
+    const closeBrace = codeLexerService.findMatchingDelim(tokens, braceIndex, "{", "}");
+    if (closeBrace === -1) {
+      continue;
+    }
+    if (closeBrace === braceIndex + 1) {
       findings.push({
         ruleId: "sonar-empty-catch",
         category: "code-smell",
         severity: "medium",
         filePath,
         lineNumber: token.line,
-        message:
-          "Empty catch block silently swallows exceptions; handle, rethrow, or return an explicit outcome.",
+        codeSnippet: snippetAtLine(lines, token.line),
+        message: "Empty catch block silently swallows exceptions.",
+        hint: "Return a typed failure outcome with location and hint, or rethrow with context ({ cause: error }).",
       });
+      continue;
+    }
+    if (catchParamName !== null) {
+      const isParamUsed = tokens
+        .slice(braceIndex + 1, closeBrace)
+        .some((item) => item.kind === "word" && item.value === catchParamName);
+      if (!isParamUsed) {
+        findings.push({
+          ruleId: "sonar-ignored-catch-error",
+          category: "code-smell",
+          severity: "medium",
+          filePath,
+          lineNumber: token.line,
+          codeSnippet: snippetAtLine(lines, token.line),
+          message: `Catch block declares '${catchParamName}' but ignores it, hiding failure diagnostics.`,
+          hint: `Inspect '${catchParamName}' to report exact failure location and hint, or chain it via '{ cause: ${catchParamName} }'.`,
+        });
+      }
     }
   }
 };
@@ -122,6 +165,7 @@ const detectEmptyCatchBlocks = (
 const detectDuplicateBranchConditions = (
   filePath: string,
   rawSource: string,
+  lines: readonly string[],
   tokens: readonly LexicalToken[],
   findings: CodeScanFinding[],
 ): void => {
@@ -152,14 +196,17 @@ const detectDuplicateBranchConditions = (
         .slice(openTok.offset + 1, closeTok.offset)
         .replace(/\s+/g, " ")
         .trim();
+      const lineNum = tokens[cursor]?.line ?? 1;
       if (seenConditions.has(condText)) {
         findings.push({
           ruleId: "sonar-duplicate-branch-condition",
           category: "bug",
           severity: "medium",
           filePath,
-          lineNumber: tokens[cursor]?.line ?? 1,
+          lineNumber: lineNum,
+          codeSnippet: snippetAtLine(lines, lineNum),
           message: `Duplicate condition '(${condText})' in if/else-if chain is dead code.`,
+          hint: "Fix the repeated condition expression or remove the unreachable else-if branch.",
         });
       } else {
         seenConditions.add(condText);
@@ -207,6 +254,7 @@ const findStatementEndSemi = (tokens: readonly LexicalToken[], startIndex: numbe
 
 const detectUnreachableCode = (
   filePath: string,
+  lines: readonly string[],
   tokens: readonly LexicalToken[],
   findings: CodeScanFinding[],
 ): void => {
@@ -229,7 +277,9 @@ const detectUnreachableCode = (
         severity: "high",
         filePath,
         lineNumber: nextToken.line,
-        message: `Unreachable statement after '${token.value}'; remove dead code.`,
+        codeSnippet: snippetAtLine(lines, nextToken.line),
+        message: `Unreachable statement after '${token.value}'.`,
+        hint: `Delete the dead statement or move it before '${token.value}' if it was meant to execute.`,
       });
     }
   }
@@ -237,6 +287,7 @@ const detectUnreachableCode = (
 
 const detectNestedTernaries = (
   filePath: string,
+  lines: readonly string[],
   tokens: readonly LexicalToken[],
   findings: CodeScanFinding[],
 ): void => {
@@ -276,8 +327,9 @@ const detectNestedTernaries = (
         severity: "medium",
         filePath,
         lineNumber: firstLine,
-        message:
-          "Nested ternary expression reduces readability; extract into an explicit helper or if/else.",
+        codeSnippet: snippetAtLine(lines, firstLine),
+        message: "Nested ternary expression reduces readability.",
+        hint: "Extract the branching logic into a small named helper function or clear if/else statements.",
       });
     }
   }
@@ -315,6 +367,7 @@ const detectFunctionStartName = (
 
 const finalizeFunctionScope = (
   filePath: string,
+  lines: readonly string[],
   scope: FunctionScope,
   findings: CodeScanFinding[],
 ): void => {
@@ -325,7 +378,9 @@ const finalizeFunctionScope = (
       severity: "medium",
       filePath,
       lineNumber: scope.startLine,
-      message: `Function '${scope.name}' has Sonar Cognitive Complexity ${scope.cognitiveScore} (max ${MAX_COGNITIVE_COMPLEXITY}); flatten nesting or extract helpers.`,
+      codeSnippet: snippetAtLine(lines, scope.startLine),
+      message: `Function '${scope.name}' has Sonar Cognitive Complexity ${scope.cognitiveScore} (max ${MAX_COGNITIVE_COMPLEXITY}).`,
+      hint: "Flatten nested branches with early guard clauses and extract cohesive helper functions.",
     });
   }
   if (scope.returnCount > MAX_RETURN_STATEMENTS) {
@@ -335,7 +390,9 @@ const finalizeFunctionScope = (
       severity: "low",
       filePath,
       lineNumber: scope.startLine,
+      codeSnippet: snippetAtLine(lines, scope.startLine),
       message: `Function '${scope.name}' has ${scope.returnCount} return statements (max ${MAX_RETURN_STATEMENTS}).`,
+      hint: "Consolidate exit paths using a lookup map or focused sub-functions.",
     });
   }
 };
@@ -375,6 +432,7 @@ const scoreTokenInScope = (
 
 const detectCognitiveComplexityAndReturns = (
   filePath: string,
+  lines: readonly string[],
   tokens: readonly LexicalToken[],
   findings: CodeScanFinding[],
 ): void => {
@@ -405,7 +463,7 @@ const detectCognitiveComplexityAndReturns = (
     if (token.value === "}") {
       const top = scopes[scopes.length - 1];
       if (top !== undefined && top.braceDepth === braceDepth) {
-        finalizeFunctionScope(filePath, top, findings);
+        finalizeFunctionScope(filePath, lines, top, findings);
         scopes.pop();
       }
       braceDepth = Math.max(0, braceDepth - 1);
@@ -420,7 +478,36 @@ const detectCognitiveComplexityAndReturns = (
   }
 };
 
-const mapChangeViolationToFinding = (violation: ChangeViolation): CodeScanFinding => {
+const resolveViolationHint = (ruleId: string): string => {
+  switch (ruleId) {
+    case "banned-filename":
+      return "Rename the module to reflect its specific domain responsibility instead of a junk-drawer name.";
+    case "conflict-marker":
+      return "Resolve the Git merge conflict and remove all <<<<<<<, =======, and >>>>>>> markers.";
+    case "lint-or-type-suppression":
+      return "Fix the underlying lint or type error instead of disabling the rule.";
+    case "hexagonal-boundary-violation":
+    case "cli-adapter-import":
+      return "Depend on a domain port interface and inject concrete adapters from the composition root.";
+    case "i-prefixed-interface":
+      return "Drop the Hungarian 'I' prefix and use a clean domain interface name.";
+    case "unsafe-any-or-assertion":
+      return "Use 'unknown' with explicit runtime type guards instead of 'any' or unsafe type casts.";
+    case "excessive-file-length":
+      return "Split the file into smaller single-responsibility modules (<= 650 lines each).";
+    case "excessive-parameter-count":
+      return "Group related parameters into a typed request or options object (<= 5 params).";
+    case "deep-nesting-complexity":
+      return "Invert conditions into early-return guard clauses to keep nesting <= 4 levels.";
+    default:
+      return "Refactor this violation to meet clean-architecture and static-analysis standards.";
+  }
+};
+
+const mapChangeViolationToFinding = (
+  violation: ChangeViolation,
+  lines: readonly string[],
+): CodeScanFinding => {
   let category: ScanIssueCategory = "code-smell";
   let severity: ScanIssueSeverity = violation.severity === "error" ? "high" : "medium";
   if (
@@ -433,13 +520,16 @@ const mapChangeViolationToFinding = (violation: ChangeViolation): CodeScanFindin
     category = "bug";
     severity = "critical";
   }
+  const snippet = snippetAtLine(lines, violation.lineNumber);
   return {
     ruleId: violation.ruleId,
     category,
     severity,
     filePath: violation.filePath,
     lineNumber: violation.lineNumber,
+    codeSnippet: snippet.length > 0 ? snippet : undefined,
     message: violation.detail,
+    hint: resolveViolationHint(violation.ruleId),
   };
 };
 
@@ -450,13 +540,14 @@ class SonarSmellService {
     isTestFile: boolean,
   ): readonly CodeScanFinding[] {
     const findings: CodeScanFinding[] = [];
+    const lines = content.split(/\r?\n/);
+
     for (const violation of changeVerificationService.analyzeChangedFilePath(filePath)) {
       if (!IGNORED_CHANGE_RULES.has(violation.ruleId)) {
-        findings.push(mapChangeViolationToFinding(violation));
+        findings.push(mapChangeViolationToFinding(violation, lines));
       }
     }
 
-    const lines = content.split(/\r?\n/);
     for (let idx = 0; idx < lines.length; idx += 1) {
       for (const violation of changeVerificationService.analyzeAddedCodeLine(
         filePath,
@@ -464,13 +555,13 @@ class SonarSmellService {
         lines[idx] ?? "",
       )) {
         if (!IGNORED_CHANGE_RULES.has(violation.ruleId)) {
-          findings.push(mapChangeViolationToFinding(violation));
+          findings.push(mapChangeViolationToFinding(violation, lines));
         }
       }
     }
 
     for (const metricViolation of codeMetricsService.analyzeCodeFileMetrics(filePath, content)) {
-      findings.push(mapChangeViolationToFinding(metricViolation));
+      findings.push(mapChangeViolationToFinding(metricViolation, lines));
     }
 
     if (!BRACE_LANGUAGE_PATTERN.test(filePath)) {
@@ -479,13 +570,13 @@ class SonarSmellService {
 
     const masked = codeLexerService.maskCodeSource(content);
     const tokens = codeLexerService.tokenize(masked);
-    detectSelfComparisons(filePath, tokens, findings);
-    detectDuplicateBranchConditions(filePath, content, tokens, findings);
-    detectUnreachableCode(filePath, tokens, findings);
-    detectEmptyCatchBlocks(filePath, tokens, findings);
-    detectNestedTernaries(filePath, tokens, findings);
+    detectSelfComparisons(filePath, lines, tokens, findings);
+    detectDuplicateBranchConditions(filePath, content, lines, tokens, findings);
+    detectUnreachableCode(filePath, lines, tokens, findings);
+    detectCatchIssues(filePath, lines, tokens, findings);
+    detectNestedTernaries(filePath, lines, tokens, findings);
     if (!isTestFile) {
-      detectCognitiveComplexityAndReturns(filePath, tokens, findings);
+      detectCognitiveComplexityAndReturns(filePath, lines, tokens, findings);
       const maskedLines = masked.split(/\r?\n/);
       for (let idx = 0; idx < maskedLines.length; idx += 1) {
         if (/\bdebugger\b|\bconsole\.log\s*\(/.test(maskedLines[idx] ?? "")) {
@@ -495,7 +586,9 @@ class SonarSmellService {
             severity: "low",
             filePath,
             lineNumber: idx + 1,
+            codeSnippet: snippetAtLine(lines, idx + 1),
             message: "Debug statement (console.log / debugger) left in production source.",
+            hint: "Remove the debug statement or replace it with a structured application logger.",
           });
         }
       }

@@ -11,7 +11,7 @@ import { ScanCodeTool } from "../src/mcp/class/tools/scan-code-tool.js";
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 
 void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
-  void it("parses ScanOptions flags, positional target paths, and rejects unknown flags", () => {
+  void it("parses ScanOptions flags, positional target paths, and returns structured failure hints on invalid options", () => {
     const empty = ScanOptions.fromArgs([]);
     assert.equal(empty.getTargetCwd(), undefined);
     assert.deepEqual(empty.getTargetPaths(), []);
@@ -32,6 +32,14 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
     assert.equal(populated.getShouldFailOnMedium(), true);
 
     assert.throws(() => ScanOptions.fromArgs(["--unknown"]), /Unknown option for 'xim scan'/);
+
+    const parsedFailure = ScanOptions.tryFromArgs(["--bad-flag"]);
+    assert.equal(parsedFailure.ok, false);
+    if (!parsedFailure.ok) {
+      assert.equal(parsedFailure.failure.code, "invalid-option");
+      assert.match(parsedFailure.failure.location, /--bad-flag/);
+      assert.match(parsedFailure.failure.hint, /--strict|--cwd|xim help scan/);
+    }
   });
 
   void it("passes Quality Gate with A/A/A ratings on a clean TypeScript project", async () => {
@@ -53,12 +61,16 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       );
 
       const scanner = new FilesystemCodeScanner();
-      const report = await scanner.scan({ rootPath: tempDir });
-      assert.equal(report.summary.qualityGate, "PASSED");
-      assert.equal(report.summary.securityRating, "A");
-      assert.equal(report.summary.reliabilityRating, "A");
-      assert.equal(report.summary.maintainabilityRating, "A");
-      assert.equal(report.findings.length, 0);
+      const outcome = await scanner.scan({ rootPath: tempDir });
+      assert.equal(outcome.status, "completed");
+      if (outcome.status !== "completed") {
+        return;
+      }
+      assert.equal(outcome.report.summary.qualityGate, "PASSED");
+      assert.equal(outcome.report.summary.securityRating, "A");
+      assert.equal(outcome.report.summary.reliabilityRating, "A");
+      assert.equal(outcome.report.summary.maintainabilityRating, "A");
+      assert.equal(outcome.report.findings.length, 0);
 
       const tool = new ScanCodeTool(scanner);
       const response = await tool.execute({ cwd: tempDir });
@@ -73,7 +85,7 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
     }
   });
 
-  void it("detects OWASP Top 10 vulnerabilities across XSS, SQLi, weak crypto, TLS, secrets, and deserialization", async () => {
+  void it("detects OWASP Top 10 vulnerabilities with actionable Hint and Code lines", async () => {
     const tempDir = await mkdtemp(path.join(os.tmpdir(), "xim-scan-owasp-"));
     try {
       await mkdir(path.join(tempDir, "src"), { recursive: true });
@@ -109,7 +121,12 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       );
 
       const scanner = new FilesystemCodeScanner();
-      const report = await scanner.scan({ rootPath: tempDir });
+      const outcome = await scanner.scan({ rootPath: tempDir });
+      assert.equal(outcome.status, "completed");
+      if (outcome.status !== "completed") {
+        return;
+      }
+      const { report } = outcome;
       const ruleIds = new Set(report.findings.map((finding) => finding.ruleId));
 
       assert.equal(report.summary.qualityGate, "FAILED");
@@ -123,11 +140,17 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       assert.equal(ruleIds.has("owasp-a03-incomplete-sanitization"), true);
       assert.equal(ruleIds.has("owasp-a03-code-injection"), true);
       assert.equal(ruleIds.has("owasp-a08-unsafe-deserialization"), true);
+      for (const finding of report.findings) {
+        assert.ok(finding.hint.trim().length > 0, `Expected hint for ${finding.ruleId}`);
+      }
 
       const tool = new ScanCodeTool(scanner);
       const response = await tool.execute({ cwd: tempDir });
+      const text = response.content[0]?.text ?? "";
       assert.equal(response.isError, true);
-      assert.match(response.content[0]?.text ?? "", /Quality Gate: FAILED/);
+      assert.match(text, /Quality Gate: FAILED/);
+      assert.match(text, /Hint:/);
+      assert.match(text, /Code:/);
 
       const command = new ScanCommand(scanner);
       const exitCode = await command.execute(["--cwd", tempDir]);
@@ -137,7 +160,7 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
     }
   });
 
-  void it("detects Sonar reliability bugs, cognitive complexity, empty catches, nested ternaries, and strict medium gate", async () => {
+  void it("detects Sonar bugs, ignored catch error parameters, cognitive complexity, and strict medium gate", async () => {
     const tempDir = await mkdtemp(path.join(os.tmpdir(), "xim-scan-sonar-"));
     try {
       await mkdir(path.join(tempDir, "src"), { recursive: true });
@@ -154,7 +177,18 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
           "  try {",
           "    console.log(flag);",
           "  } catch {}",
-          "  return flag ? (count > 1 ? 10 : 20) : 30;",
+          "  try {",
+          "    return flag ? (count > 1 ? 10 : 20) : 30;",
+          "  } catch (err) {",
+          "    return -1;",
+          "  }",
+          "};",
+          "export const properCatch = (fn: () => number): number => {",
+          "  try {",
+          "    return fn();",
+          "  } catch (err) {",
+          "    throw new Error('Failed operation', { cause: err });",
+          "  }",
           "};",
           "",
         ].join("\n"),
@@ -189,63 +223,127 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       );
 
       const scanner = new FilesystemCodeScanner();
-      const buggyReport = await scanner.scan({
+      const buggyOutcome = await scanner.scan({
         rootPath: tempDir,
         targetPaths: ["src/buggy-service.ts"],
       });
-      const buggyRules = new Set(buggyReport.findings.map((finding) => finding.ruleId));
+      assert.equal(buggyOutcome.status, "completed");
+      if (buggyOutcome.status !== "completed") {
+        return;
+      }
+      const buggyRules = new Set(buggyOutcome.report.findings.map((finding) => finding.ruleId));
 
-      assert.equal(buggyReport.summary.qualityGate, "FAILED");
+      assert.equal(buggyOutcome.report.summary.qualityGate, "FAILED");
       assert.equal(buggyRules.has("sonar-self-comparison"), true);
       assert.equal(buggyRules.has("sonar-unreachable-code"), true);
       assert.equal(buggyRules.has("sonar-duplicate-branch-condition"), true);
       assert.equal(buggyRules.has("sonar-empty-catch"), true);
+      assert.equal(buggyRules.has("sonar-ignored-catch-error"), true);
       assert.equal(buggyRules.has("sonar-nested-ternary"), true);
       assert.equal(buggyRules.has("sonar-debug-statement"), true);
 
-      const defaultComplexReport = await scanner.scan({
+      const ignoredCatchFindings = buggyOutcome.report.findings.filter(
+        (finding) => finding.ruleId === "sonar-ignored-catch-error",
+      );
+      assert.equal(ignoredCatchFindings.length, 1);
+      assert.equal(ignoredCatchFindings[0]?.lineNumber, 13);
+
+      const defaultComplexOutcome = await scanner.scan({
         rootPath: tempDir,
         targetPaths: ["src/complex-only.ts"],
       });
+      assert.equal(defaultComplexOutcome.status, "completed");
+      if (defaultComplexOutcome.status !== "completed") {
+        return;
+      }
       assert.ok(
-        defaultComplexReport.findings.some(
+        defaultComplexOutcome.report.findings.some(
           (finding) => finding.ruleId === "sonar-cognitive-complexity",
         ),
       );
-      assert.equal(defaultComplexReport.summary.qualityGate, "PASSED");
+      assert.equal(defaultComplexOutcome.report.summary.qualityGate, "PASSED");
 
-      const strictComplexReport = await scanner.scan({
+      const strictComplexOutcome = await scanner.scan({
         rootPath: tempDir,
         targetPaths: ["src/complex-only.ts"],
         shouldFailOnMedium: true,
       });
-      assert.equal(strictComplexReport.summary.qualityGate, "FAILED");
+      assert.equal(strictComplexOutcome.status, "completed");
+      if (strictComplexOutcome.status === "completed") {
+        assert.equal(strictComplexOutcome.report.summary.qualityGate, "FAILED");
+      }
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }
   });
 
-  void it("rejects path traversal targets and skips test files unless shouldIncludeTests is true", async () => {
+  void it("returns structured failure codes, exact locations, and actionable hints instead of throwing unknown errors", async () => {
     const tempDir = await mkdtemp(path.join(os.tmpdir(), "xim-scan-boundary-"));
     try {
       await mkdir(path.join(tempDir, "tests"), { recursive: true });
+      const sampleTestFile = path.join(tempDir, "tests", "sample.test.ts");
       await writeFile(
-        path.join(tempDir, "tests", "sample.test.ts"),
+        sampleTestFile,
         'export const debugLine = (): void => { console.log("test"); };\n',
         "utf8",
       );
 
       const scanner = new FilesystemCodeScanner();
       const withoutTests = await scanner.scan({ rootPath: tempDir });
-      assert.equal(withoutTests.summary.scannedFileCount, 0);
+      assert.equal(withoutTests.status, "completed");
+      if (withoutTests.status === "completed") {
+        assert.equal(withoutTests.report.summary.scannedFileCount, 0);
+      }
 
       const withTests = await scanner.scan({ rootPath: tempDir, shouldIncludeTests: true });
-      assert.equal(withTests.summary.scannedFileCount, 1);
+      assert.equal(withTests.status, "completed");
+      if (withTests.status === "completed") {
+        assert.equal(withTests.report.summary.scannedFileCount, 1);
+      }
 
-      await assert.rejects(
-        () => scanner.scan({ rootPath: tempDir, targetPaths: ["../outside"] }),
-        /escapes workspace root/i,
-      );
+      const traversalOutcome = await scanner.scan({
+        rootPath: tempDir,
+        targetPaths: ["../outside"],
+      });
+      assert.equal(traversalOutcome.status, "failed");
+      if (traversalOutcome.status === "failed") {
+        assert.equal(traversalOutcome.code, "target-escapes-root");
+        assert.match(traversalOutcome.location, /\.\.\/outside/);
+        assert.match(traversalOutcome.hint, /relative path/i);
+      }
+
+      const missingTargetOutcome = await scanner.scan({
+        rootPath: tempDir,
+        targetPaths: ["src/does-not-exist.ts"],
+      });
+      assert.equal(missingTargetOutcome.status, "failed");
+      if (missingTargetOutcome.status === "failed") {
+        assert.equal(missingTargetOutcome.code, "target-not-found");
+        assert.match(missingTargetOutcome.location, /does-not-exist\.ts/);
+        assert.match(missingTargetOutcome.hint, /Verify|relative/i);
+      }
+
+      const fileAsRootOutcome = await scanner.scan({ rootPath: sampleTestFile });
+      assert.equal(fileAsRootOutcome.status, "failed");
+      if (fileAsRootOutcome.status === "failed") {
+        assert.equal(fileAsRootOutcome.code, "root-not-directory");
+        assert.match(fileAsRootOutcome.hint, /directory/i);
+      }
+
+      const tool = new ScanCodeTool(scanner);
+      const missingRootResponse = await tool.execute({
+        cwd: path.join(tempDir, "no-such-workspace"),
+      });
+      const text = missingRootResponse.content[0]?.text ?? "";
+      assert.equal(missingRootResponse.isError, true);
+      assert.match(text, /Scan Failed \[root-not-found\]/);
+      assert.match(text, /Location:/);
+      assert.match(text, /Reason:/);
+      assert.match(text, /Hint:/);
+
+      const command = new ScanCommand(scanner);
+      const badFlagExit = await command.execute(["--bad-flag"]);
+      assert.equal(badFlagExit, 1);
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }
@@ -253,12 +351,16 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
 
   void it("dogfoods xim own src/ directory with PASSED Quality Gate and A Security/Reliability ratings", async () => {
     const scanner = new FilesystemCodeScanner();
-    const report = await scanner.scan({ rootPath: PACKAGE_ROOT, targetPaths: ["src"] });
+    const outcome = await scanner.scan({ rootPath: PACKAGE_ROOT, targetPaths: ["src"] });
+    assert.equal(outcome.status, "completed");
+    if (outcome.status !== "completed") {
+      return;
+    }
 
-    assert.equal(report.summary.qualityGate, "PASSED");
-    assert.equal(report.summary.securityCount, 0);
-    assert.equal(report.summary.bugCount, 0);
-    assert.equal(report.summary.securityRating, "A");
-    assert.equal(report.summary.reliabilityRating, "A");
+    assert.equal(outcome.report.summary.qualityGate, "PASSED");
+    assert.equal(outcome.report.summary.securityCount, 0);
+    assert.equal(outcome.report.summary.bugCount, 0);
+    assert.equal(outcome.report.summary.securityRating, "A");
+    assert.equal(outcome.report.summary.reliabilityRating, "A");
   });
 });

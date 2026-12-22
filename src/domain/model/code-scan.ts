@@ -6,6 +6,15 @@ export type SonarRating = "A" | "B" | "C" | "D" | "E";
 
 export type QualityGateStatus = "PASSED" | "FAILED";
 
+export type CodeScanFailureCode =
+  | "root-not-found"
+  | "root-not-directory"
+  | "target-not-found"
+  | "target-escapes-root"
+  | "permission-denied"
+  | "file-read-failed"
+  | "invalid-option";
+
 export interface CodeScanFinding {
   readonly ruleId: string;
   readonly category: ScanIssueCategory;
@@ -13,7 +22,9 @@ export interface CodeScanFinding {
   readonly owaspCategory?: string;
   readonly filePath: string;
   readonly lineNumber?: number;
+  readonly codeSnippet?: string;
   readonly message: string;
+  readonly hint: string;
 }
 
 export interface ScannableFile {
@@ -46,6 +57,21 @@ export interface CodeScanReport {
   readonly summary: CodeScanSummary;
   readonly findings: readonly CodeScanFinding[];
 }
+
+export interface CodeScanCompleted {
+  readonly status: "completed";
+  readonly report: CodeScanReport;
+}
+
+export interface CodeScanFailure {
+  readonly status: "failed";
+  readonly code: CodeScanFailureCode;
+  readonly location: string;
+  readonly reason: string;
+  readonly hint: string;
+}
+
+export type CodeScanOutcome = CodeScanCompleted | CodeScanFailure;
 
 export interface LexicalToken {
   readonly kind: "word" | "op" | "punct";
