@@ -61,7 +61,7 @@ export class DoctorCommand implements CliCommand {
       `  MCP command   : ${mcpEntry.command} ${mcpEntry.args.join(" ")}`,
       `  Skill template: ${assets.hasSkillTemplate ? "OK" : "MISSING"} (${assets.skillTemplatePath})`,
       `  Router rules  : ${assets.hasRulesTemplate ? "OK" : "MISSING"} (${assets.rulesTemplatePath})`,
-      `  Built binary  : ${assets.hasDistBin ? "OK" : "NOT BUILT"} (${assets.distBinPath})`,
+      `  Built binary  : ${assets.hasDistMain ? "OK" : "NOT BUILT"} (${assets.distMainPath})`,
       `  Knowledge dirs: ${config.knowledgeDirs.join(", ")}`,
       `  Playbooks     : ${summaries.length} loaded (${summaries.map((item) => item.slug).join(", ")})`,
       `  Health audit  : ${errorIssues.length === 0 ? "OK (0 issues)" : `FAILED (${errorIssues.length} error(s))`}`,

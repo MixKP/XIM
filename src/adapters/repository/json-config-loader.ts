@@ -176,7 +176,7 @@ export class JsonConfigLoader implements ConfigLoader {
       case "local-node":
         return {
           command: "node",
-          args: [path.join(packageRoot, "dist", "bin.js"), "mcp"],
+          args: [path.join(packageRoot, "dist", "main.js"), "mcp"],
         };
     }
   }
@@ -213,11 +213,11 @@ export class JsonConfigLoader implements ConfigLoader {
   public async inspectPackageAssets(): Promise<PackageAssetHealth> {
     const skillTemplatePath = path.join(this.packageRoot, "skills", "xim", "SKILL.md");
     const rulesTemplatePath = path.join(this.packageRoot, "skills", "xim", "AGENTS.md");
-    const distBinPath = path.join(this.packageRoot, "dist", "bin.js");
-    const [hasSkillTemplate, hasRulesTemplate, hasDistBin] = await Promise.all([
+    const distMainPath = path.join(this.packageRoot, "dist", "main.js");
+    const [hasSkillTemplate, hasRulesTemplate, hasDistMain] = await Promise.all([
       filesystemPathService.pathExists(skillTemplatePath),
       filesystemPathService.pathExists(rulesTemplatePath),
-      filesystemPathService.pathExists(distBinPath),
+      filesystemPathService.pathExists(distMainPath),
     ]);
 
     return {
@@ -225,8 +225,8 @@ export class JsonConfigLoader implements ConfigLoader {
       hasSkillTemplate,
       rulesTemplatePath,
       hasRulesTemplate,
-      distBinPath,
-      hasDistBin,
+      distMainPath,
+      hasDistMain,
     };
   }
 

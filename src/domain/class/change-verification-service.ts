@@ -31,13 +31,13 @@ const isHexagonalLayerTypeScriptPath = (
 };
 
 const FORBIDDEN_DOMAIN_IMPORT_PATTERN =
-  /from\s+["'](?:node:|@modelcontextprotocol\/|[^"']*(?:adapters|cli|mcp)\/|[^"']*\/(?:bin|index)\.js["'])/;
+  /from\s+["'](?:node:|@modelcontextprotocol\/|[^"']*(?:adapters|cli|mcp)\/|[^"']*\/(?:main|bin|index)\.js["'])/;
 const FORBIDDEN_CLI_BOUNDARY_IMPORT_PATTERN =
-  /from\s+["'](?:@modelcontextprotocol\/|[^"']*mcp\/|[^"']*\/(?:bin|index)\.js["']|node:(?:fs(?:\/promises)?|os|child_process|http)["'])/;
+  /from\s+["'](?:@modelcontextprotocol\/|[^"']*mcp\/|[^"']*\/(?:main|bin|index)\.js["']|node:(?:fs(?:\/promises)?|os|child_process|http)["'])/;
 const FORBIDDEN_MCP_IMPORT_PATTERN =
-  /from\s+["'](?:[^"']*(?:adapters|cli)\/|[^"']*\/(?:bin|index)\.js["']|node:(?:fs(?:\/promises)?|os|child_process|http)["'])/;
+  /from\s+["'](?:[^"']*(?:adapters|cli)\/|[^"']*\/(?:main|bin|index)\.js["']|node:(?:fs(?:\/promises)?|os|child_process|http)["'])/;
 const FORBIDDEN_ADAPTER_IMPORT_PATTERN =
-  /from\s+["'](?:@modelcontextprotocol\/|[^"']*(?:cli|mcp)\/|[^"']*\/(?:bin|index)\.js["'])/;
+  /from\s+["'](?:@modelcontextprotocol\/|[^"']*(?:cli|mcp)\/|[^"']*\/(?:main|bin|index)\.js["'])/;
 
 const CONFLICT_MARKER_PATTERN = /^(?:<{7}\s|={7}$|>{7}\s)/;
 
@@ -266,7 +266,7 @@ class ChangeVerificationService {
         filePath,
         lineNumber,
         detail:
-          "Core domain layer must not import node:*, MCP SDK, adapters/, cli/, mcp/, or bin/index.",
+          "Core domain layer must not import node:*, MCP SDK, adapters/, cli/, mcp/, or main/index.",
       };
     }
 
@@ -277,7 +277,7 @@ class ChangeVerificationService {
         filePath,
         lineNumber,
         detail:
-          "Inbound CLI layer must not import mcp/, MCP SDK, bin/index, or direct fs/os/process/http I/O.",
+          "Inbound CLI layer must not import mcp/, MCP SDK, main/index, or direct fs/os/process/http I/O.",
       };
     }
 
@@ -291,7 +291,7 @@ class ChangeVerificationService {
         filePath,
         lineNumber,
         detail:
-          "Inbound MCP layer must not import adapters/, cli/, bin/index, or direct fs/os/process/http I/O.",
+          "Inbound MCP layer must not import adapters/, cli/, main/index, or direct fs/os/process/http I/O.",
       };
     }
 
@@ -304,7 +304,8 @@ class ChangeVerificationService {
         severity: "error",
         filePath,
         lineNumber,
-        detail: "Outbound adapter layer must not import Inbound cli/, mcp/, MCP SDK, or bin/index.",
+        detail:
+          "Outbound adapter layer must not import Inbound cli/, mcp/, MCP SDK, or main/index.",
       };
     }
 

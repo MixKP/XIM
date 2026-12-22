@@ -356,7 +356,10 @@ void describe("SemVer auto-tagger, multi-stage Docker build, Trivy & optional So
     assert.match(dockerfile, /npm ci --omit=dev/);
     assert.match(dockerfile, /^USER node$/m);
     assert.match(dockerfile, /^HEALTHCHECK\b/m);
-    assert.match(dockerfile, /ENTRYPOINT \["\/sbin\/tini", "--", "node", "\/app\/dist\/bin\.js"\]/);
+    assert.match(
+      dockerfile,
+      /ENTRYPOINT \["\/sbin\/tini", "--", "node", "\/app\/dist\/main\.js"\]/,
+    );
     assert.match(dockerfile, /CMD \["mcp"\]/);
 
     const ignoredLines = new Set(

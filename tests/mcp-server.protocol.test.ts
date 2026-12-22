@@ -306,7 +306,7 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
     assert.ok(filesystemPathService.isPlainRecord(parsedManifest));
     const manifestBin = parsedManifest["bin"];
     assert.ok(filesystemPathService.isPlainRecord(manifestBin));
-    assert.equal(manifestBin["xim"], "dist/bin.js");
+    assert.equal(manifestBin["xim"], "dist/main.js");
 
     const rawLockfile = await readFile(path.join(PACKAGE_ROOT, "package-lock.json"), "utf8");
     const parsedLockfile: unknown = JSON.parse(rawLockfile);

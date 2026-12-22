@@ -57,13 +57,13 @@ jobs:
         run: npm run test:coverage:lcov
 
       - name: Run xim doctor health audit
-        run: node dist/bin.js doctor
+        run: node dist/main.js doctor
 
       - name: Run xim check anti-slop, security, and complexity gate
-        run: node dist/bin.js check
+        run: node dist/main.js check
 
       - name: Run xim scan strict OWASP Top 10:2025 and Sonar code smell gate
-        run: node dist/bin.js scan --strict
+        run: node dist/main.js scan --strict
 
       - name: Enforce zero npm audit vulnerabilities
         run: npm audit --audit-level=low
