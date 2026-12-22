@@ -614,4 +614,24 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
     assert.equal(outcome.report.summary.securityRating, "A");
     assert.equal(outcome.report.summary.reliabilityRating, "A");
   });
+
+  void it("passes strict self-scan on xim repository with zero security, bug, architecture, or code-smell findings", async () => {
+    const scanner = new FilesystemCodeScanner();
+    const outcome = await scanner.scan({
+      rootPath: PACKAGE_ROOT,
+      shouldIncludeTests: false,
+      shouldFailOnMedium: true,
+    });
+    assert.equal(outcome.status, "completed");
+    if (outcome.status !== "completed") {
+      return;
+    }
+
+    assert.equal(outcome.report.summary.qualityGate, "PASSED");
+    assert.equal(outcome.report.summary.securityCount, 0);
+    assert.equal(outcome.report.summary.bugCount, 0);
+    assert.equal(outcome.report.summary.codeSmellCount, 0);
+    assert.equal(outcome.report.summary.architectureCount, 0);
+    assert.equal(outcome.report.findings.length, 0);
+  });
 });

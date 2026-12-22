@@ -87,6 +87,67 @@ const checkHeadingSpacingAndBlanks = (
   }
 };
 
+interface HeadingCheckState {
+  readonly doc: MarkdownDocumentStructure;
+  readonly config: MarkdownLintConfig;
+  readonly issues: MarkdownLintIssue[];
+  readonly isMd001Enabled: boolean;
+  readonly isMd018Enabled: boolean;
+  readonly isMd024Enabled: boolean;
+  readonly isMd025Enabled: boolean;
+  readonly shouldCheckSiblingsOnly: boolean;
+  readonly topLevelHeading: number;
+  readonly seenGlobal: Set<string>;
+  readonly seenByLevel: Map<number, Set<string>>;
+  previousLevel: number;
+  hasSeenTopLevel: boolean;
+}
+
+const evaluateHeadingAtLine = (state: HeadingCheckState, idx: number): void => {
+  if (state.doc.isFenceLineFlags[idx]) {
+    return;
+  }
+  const parsed = markdownSyntaxService.parseAtxHeading(state.doc.lines[idx] ?? "");
+  if (parsed === null) {
+    return;
+  }
+  const lineNumber = idx + 1;
+  if (parsed.kind === "missing-space") {
+    if (state.isMd018Enabled) {
+      pushIssue(state.issues, lineNumber, "MD018");
+    }
+    return;
+  }
+  if (state.isMd001Enabled && state.previousLevel > 0 && parsed.level > state.previousLevel + 1) {
+    pushIssue(
+      state.issues,
+      lineNumber,
+      "MD001",
+      `Expected: h${state.previousLevel + 1}; Actual: h${parsed.level}`,
+    );
+  }
+  state.previousLevel = parsed.level;
+  checkHeadingSpacingAndBlanks(state.doc, idx, parsed, state.config, state.issues);
+  if (
+    state.isMd024Enabled &&
+    recordDuplicateHeading(
+      parsed,
+      state.shouldCheckSiblingsOnly,
+      state.seenGlobal,
+      state.seenByLevel,
+    )
+  ) {
+    pushIssue(state.issues, lineNumber, "MD024");
+  }
+  if (state.isMd025Enabled && parsed.level === state.topLevelHeading) {
+    if (state.hasSeenTopLevel) {
+      pushIssue(state.issues, lineNumber, "MD025");
+    } else {
+      state.hasSeenTopLevel = true;
+    }
+  }
+};
+
 const checkHeadingRules = (
   doc: MarkdownDocumentStructure,
   config: MarkdownLintConfig,
@@ -97,65 +158,110 @@ const checkHeadingRules = (
   const md024 = markdownSyntaxService.resolveRuleSetting(config, "MD024");
   const md025 = markdownSyntaxService.resolveRuleSetting(config, "MD025");
 
-  const shouldCheckSiblingsOnly = markdownSyntaxService.readBoolOpt(
-    md024.options,
-    "siblings_only",
-    false,
-  );
-  const topLevelHeading = markdownSyntaxService.readNumOpt(md025.options, "level", 1);
   const titlePattern = markdownSyntaxService.readStrOpt(
     md025.options,
     "front_matter_title",
     "^\\s*title\\s*[:=]",
   );
 
-  let previousLevel = 0;
-  let hasSeenTopLevel = markdownSyntaxService.hasFrontmatterTitleKey(
-    doc.lines,
-    doc.frontmatterEndIndex,
-    titlePattern,
-  );
-  const seenGlobal = new Set<string>();
-  const seenByLevel = new Map<number, Set<string>>();
+  const state: HeadingCheckState = {
+    doc,
+    config,
+    issues,
+    isMd001Enabled: md001.isEnabled,
+    isMd018Enabled: md018.isEnabled,
+    isMd024Enabled: md024.isEnabled,
+    isMd025Enabled: md025.isEnabled,
+    shouldCheckSiblingsOnly: markdownSyntaxService.readBoolOpt(
+      md024.options,
+      "siblings_only",
+      false,
+    ),
+    topLevelHeading: markdownSyntaxService.readNumOpt(md025.options, "level", 1),
+    seenGlobal: new Set<string>(),
+    seenByLevel: new Map<number, Set<string>>(),
+    previousLevel: 0,
+    hasSeenTopLevel: markdownSyntaxService.hasFrontmatterTitleKey(
+      doc.lines,
+      doc.frontmatterEndIndex,
+      titlePattern,
+    ),
+  };
 
   for (let idx = doc.bodyStartIndex; idx < doc.lines.length; idx += 1) {
-    if (doc.isFenceLineFlags[idx]) {
-      continue;
+    evaluateHeadingAtLine(state, idx);
+  }
+};
+
+interface WhitespaceCheckState {
+  readonly doc: MarkdownDocumentStructure;
+  readonly issues: MarkdownLintIssue[];
+  readonly isMd009Enabled: boolean;
+  readonly isMd010Enabled: boolean;
+  readonly isMd012Enabled: boolean;
+  readonly isMd013Enabled: boolean;
+  readonly brSpaces: number;
+  readonly isStrictTrailing: boolean;
+  readonly shouldCheckCodeBlockTabs: boolean;
+  readonly maxBlanks: number;
+  readonly maxLineLength: number;
+  consecutiveBlanks: number;
+}
+
+const checkTrailingWhitespaceRule = (
+  state: WhitespaceCheckState,
+  line: string,
+  lineNumber: number,
+): void => {
+  if (!state.isMd009Enabled) {
+    return;
+  }
+  const trailingCount = markdownSyntaxService.countTrailingSpaces(line);
+  const isAllowedBreak =
+    !state.isStrictTrailing && state.brSpaces >= 2 && trailingCount === state.brSpaces;
+  if (trailingCount > 0 && !isAllowedBreak) {
+    const expected =
+      !state.isStrictTrailing && state.brSpaces >= 2 ? `0 or ${state.brSpaces}` : "0";
+    pushIssue(state.issues, lineNumber, "MD009", `Expected: ${expected}; Actual: ${trailingCount}`);
+  }
+};
+
+const evaluateWhitespaceAtLine = (state: WhitespaceCheckState, idx: number): void => {
+  const line = state.doc.lines[idx] ?? "";
+  const lineNumber = idx + 1;
+  const isFenceLine = state.doc.isFenceLineFlags[idx] === true;
+
+  if (state.isMd010Enabled && (!isFenceLine || state.shouldCheckCodeBlockTabs)) {
+    const tabIndex = line.indexOf("\t");
+    if (tabIndex >= 0) {
+      pushIssue(state.issues, lineNumber, "MD010", `Column: ${tabIndex + 1}`);
     }
-    const parsed = markdownSyntaxService.parseAtxHeading(doc.lines[idx] ?? "");
-    if (parsed === null) {
-      continue;
-    }
-    const lineNumber = idx + 1;
-    if (parsed.kind === "missing-space") {
-      if (md018.isEnabled) {
-        pushIssue(issues, lineNumber, "MD018");
-      }
-      continue;
-    }
-    if (md001.isEnabled && previousLevel > 0 && parsed.level > previousLevel + 1) {
+  }
+  if (isFenceLine) {
+    state.consecutiveBlanks = 0;
+    return;
+  }
+  checkTrailingWhitespaceRule(state, line, lineNumber);
+  if (markdownSyntaxService.isBlankLine(line)) {
+    state.consecutiveBlanks += 1;
+    if (state.isMd012Enabled && state.consecutiveBlanks > state.maxBlanks) {
       pushIssue(
-        issues,
+        state.issues,
         lineNumber,
-        "MD001",
-        `Expected: h${previousLevel + 1}; Actual: h${parsed.level}`,
+        "MD012",
+        `Expected: ${state.maxBlanks}; Actual: ${state.consecutiveBlanks}`,
       );
     }
-    previousLevel = parsed.level;
-    checkHeadingSpacingAndBlanks(doc, idx, parsed, config, issues);
-    if (
-      md024.isEnabled &&
-      recordDuplicateHeading(parsed, shouldCheckSiblingsOnly, seenGlobal, seenByLevel)
-    ) {
-      pushIssue(issues, lineNumber, "MD024");
-    }
-    if (md025.isEnabled && parsed.level === topLevelHeading) {
-      if (hasSeenTopLevel) {
-        pushIssue(issues, lineNumber, "MD025");
-      } else {
-        hasSeenTopLevel = true;
-      }
-    }
+  } else {
+    state.consecutiveBlanks = 0;
+  }
+  if (state.isMd013Enabled && line.length > state.maxLineLength) {
+    pushIssue(
+      state.issues,
+      lineNumber,
+      "MD013",
+      `Expected: ${state.maxLineLength}; Actual: ${line.length}`,
+    );
   }
 };
 
@@ -169,56 +275,23 @@ const checkWhitespaceAndLengthRules = (
   const md012 = markdownSyntaxService.resolveRuleSetting(config, "MD012");
   const md013 = markdownSyntaxService.resolveRuleSetting(config, "MD013");
 
-  const brSpaces = markdownSyntaxService.readNumOpt(md009.options, "br_spaces", 2);
-  const isStrictTrailing = markdownSyntaxService.readBoolOpt(md009.options, "strict", false);
-  const shouldCheckCodeBlockTabs = markdownSyntaxService.readBoolOpt(
-    md010.options,
-    "code_blocks",
-    true,
-  );
-  const maxBlanks = markdownSyntaxService.readNumOpt(md012.options, "maximum", 1);
-  const maxLineLength = markdownSyntaxService.readNumOpt(md013.options, "line_length", 80);
+  const state: WhitespaceCheckState = {
+    doc,
+    issues,
+    isMd009Enabled: md009.isEnabled,
+    isMd010Enabled: md010.isEnabled,
+    isMd012Enabled: md012.isEnabled,
+    isMd013Enabled: md013.isEnabled,
+    brSpaces: markdownSyntaxService.readNumOpt(md009.options, "br_spaces", 2),
+    isStrictTrailing: markdownSyntaxService.readBoolOpt(md009.options, "strict", false),
+    shouldCheckCodeBlockTabs: markdownSyntaxService.readBoolOpt(md010.options, "code_blocks", true),
+    maxBlanks: markdownSyntaxService.readNumOpt(md012.options, "maximum", 1),
+    maxLineLength: markdownSyntaxService.readNumOpt(md013.options, "line_length", 80),
+    consecutiveBlanks: 0,
+  };
 
-  let consecutiveBlanks = 0;
   for (let idx = doc.bodyStartIndex; idx < doc.lines.length; idx += 1) {
-    const line = doc.lines[idx] ?? "";
-    const lineNumber = idx + 1;
-    const isFenceLine = doc.isFenceLineFlags[idx] === true;
-
-    if (md010.isEnabled && (!isFenceLine || shouldCheckCodeBlockTabs)) {
-      const tabIndex = line.indexOf("\t");
-      if (tabIndex >= 0) {
-        pushIssue(issues, lineNumber, "MD010", `Column: ${tabIndex + 1}`);
-      }
-    }
-    if (isFenceLine) {
-      consecutiveBlanks = 0;
-      continue;
-    }
-    if (md009.isEnabled) {
-      const trailingCount = markdownSyntaxService.countTrailingSpaces(line);
-      const isAllowedBreak = !isStrictTrailing && brSpaces >= 2 && trailingCount === brSpaces;
-      if (trailingCount > 0 && !isAllowedBreak) {
-        const expected = !isStrictTrailing && brSpaces >= 2 ? `0 or ${brSpaces}` : "0";
-        pushIssue(issues, lineNumber, "MD009", `Expected: ${expected}; Actual: ${trailingCount}`);
-      }
-    }
-    if (markdownSyntaxService.isBlankLine(line)) {
-      consecutiveBlanks += 1;
-      if (md012.isEnabled && consecutiveBlanks > maxBlanks) {
-        pushIssue(
-          issues,
-          lineNumber,
-          "MD012",
-          `Expected: ${maxBlanks}; Actual: ${consecutiveBlanks}`,
-        );
-      }
-    } else {
-      consecutiveBlanks = 0;
-    }
-    if (md013.isEnabled && line.length > maxLineLength) {
-      pushIssue(issues, lineNumber, "MD013", `Expected: ${maxLineLength}; Actual: ${line.length}`);
-    }
+    evaluateWhitespaceAtLine(state, idx);
   }
 };
 
@@ -256,6 +329,55 @@ const checkFenceRules = (
   }
 };
 
+const isFollowedByNonBlankOutsideList = (doc: MarkdownDocumentStructure, idx: number): boolean => {
+  if (idx + 1 >= doc.lines.length) {
+    return false;
+  }
+  const nextLine = doc.lines[idx + 1] ?? "";
+  if (markdownSyntaxService.isBlankLine(nextLine)) {
+    return false;
+  }
+  const isNextPartOfList =
+    markdownSyntaxService.isListItemMarker(nextLine) ||
+    markdownSyntaxService.isListContinuationLine(
+      nextLine,
+      doc.isFenceOpenFlags[idx + 1] === true,
+      markdownSyntaxService.parseAtxHeading(nextLine) !== null,
+    );
+  return !isNextPartOfList;
+};
+
+const evaluateListLine = (
+  doc: MarkdownDocumentStructure,
+  idx: number,
+  isPreviousLineInList: boolean,
+  issues: MarkdownLintIssue[],
+): boolean => {
+  if (doc.isFenceLineFlags[idx]) {
+    return false;
+  }
+  const line = doc.lines[idx] ?? "";
+  const lineNumber = idx + 1;
+  const isMarker = markdownSyntaxService.isListItemMarker(line);
+  const isHeading = markdownSyntaxService.parseAtxHeading(line) !== null;
+  const isCurrentInList: boolean =
+    isMarker ||
+    (isPreviousLineInList && markdownSyntaxService.isListContinuationLine(line, false, isHeading));
+
+  if (
+    isMarker &&
+    !isPreviousLineInList &&
+    idx > doc.bodyStartIndex &&
+    !markdownSyntaxService.isBlankLine(doc.lines[idx - 1] ?? "")
+  ) {
+    pushIssue(issues, lineNumber, "MD032");
+  }
+  if (isCurrentInList && isFollowedByNonBlankOutsideList(doc, idx)) {
+    pushIssue(issues, lineNumber, "MD032");
+  }
+  return isCurrentInList;
+};
+
 const checkListRules = (
   doc: MarkdownDocumentStructure,
   config: MarkdownLintConfig,
@@ -268,41 +390,7 @@ const checkListRules = (
 
   let isPreviousLineInList = false;
   for (let idx = doc.bodyStartIndex; idx < doc.lines.length; idx += 1) {
-    if (doc.isFenceLineFlags[idx]) {
-      isPreviousLineInList = false;
-      continue;
-    }
-    const line = doc.lines[idx] ?? "";
-    const lineNumber = idx + 1;
-    const isMarker = markdownSyntaxService.isListItemMarker(line);
-    const isHeading = markdownSyntaxService.parseAtxHeading(line) !== null;
-    const isCurrentInList: boolean =
-      isMarker ||
-      (isPreviousLineInList &&
-        markdownSyntaxService.isListContinuationLine(line, false, isHeading));
-
-    if (
-      isMarker &&
-      !isPreviousLineInList &&
-      idx > doc.bodyStartIndex &&
-      !markdownSyntaxService.isBlankLine(doc.lines[idx - 1] ?? "")
-    ) {
-      pushIssue(issues, lineNumber, "MD032");
-    }
-    if (isCurrentInList && idx + 1 < doc.lines.length) {
-      const nextLine = doc.lines[idx + 1] ?? "";
-      const isNextPartOfList =
-        markdownSyntaxService.isListItemMarker(nextLine) ||
-        markdownSyntaxService.isListContinuationLine(
-          nextLine,
-          doc.isFenceOpenFlags[idx + 1] === true,
-          markdownSyntaxService.parseAtxHeading(nextLine) !== null,
-        );
-      if (!markdownSyntaxService.isBlankLine(nextLine) && !isNextPartOfList) {
-        pushIssue(issues, lineNumber, "MD032");
-      }
-    }
-    isPreviousLineInList = isCurrentInList;
+    isPreviousLineInList = evaluateListLine(doc, idx, isPreviousLineInList, issues);
   }
 };
 

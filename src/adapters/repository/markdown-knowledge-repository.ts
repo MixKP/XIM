@@ -200,22 +200,29 @@ const matchesKnowledgeFilter = (entry: KnowledgeEntry, filter: KnowledgeSearchQu
   return true;
 };
 
-const scorePatternRule = (
-  rule: PatternRule,
-  sourceSlug: string,
+const countMatchedTokens = (
+  tokens: Iterable<string>,
+  queryTokens: ReadonlySet<string>,
+  weight: number,
+): number => {
+  let score = 0;
+  for (const token of tokens) {
+    if (queryTokens.has(token)) {
+      score += weight;
+    }
+  }
+  return score;
+};
+
+const scoreProblemSignals = (
+  signals: readonly string[],
   problemLower: string,
   queryTokens: ReadonlySet<string>,
-): PatternRecommendation => {
+): { readonly score: number; readonly matchedSignals: string[] } => {
   let score = 0;
   const matchedSignals: string[] = [];
 
-  for (const token of tokenizeSearchTerms(rule.patternName)) {
-    if (queryTokens.has(token)) {
-      score += 4;
-    }
-  }
-
-  for (const signal of rule.problemSignals) {
+  for (const signal of signals) {
     const signalLower = signal.toLowerCase();
     const signalTerms = tokenizeSearchTerms(signal);
     const overlapCount = signalTerms.filter((token) => queryTokens.has(token)).length;
@@ -227,28 +234,35 @@ const scorePatternRule = (
     }
   }
 
-  for (const token of new Set(tokenizeSearchTerms(rule.whenToUse))) {
-    if (queryTokens.has(token)) {
-      score += 1;
-    }
-  }
+  return { score, matchedSignals };
+};
 
-  if (rule.classification !== undefined) {
-    for (const token of tokenizeSearchTerms(rule.classification)) {
-      if (queryTokens.has(token)) {
-        score += 1;
-      }
-    }
-  }
+const scorePatternRule = (
+  rule: PatternRule,
+  sourceSlug: string,
+  problemLower: string,
+  queryTokens: ReadonlySet<string>,
+): PatternRecommendation => {
+  const signalResult = scoreProblemSignals(rule.problemSignals, problemLower, queryTokens);
+  const nameScore = countMatchedTokens(tokenizeSearchTerms(rule.patternName), queryTokens, 4);
+  const whenScore = countMatchedTokens(
+    new Set(tokenizeSearchTerms(rule.whenToUse)),
+    queryTokens,
+    1,
+  );
+  const classificationScore =
+    rule.classification !== undefined
+      ? countMatchedTokens(tokenizeSearchTerms(rule.classification), queryTokens, 1)
+      : 0;
 
   return {
     patternName: rule.patternName,
     classification: rule.classification,
-    matchedSignals,
+    matchedSignals: signalResult.matchedSignals,
     whenToUse: rule.whenToUse,
     stopRule: rule.stopRule,
     sourceSlug,
-    score,
+    score: nameScore + signalResult.score + whenScore + classificationScore,
   };
 };
 
@@ -261,14 +275,11 @@ const createAuditError = (entry: KnowledgeEntry, message: string): KnowledgeAudi
   };
 };
 
-const auditSingleRecord = (record: LoadedKnowledgeRecord): KnowledgeAuditIssue[] => {
+const auditRecordFrontmatterFields = (
+  record: LoadedKnowledgeRecord,
+  issues: KnowledgeAuditIssue[],
+): void => {
   const { entry } = record;
-  const issues: KnowledgeAuditIssue[] = [];
-
-  if (!record.hasFrontmatter) {
-    issues.push(createAuditError(entry, "Missing YAML frontmatter block."));
-    return issues;
-  }
   if (!record.hasExplicitTitle) {
     issues.push(createAuditError(entry, "Missing explicit 'title' in frontmatter."));
   }
@@ -288,24 +299,43 @@ const auditSingleRecord = (record: LoadedKnowledgeRecord): KnowledgeAuditIssue[]
       ...markdownLintService.lintPlaybookContent(entry.slug, entry.sourcePath, entry.rawMarkdown),
     );
   }
+};
 
+const auditPatternRuleFields = (
+  entry: KnowledgeEntry,
+  rule: PatternRule,
+  issues: KnowledgeAuditIssue[],
+): void => {
+  if (!rule.classification || rule.classification.trim().length === 0) {
+    issues.push(
+      createAuditError(entry, `Pattern '${rule.patternName}' is missing 'classification'.`),
+    );
+  }
+  if (rule.problemSignals.length === 0) {
+    issues.push(
+      createAuditError(entry, `Pattern '${rule.patternName}' has empty 'problemSignals'.`),
+    );
+  }
+  if (rule.whenToUse.trim().length === 0) {
+    issues.push(createAuditError(entry, `Pattern '${rule.patternName}' is missing 'whenToUse'.`));
+  }
+  if (rule.stopRule.trim().length === 0) {
+    issues.push(createAuditError(entry, `Pattern '${rule.patternName}' is missing 'stopRule'.`));
+  }
+};
+
+const auditSingleRecord = (record: LoadedKnowledgeRecord): KnowledgeAuditIssue[] => {
+  const { entry } = record;
+  const issues: KnowledgeAuditIssue[] = [];
+
+  if (!record.hasFrontmatter) {
+    issues.push(createAuditError(entry, "Missing YAML frontmatter block."));
+    return issues;
+  }
+
+  auditRecordFrontmatterFields(record, issues);
   for (const rule of entry.patterns) {
-    if (!rule.classification || rule.classification.trim().length === 0) {
-      issues.push(
-        createAuditError(entry, `Pattern '${rule.patternName}' is missing 'classification'.`),
-      );
-    }
-    if (rule.problemSignals.length === 0) {
-      issues.push(
-        createAuditError(entry, `Pattern '${rule.patternName}' has empty 'problemSignals'.`),
-      );
-    }
-    if (rule.whenToUse.trim().length === 0) {
-      issues.push(createAuditError(entry, `Pattern '${rule.patternName}' is missing 'whenToUse'.`));
-    }
-    if (rule.stopRule.trim().length === 0) {
-      issues.push(createAuditError(entry, `Pattern '${rule.patternName}' is missing 'stopRule'.`));
-    }
+    auditPatternRuleFields(entry, rule, issues);
   }
 
   return issues;

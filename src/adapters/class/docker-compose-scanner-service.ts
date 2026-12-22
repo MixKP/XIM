@@ -51,50 +51,65 @@ const pushCompletedDraft = (
   }
 };
 
-const parseDockerComposeServices = (rawYaml: string): readonly ComposeServiceEntry[] => {
-  const lines = rawYaml.split(/\r?\n/);
-  const services: ComposeServiceEntry[] = [];
-  let isInsideServices = false;
-  let currentDraft: MutableComposeServiceDraft | null = null;
+interface ComposeParseState {
+  readonly services: ComposeServiceEntry[];
+  isInsideServices: boolean;
+  currentDraft: MutableComposeServiceDraft | null;
+}
 
-  for (const rawLine of lines) {
-    const trimmed = rawLine.trim();
-    if (trimmed.length === 0 || trimmed.startsWith("#")) {
-      continue;
-    }
-    const indent = rawLine.length - rawLine.trimStart().length;
+const applyComposePropertyLine = (draft: MutableComposeServiceDraft, trimmed: string): void => {
+  const imageMatch = COMPOSE_IMAGE_LINE_PATTERN.exec(trimmed);
+  if (imageMatch !== null && imageMatch[1] !== undefined) {
+    draft.image = imageMatch[1];
+  } else if (trimmed.startsWith("build:")) {
+    draft.hasBuild = true;
+  }
+};
 
-    if (indent === 0) {
-      if (isInsideServices) {
-        pushCompletedDraft(services, currentDraft);
-        currentDraft = null;
-      }
-      isInsideServices = trimmed === "services:" || trimmed.startsWith("services:");
-      continue;
-    }
+const processComposeLine = (state: ComposeParseState, rawLine: string): void => {
+  const trimmed = rawLine.trim();
+  if (trimmed.length === 0 || trimmed.startsWith("#")) {
+    return;
+  }
+  const indent = rawLine.length - rawLine.trimStart().length;
 
-    if (!isInsideServices) {
-      continue;
+  if (indent === 0) {
+    if (state.isInsideServices) {
+      pushCompletedDraft(state.services, state.currentDraft);
+      state.currentDraft = null;
     }
-
-    if (indent === 2 && trimmed.endsWith(":")) {
-      pushCompletedDraft(services, currentDraft);
-      currentDraft = { name: trimmed.slice(0, -1).trim(), hasBuild: false };
-      continue;
-    }
-
-    if (currentDraft !== null && indent >= 4) {
-      const imageMatch = COMPOSE_IMAGE_LINE_PATTERN.exec(trimmed);
-      if (imageMatch !== null && imageMatch[1] !== undefined) {
-        currentDraft.image = imageMatch[1];
-      } else if (trimmed.startsWith("build:")) {
-        currentDraft.hasBuild = true;
-      }
-    }
+    state.isInsideServices = trimmed === "services:" || trimmed.startsWith("services:");
+    return;
   }
 
-  pushCompletedDraft(services, currentDraft);
-  return services;
+  if (!state.isInsideServices) {
+    return;
+  }
+
+  if (indent === 2 && trimmed.endsWith(":")) {
+    pushCompletedDraft(state.services, state.currentDraft);
+    state.currentDraft = { name: trimmed.slice(0, -1).trim(), hasBuild: false };
+    return;
+  }
+
+  if (state.currentDraft !== null && indent >= 4) {
+    applyComposePropertyLine(state.currentDraft, trimmed);
+  }
+};
+
+const parseDockerComposeServices = (rawYaml: string): readonly ComposeServiceEntry[] => {
+  const state: ComposeParseState = {
+    services: [],
+    isInsideServices: false,
+    currentDraft: null,
+  };
+
+  for (const rawLine of rawYaml.split(/\r?\n/)) {
+    processComposeLine(state, rawLine);
+  }
+
+  pushCompletedDraft(state.services, state.currentDraft);
+  return state.services;
 };
 
 const appendDockerInfraLayer = async (

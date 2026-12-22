@@ -118,6 +118,66 @@ const mapFsFailure = (
   };
 };
 
+const addEligibleFile = (
+  rootPath: string,
+  filePath: string,
+  fileSize: number,
+  shouldIncludeTests: boolean,
+  collected: Set<string>,
+): void => {
+  const relativePath = path.relative(rootPath, filePath).replace(/\\/g, "/");
+  if (fileSize <= MAX_SCAN_FILE_BYTES && shouldScanFilePath(relativePath, shouldIncludeTests)) {
+    collected.add(filePath);
+  }
+};
+
+const collectEligibleFileEntry = async (
+  rootPath: string,
+  fullPath: string,
+  shouldIncludeTests: boolean,
+  collected: Set<string>,
+): Promise<void> => {
+  const relativePath = path.relative(rootPath, fullPath).replace(/\\/g, "/");
+  if (!shouldScanFilePath(relativePath, shouldIncludeTests)) {
+    return;
+  }
+  const fileStat = await tryStatPath(fullPath);
+  if (fileStat.ok && fileStat.value.size <= MAX_SCAN_FILE_BYTES) {
+    collected.add(fullPath);
+  }
+};
+
+const collectDirectoryChildren = async (
+  rootPath: string,
+  dirPath: string,
+  shouldIncludeTests: boolean,
+  collected: Set<string>,
+): Promise<CodeScanFailure | null> => {
+  const entries = await readdir(dirPath, { withFileTypes: true });
+  for (const entry of entries) {
+    const fullPath = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      if (IGNORED_DIRECTORY_NAMES.has(entry.name)) {
+        continue;
+      }
+      const nestedFailure = await collectTargetFilePaths(
+        rootPath,
+        fullPath,
+        shouldIncludeTests,
+        collected,
+      );
+      if (nestedFailure !== null) {
+        return nestedFailure;
+      }
+      continue;
+    }
+    if (entry.isFile()) {
+      await collectEligibleFileEntry(rootPath, fullPath, shouldIncludeTests, collected);
+    }
+  }
+  return null;
+};
+
 const collectTargetFilePaths = async (
   rootPath: string,
   targetPath: string,
@@ -136,45 +196,13 @@ const collectTargetFilePaths = async (
   }
   const stats = statAttempt.value;
   if (stats.isFile()) {
-    const relativePath = path.relative(rootPath, targetPath).replace(/\\/g, "/");
-    if (stats.size <= MAX_SCAN_FILE_BYTES && shouldScanFilePath(relativePath, shouldIncludeTests)) {
-      collected.add(targetPath);
-    }
+    addEligibleFile(rootPath, targetPath, stats.size, shouldIncludeTests, collected);
     return null;
   }
   if (!stats.isDirectory()) {
     return null;
   }
-
-  const entries = await readdir(targetPath, { withFileTypes: true });
-  for (const entry of entries) {
-    if (entry.isDirectory()) {
-      if (!IGNORED_DIRECTORY_NAMES.has(entry.name)) {
-        const nestedFailure = await collectTargetFilePaths(
-          rootPath,
-          path.join(targetPath, entry.name),
-          shouldIncludeTests,
-          collected,
-        );
-        if (nestedFailure !== null) {
-          return nestedFailure;
-        }
-      }
-      continue;
-    }
-    if (entry.isFile()) {
-      const fullPath = path.join(targetPath, entry.name);
-      const relativePath = path.relative(rootPath, fullPath).replace(/\\/g, "/");
-      if (!shouldScanFilePath(relativePath, shouldIncludeTests)) {
-        continue;
-      }
-      const fileStat = await tryStatPath(fullPath);
-      if (fileStat.ok && fileStat.value.size <= MAX_SCAN_FILE_BYTES) {
-        collected.add(fullPath);
-      }
-    }
-  }
-  return null;
+  return collectDirectoryChildren(rootPath, targetPath, shouldIncludeTests, collected);
 };
 
 export class FilesystemCodeScanner implements WorkspaceCodeScanner {

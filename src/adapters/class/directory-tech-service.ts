@@ -136,14 +136,21 @@ const readPackageDeps = async (dirPath: string): Promise<PackageDependencyInfo |
   return { packageName, dependencies: deps };
 };
 
-const detectDirectoryTech = async (dirPath: string): Promise<ArchitectureTechSlug | undefined> => {
-  if (await filesystemPathService.pathExists(path.join(dirPath, "go.mod"))) {
-    return "go";
-  }
-  if (await filesystemPathService.pathExists(path.join(dirPath, "Cargo.toml"))) {
-    return "rust";
-  }
+interface NodePackageTechRule {
+  readonly packages: readonly string[];
+  readonly tech: ArchitectureTechSlug;
+}
 
+const NODE_PACKAGE_TECH_RULES: readonly NodePackageTechRule[] = [
+  { packages: ["next"], tech: "nextjs" },
+  { packages: ["@nestjs/core"], tech: "nestjs" },
+  { packages: ["@angular/core"], tech: "angular" },
+  { packages: ["vue", "nuxt"], tech: "vue" },
+  { packages: ["react"], tech: "react" },
+  { packages: ["hono"], tech: "hono" },
+];
+
+const detectJvmOrPythonTech = async (dirPath: string): Promise<ArchitectureTechSlug | null> => {
   const pomXml = await filesystemPathService.readTextFileIfPresent(path.join(dirPath, "pom.xml"));
   const gradleFile =
     (await filesystemPathService.readTextFileIfPresent(path.join(dirPath, "build.gradle"))) ??
@@ -164,34 +171,41 @@ const detectDirectoryTech = async (dirPath: string): Promise<ArchitectureTechSlu
     return FASTAPI_PATTERN.test(pythonManifest) ? "fastapi" : "python";
   }
 
+  return null;
+};
+
+const resolveNodePackageTech = async (
+  dirPath: string,
+  dependencies: readonly string[],
+): Promise<ArchitectureTechSlug> => {
+  const depSet = new Set(dependencies.map((dep) => dep.toLowerCase()));
+  for (const rule of NODE_PACKAGE_TECH_RULES) {
+    if (rule.packages.some((pkg) => depSet.has(pkg))) {
+      return rule.tech;
+    }
+  }
+  const hasTs =
+    depSet.has("typescript") ||
+    (await filesystemPathService.pathExists(path.join(dirPath, "tsconfig.json")));
+  return hasTs ? "typescript" : "nodejs";
+};
+
+const detectDirectoryTech = async (dirPath: string): Promise<ArchitectureTechSlug | undefined> => {
+  if (await filesystemPathService.pathExists(path.join(dirPath, "go.mod"))) {
+    return "go";
+  }
+  if (await filesystemPathService.pathExists(path.join(dirPath, "Cargo.toml"))) {
+    return "rust";
+  }
+
+  const jvmOrPythonTech = await detectJvmOrPythonTech(dirPath);
+  if (jvmOrPythonTech !== null) {
+    return jvmOrPythonTech;
+  }
+
   const pkgInfo = await readPackageDeps(dirPath);
   if (pkgInfo !== null) {
-    const depSet = new Set(pkgInfo.dependencies.map((dep) => dep.toLowerCase()));
-    if (depSet.has("next")) {
-      return "nextjs";
-    }
-    if (depSet.has("@nestjs/core")) {
-      return "nestjs";
-    }
-    if (depSet.has("@angular/core")) {
-      return "angular";
-    }
-    if (depSet.has("vue") || depSet.has("nuxt")) {
-      return "vue";
-    }
-    if (depSet.has("react")) {
-      return "react";
-    }
-    if (depSet.has("hono")) {
-      return "hono";
-    }
-    if (
-      depSet.has("typescript") ||
-      (await filesystemPathService.pathExists(path.join(dirPath, "tsconfig.json")))
-    ) {
-      return "typescript";
-    }
-    return "nodejs";
+    return resolveNodePackageTech(dirPath, pkgInfo.dependencies);
   }
 
   return undefined;

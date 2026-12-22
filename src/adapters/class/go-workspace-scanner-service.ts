@@ -62,6 +62,77 @@ const scanGoFileImports = (
   }
 };
 
+interface GoWorkspaceScanAccumulator {
+  readonly layers: ArchitectureLayerSpec[];
+  readonly nodes: ArchitectureNodeSpec[];
+  readonly importPathToNodeId: Map<string, string>;
+  readonly nodeFilesMap: Map<string, readonly string[]>;
+}
+
+const collectGoRootLayer = async (
+  workspaceRoot: string,
+  modulePath: string,
+  rootDef: GoWorkspaceRootDef,
+  acc: GoWorkspaceScanAccumulator,
+): Promise<void> => {
+  const rootDirPath = path.join(workspaceRoot, rootDef.dirName);
+  if (!(await filesystemPathService.pathExists(rootDirPath))) {
+    return;
+  }
+  const subDirs = (await directoryTechService.listEntriesSafely(rootDirPath))
+    .filter((entry) => entry.isDirectory() && !IGNORED_SCAN_DIRS.has(entry.name))
+    .slice(0, MAX_NODES_PER_LAYER);
+
+  if (subDirs.length === 0) {
+    return;
+  }
+
+  acc.layers.push({ id: rootDef.dirName, label: rootDef.label, kind: rootDef.kind });
+
+  for (const subDir of subDirs) {
+    const subDirPath = path.join(rootDirPath, subDir.name);
+    const nodeId = `${rootDef.dirName}-${subDir.name}`;
+    const inferredKind =
+      rootDef.dirName === "cmd" ? "api" : directoryTechService.classifyDirectoryKind(subDir.name);
+
+    acc.nodes.push({
+      id: nodeId,
+      label: `${rootDef.dirName}/${subDir.name}`,
+      layerId: rootDef.dirName,
+      kind: inferredKind,
+      tech: "go",
+    });
+
+    const goFiles = (await directoryTechService.collectSourceFiles(subDirPath, 2)).filter((file) =>
+      file.endsWith(".go"),
+    );
+    acc.nodeFilesMap.set(nodeId, goFiles);
+
+    const relativePkgPath = `${rootDef.dirName}/${subDir.name}`;
+    acc.importPathToNodeId.set(relativePkgPath, nodeId);
+    if (modulePath.length > 0) {
+      acc.importPathToNodeId.set(`${modulePath}/${relativePkgPath}`, nodeId);
+    }
+  }
+};
+
+const collectAllGoImportEdges = async (
+  nodeFilesMap: ReadonlyMap<string, readonly string[]>,
+  importPathToNodeId: ReadonlyMap<string, string>,
+): Promise<ArchitectureEdgeSpec[]> => {
+  const edges: ArchitectureEdgeSpec[] = [];
+  const seenEdges = new Set<string>();
+  for (const [fromNodeId, files] of nodeFilesMap.entries()) {
+    for (const filePath of files) {
+      const content = await directoryTechService.readTextIfExists(filePath);
+      if (content !== null) {
+        scanGoFileImports(content, fromNodeId, importPathToNodeId, edges, seenEdges);
+      }
+    }
+  }
+  return edges;
+};
+
 const scanGoWorkspace = async (
   workspaceRoot: string,
   projectName: string,
@@ -76,72 +147,27 @@ const scanGoWorkspace = async (
   const moduleMatch = GO_MODULE_DIRECTIVE_PATTERN.exec(goModContent);
   const modulePath = moduleMatch?.[1]?.trim() ?? "";
 
-  const layers: ArchitectureLayerSpec[] = [];
-  const nodes: ArchitectureNodeSpec[] = [];
-  const importPathToNodeId = new Map<string, string>();
-  const nodeFilesMap = new Map<string, readonly string[]>();
+  const acc: GoWorkspaceScanAccumulator = {
+    layers: [],
+    nodes: [],
+    importPathToNodeId: new Map<string, string>(),
+    nodeFilesMap: new Map<string, readonly string[]>(),
+  };
 
   for (const rootDef of GO_WORKSPACE_ROOTS) {
-    const rootDirPath = path.join(workspaceRoot, rootDef.dirName);
-    if (!(await filesystemPathService.pathExists(rootDirPath))) {
-      continue;
-    }
-    const subDirs = (await directoryTechService.listEntriesSafely(rootDirPath))
-      .filter((entry) => entry.isDirectory() && !IGNORED_SCAN_DIRS.has(entry.name))
-      .slice(0, MAX_NODES_PER_LAYER);
-
-    if (subDirs.length === 0) {
-      continue;
-    }
-
-    layers.push({ id: rootDef.dirName, label: rootDef.label, kind: rootDef.kind });
-
-    for (const subDir of subDirs) {
-      const subDirPath = path.join(rootDirPath, subDir.name);
-      const nodeId = `${rootDef.dirName}-${subDir.name}`;
-      const inferredKind =
-        rootDef.dirName === "cmd" ? "api" : directoryTechService.classifyDirectoryKind(subDir.name);
-
-      nodes.push({
-        id: nodeId,
-        label: `${rootDef.dirName}/${subDir.name}`,
-        layerId: rootDef.dirName,
-        kind: inferredKind,
-        tech: "go",
-      });
-
-      const goFiles = (await directoryTechService.collectSourceFiles(subDirPath, 2)).filter(
-        (file) => file.endsWith(".go"),
-      );
-      nodeFilesMap.set(nodeId, goFiles);
-
-      const relativePkgPath = `${rootDef.dirName}/${subDir.name}`;
-      importPathToNodeId.set(relativePkgPath, nodeId);
-      if (modulePath.length > 0) {
-        importPathToNodeId.set(`${modulePath}/${relativePkgPath}`, nodeId);
-      }
-    }
+    await collectGoRootLayer(workspaceRoot, modulePath, rootDef, acc);
   }
 
-  if (nodes.length === 0) {
+  if (acc.nodes.length === 0) {
     return null;
   }
 
-  const edges: ArchitectureEdgeSpec[] = [];
-  const seenEdges = new Set<string>();
-  for (const [fromNodeId, files] of nodeFilesMap.entries()) {
-    for (const filePath of files) {
-      const content = await directoryTechService.readTextIfExists(filePath);
-      if (content !== null) {
-        scanGoFileImports(content, fromNodeId, importPathToNodeId, edges, seenEdges);
-      }
-    }
-  }
+  const edges = await collectAllGoImportEdges(acc.nodeFilesMap, acc.importPathToNodeId);
 
   return {
     title: `${projectName} Architecture`,
-    layers,
-    nodes,
+    layers: acc.layers,
+    nodes: acc.nodes,
     edges,
   };
 };

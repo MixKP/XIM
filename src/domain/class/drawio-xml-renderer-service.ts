@@ -2,6 +2,7 @@ import { xmlTextService } from "./xml-text-service.js";
 import {
   DEFAULT_LAYER_BY_KIND,
   type ArchitectureDiagramSpec,
+  type ArchitectureEdgeSpec,
   type ArchitectureLayerSpec,
   type ArchitectureNodeKind,
   type ArchitectureNodeSpec,
@@ -120,7 +121,15 @@ const buildSwimlaneStyle = (effectiveLayerKind: ArchitectureNodeKind): string =>
   return `${styleParts.join(";")};`;
 };
 
-const renderDrawioXml = (spec: ArchitectureDiagramSpec): string => {
+interface LaneCellRenderContext {
+  readonly layer: ArchitectureLayerSpec;
+  readonly laneNodes: readonly ArchitectureNodeSpec[];
+  readonly laneWidth: number;
+  readonly laneY: number;
+  readonly nodeToCellId: Map<string, string>;
+}
+
+const validateArchitectureDiagramSpec = (spec: ArchitectureDiagramSpec): string => {
   const normalizedTitle = spec.title.trim();
   if (normalizedTitle.length === 0) {
     throw new Error("Architecture diagram title is required.");
@@ -150,6 +159,90 @@ const renderDrawioXml = (spec: ArchitectureDiagramSpec): string => {
     }
   }
 
+  return normalizedTitle;
+};
+
+const renderSwimlaneAndNodeCells = (
+  ctx: LaneCellRenderContext,
+): { readonly lines: readonly string[]; readonly nextLaneY: number } => {
+  const rowCount = Math.max(1, Math.ceil(ctx.laneNodes.length / COLUMNS_PER_LANE));
+  const laneHeight =
+    LANE_HEADER_HEIGHT +
+    NODE_GAP_Y +
+    rowCount * NODE_HEIGHT +
+    (rowCount - 1) * NODE_GAP_Y +
+    LANE_PADDING_BOTTOM;
+
+  const laneCellId = toSafeCellId("layer", ctx.layer.id);
+  const effectiveLayerKind = ctx.layer.kind ?? "module";
+  const laneStyle = buildSwimlaneStyle(effectiveLayerKind);
+
+  const lines: string[] = [
+    `        <mxCell id="${xmlTextService.escapeXml(laneCellId)}" value="${xmlTextService.escapeXml(ctx.layer.label)}" style="${laneStyle}" vertex="1" parent="1">`,
+    `          <mxGeometry x="${CANVAS_ORIGIN_X}" y="${ctx.laneY}" width="${ctx.laneWidth}" height="${laneHeight}" as="geometry" />`,
+    "        </mxCell>",
+  ];
+
+  for (let index = 0; index < ctx.laneNodes.length; index += 1) {
+    const node = ctx.laneNodes[index];
+    if (node === undefined) {
+      continue;
+    }
+    const col = index % COLUMNS_PER_LANE;
+    const row = Math.floor(index / COLUMNS_PER_LANE);
+    const nodeX = LANE_PADDING_X + col * (NODE_WIDTH + NODE_GAP_X);
+    const nodeY = LANE_HEADER_HEIGHT + NODE_GAP_Y + row * (NODE_HEIGHT + NODE_GAP_Y);
+    const nodeCellId = toSafeCellId("node", node.id);
+    ctx.nodeToCellId.set(node.id, nodeCellId);
+
+    const effectiveNodeKind = node.kind ?? effectiveLayerKind;
+    const resolvedTech =
+      architectureTechService.normalizeTechSlug(node.tech) ??
+      architectureTechService.inferTechSlugFromText(node.label) ??
+      architectureTechService.inferTechSlugFromText(node.subtitle ?? "");
+    const nodeStyle = buildNodeCardStyle(effectiveNodeKind, resolvedTech);
+    const htmlValue = buildNodeHtmlValue(node.label, node.subtitle);
+
+    lines.push(
+      `        <mxCell id="${xmlTextService.escapeXml(nodeCellId)}" value="${xmlTextService.escapeXml(htmlValue)}" style="${nodeStyle}" vertex="1" parent="${xmlTextService.escapeXml(laneCellId)}">`,
+      `          <mxGeometry x="${nodeX}" y="${nodeY}" width="${NODE_WIDTH}" height="${NODE_HEIGHT}" as="geometry" />`,
+      "        </mxCell>",
+    );
+  }
+
+  return { lines, nextLaneY: ctx.laneY + laneHeight + LANE_GAP_Y };
+};
+
+const renderDiagramEdgeCells = (
+  edges: readonly ArchitectureEdgeSpec[],
+  nodeToCellId: ReadonlyMap<string, string>,
+): readonly string[] => {
+  const lines: string[] = [];
+  for (let index = 0; index < edges.length; index += 1) {
+    const edge = edges[index];
+    if (edge === undefined) {
+      continue;
+    }
+    const sourceCellId = nodeToCellId.get(edge.from);
+    const targetCellId = nodeToCellId.get(edge.to);
+    if (sourceCellId === undefined || targetCellId === undefined) {
+      continue;
+    }
+    const edgeCellId = `edge-${index + 1}`;
+    const edgeLabel = edge.label !== undefined ? xmlTextService.escapeXml(edge.label.trim()) : "";
+
+    lines.push(
+      `        <mxCell id="${edgeCellId}" value="${edgeLabel}" style="${DEFAULT_EDGE_STYLE}" edge="1" parent="1" source="${xmlTextService.escapeXml(sourceCellId)}" target="${xmlTextService.escapeXml(targetCellId)}">`,
+      '          <mxGeometry relative="1" as="geometry" />',
+      "        </mxCell>",
+    );
+  }
+  return lines;
+};
+
+const renderDrawioXml = (spec: ArchitectureDiagramSpec): string => {
+  const normalizedTitle = validateArchitectureDiagramSpec(spec);
+
   const declaredLayerIds = new Set(spec.layers.map((layer) => layer.id));
   const unassignedNodes = spec.nodes.filter(
     (node) => node.layerId === undefined || !declaredLayerIds.has(node.layerId),
@@ -176,74 +269,18 @@ const renderDrawioXml = (spec: ArchitectureDiagramSpec): string => {
       layer.id === UNASSIGNED_LAYER_SPEC.id
         ? unassignedNodes
         : spec.nodes.filter((node) => node.layerId === layer.id);
-
-    const rowCount = Math.max(1, Math.ceil(laneNodes.length / COLUMNS_PER_LANE));
-    const laneHeight =
-      LANE_HEADER_HEIGHT +
-      NODE_GAP_Y +
-      rowCount * NODE_HEIGHT +
-      (rowCount - 1) * NODE_GAP_Y +
-      LANE_PADDING_BOTTOM;
-
-    const laneCellId = toSafeCellId("layer", layer.id);
-    const effectiveLayerKind = layer.kind ?? "module";
-    const laneStyle = buildSwimlaneStyle(effectiveLayerKind);
-
-    cellXmlLines.push(
-      `        <mxCell id="${xmlTextService.escapeXml(laneCellId)}" value="${xmlTextService.escapeXml(layer.label)}" style="${laneStyle}" vertex="1" parent="1">`,
-      `          <mxGeometry x="${CANVAS_ORIGIN_X}" y="${currentLaneY}" width="${laneWidth}" height="${laneHeight}" as="geometry" />`,
-      "        </mxCell>",
-    );
-
-    for (let index = 0; index < laneNodes.length; index += 1) {
-      const node = laneNodes[index];
-      if (node === undefined) {
-        continue;
-      }
-      const col = index % COLUMNS_PER_LANE;
-      const row = Math.floor(index / COLUMNS_PER_LANE);
-      const nodeX = LANE_PADDING_X + col * (NODE_WIDTH + NODE_GAP_X);
-      const nodeY = LANE_HEADER_HEIGHT + NODE_GAP_Y + row * (NODE_HEIGHT + NODE_GAP_Y);
-      const nodeCellId = toSafeCellId("node", node.id);
-      nodeToCellId.set(node.id, nodeCellId);
-
-      const effectiveNodeKind = node.kind ?? effectiveLayerKind;
-      const resolvedTech =
-        architectureTechService.normalizeTechSlug(node.tech) ??
-        architectureTechService.inferTechSlugFromText(node.label) ??
-        architectureTechService.inferTechSlugFromText(node.subtitle ?? "");
-      const nodeStyle = buildNodeCardStyle(effectiveNodeKind, resolvedTech);
-      const htmlValue = buildNodeHtmlValue(node.label, node.subtitle);
-
-      cellXmlLines.push(
-        `        <mxCell id="${xmlTextService.escapeXml(nodeCellId)}" value="${xmlTextService.escapeXml(htmlValue)}" style="${nodeStyle}" vertex="1" parent="${xmlTextService.escapeXml(laneCellId)}">`,
-        `          <mxGeometry x="${nodeX}" y="${nodeY}" width="${NODE_WIDTH}" height="${NODE_HEIGHT}" as="geometry" />`,
-        "        </mxCell>",
-      );
-    }
-
-    currentLaneY += laneHeight + LANE_GAP_Y;
+    const rendered = renderSwimlaneAndNodeCells({
+      layer,
+      laneNodes,
+      laneWidth,
+      laneY: currentLaneY,
+      nodeToCellId,
+    });
+    cellXmlLines.push(...rendered.lines);
+    currentLaneY = rendered.nextLaneY;
   }
 
-  for (let index = 0; index < spec.edges.length; index += 1) {
-    const edge = spec.edges[index];
-    if (edge === undefined) {
-      continue;
-    }
-    const sourceCellId = nodeToCellId.get(edge.from);
-    const targetCellId = nodeToCellId.get(edge.to);
-    if (sourceCellId === undefined || targetCellId === undefined) {
-      continue;
-    }
-    const edgeCellId = `edge-${index + 1}`;
-    const edgeLabel = edge.label !== undefined ? xmlTextService.escapeXml(edge.label.trim()) : "";
-
-    cellXmlLines.push(
-      `        <mxCell id="${edgeCellId}" value="${edgeLabel}" style="${DEFAULT_EDGE_STYLE}" edge="1" parent="1" source="${xmlTextService.escapeXml(sourceCellId)}" target="${xmlTextService.escapeXml(targetCellId)}">`,
-      '          <mxGeometry relative="1" as="geometry" />',
-      "        </mxCell>",
-    );
-  }
+  cellXmlLines.push(...renderDiagramEdgeCells(spec.edges, nodeToCellId));
 
   const pageHeight = Math.max(MIN_PAGE_HEIGHT, currentLaneY + PAGE_BOTTOM_MARGIN);
   const pageWidth = laneWidth + CANVAS_ORIGIN_X * 2;

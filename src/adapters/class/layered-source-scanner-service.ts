@@ -121,6 +121,50 @@ const extractDottedImportEdges = (
   }
 };
 
+interface LayeredWorkspaceAccumulator {
+  readonly layers: ArchitectureLayerSpec[];
+  readonly nodes: ArchitectureNodeSpec[];
+  readonly fileToNodeId: Map<string, string>;
+  readonly nodeFilesMap: Map<string, readonly string[]>;
+  readonly layerNameToFirstNodeId: Map<string, string>;
+}
+
+const extractJsImportEdges = (
+  filePath: string,
+  rawContent: string,
+  fromNodeId: string,
+  context: PolyglotEdgeScanContext,
+): void => {
+  JS_IMPORT_PATTERN.lastIndex = 0;
+  let match: RegExpExecArray | null = JS_IMPORT_PATTERN.exec(rawContent);
+  while (match !== null) {
+    const specifier = match[1] ?? match[2] ?? "";
+    if (specifier.startsWith(".")) {
+      const targetNodeId = resolveTargetNodeId(filePath, specifier, context.fileToNodeId);
+      if (targetNodeId !== null) {
+        addUniqueEdge(context.edges, context.seenEdges, fromNodeId, targetNodeId);
+      }
+    }
+    match = JS_IMPORT_PATTERN.exec(rawContent);
+  }
+};
+
+const extractRustUseEdges = (
+  rawContent: string,
+  fromNodeId: string,
+  context: PolyglotEdgeScanContext,
+): void => {
+  RUST_USE_PATTERN.lastIndex = 0;
+  let match: RegExpExecArray | null = RUST_USE_PATTERN.exec(rawContent);
+  while (match !== null) {
+    const targetNodeId = context.layerNameToFirstNodeId.get((match[1] ?? "").toLowerCase());
+    if (targetNodeId !== undefined) {
+      addUniqueEdge(context.edges, context.seenEdges, fromNodeId, targetNodeId);
+    }
+    match = RUST_USE_PATTERN.exec(rawContent);
+  }
+};
+
 const extractPolyglotFileEdges = (
   filePath: string,
   rawContent: string,
@@ -128,41 +172,85 @@ const extractPolyglotFileEdges = (
   context: PolyglotEdgeScanContext,
 ): void => {
   if (JS_FILE_EXTENSION_PATTERN.test(filePath)) {
-    JS_IMPORT_PATTERN.lastIndex = 0;
-    let match: RegExpExecArray | null = JS_IMPORT_PATTERN.exec(rawContent);
-    while (match !== null) {
-      const specifier = match[1] ?? match[2] ?? "";
-      if (specifier.startsWith(".")) {
-        const targetNodeId = resolveTargetNodeId(filePath, specifier, context.fileToNodeId);
-        if (targetNodeId !== null) {
-          addUniqueEdge(context.edges, context.seenEdges, fromNodeId, targetNodeId);
-        }
-      }
-      match = JS_IMPORT_PATTERN.exec(rawContent);
-    }
+    extractJsImportEdges(filePath, rawContent, fromNodeId, context);
     return;
   }
-
   if (filePath.endsWith(".rs")) {
-    RUST_USE_PATTERN.lastIndex = 0;
-    let match: RegExpExecArray | null = RUST_USE_PATTERN.exec(rawContent);
-    while (match !== null) {
-      const targetNodeId = context.layerNameToFirstNodeId.get((match[1] ?? "").toLowerCase());
-      if (targetNodeId !== undefined) {
-        addUniqueEdge(context.edges, context.seenEdges, fromNodeId, targetNodeId);
-      }
-      match = RUST_USE_PATTERN.exec(rawContent);
-    }
+    extractRustUseEdges(rawContent, fromNodeId, context);
     return;
   }
-
   if (filePath.endsWith(".py")) {
     extractDottedImportEdges(rawContent, PYTHON_IMPORT_PATTERN, fromNodeId, context);
     return;
   }
-
   if (filePath.endsWith(".java")) {
     extractDottedImportEdges(rawContent, JAVA_IMPORT_PATTERN, fromNodeId, context);
+  }
+};
+
+const collectSingleLayerNodes = async (
+  srcRoot: string,
+  layerDirName: string,
+  rootTech: ArchitectureTechSlug | undefined,
+  acc: LayeredWorkspaceAccumulator,
+): Promise<void> => {
+  const layerKind = directoryTechService.classifyDirectoryKind(layerDirName);
+  const layerLabel = directoryTechService.toDisplayLabel(layerDirName);
+  const layerPath = path.join(srcRoot, layerDirName);
+  acc.layers.push({ id: layerDirName, label: layerLabel, kind: layerKind });
+
+  const children = await directoryTechService.listEntriesSafely(layerPath);
+  const representativeItems = children
+    .filter(
+      (entry) =>
+        !IGNORED_SCAN_DIRS.has(entry.name) &&
+        (entry.isDirectory() || (entry.isFile() && SOURCE_FILE_PATTERN.test(entry.name))),
+    )
+    .slice(0, MAX_NODES_PER_LAYER);
+
+  for (const item of representativeItems) {
+    const itemPath = path.join(layerPath, item.name);
+    const baseId = item.name.replace(/\.[a-z0-9]+$/i, "");
+    const nodeId = `${layerDirName}-${baseId}`;
+    if (!acc.layerNameToFirstNodeId.has(layerDirName.toLowerCase())) {
+      acc.layerNameToFirstNodeId.set(layerDirName.toLowerCase(), nodeId);
+    }
+
+    const rawItemLabel = directoryTechService.toDisplayLabel(item.name);
+    const nodeLabel =
+      item.isDirectory() && ROLE_SUBFOLDER_NAMES.has(item.name.toLowerCase())
+        ? `${layerLabel} ${rawItemLabel}`
+        : rawItemLabel;
+
+    acc.nodes.push({
+      id: nodeId,
+      label: nodeLabel,
+      layerId: layerDirName,
+      kind: layerKind,
+      tech: rootTech,
+    });
+
+    const itemFiles = item.isDirectory()
+      ? await directoryTechService.collectSourceFiles(itemPath, 2)
+      : [itemPath];
+    acc.nodeFilesMap.set(nodeId, itemFiles);
+    for (const filePath of itemFiles) {
+      acc.fileToNodeId.set(path.resolve(filePath), nodeId);
+    }
+  }
+};
+
+const scanAllLayeredFileEdges = async (
+  nodeFilesMap: ReadonlyMap<string, readonly string[]>,
+  scanContext: PolyglotEdgeScanContext,
+): Promise<void> => {
+  for (const [fromNodeId, files] of nodeFilesMap.entries()) {
+    for (const filePath of files) {
+      const rawContent = await directoryTechService.readTextIfExists(filePath);
+      if (rawContent !== null) {
+        extractPolyglotFileEdges(filePath, rawContent, fromNodeId, scanContext);
+      }
+    }
   }
 };
 
@@ -184,89 +272,35 @@ const scanLayeredSrcWorkspace = async (
     return null;
   }
 
-  const layers: ArchitectureLayerSpec[] = [];
-  const nodes: ArchitectureNodeSpec[] = [];
-  const fileToNodeId = new Map<string, string>();
-  const nodeFilesMap = new Map<string, readonly string[]>();
-  const layerNameToFirstNodeId = new Map<string, string>();
+  const acc: LayeredWorkspaceAccumulator = {
+    layers: [],
+    nodes: [],
+    fileToNodeId: new Map<string, string>(),
+    nodeFilesMap: new Map<string, readonly string[]>(),
+    layerNameToFirstNodeId: new Map<string, string>(),
+  };
 
   for (const layerDir of layerDirs) {
-    const layerKind = directoryTechService.classifyDirectoryKind(layerDir.name);
-    const layerLabel = directoryTechService.toDisplayLabel(layerDir.name);
-    const layerPath = path.join(srcRoot, layerDir.name);
-    layers.push({
-      id: layerDir.name,
-      label: layerLabel,
-      kind: layerKind,
-    });
-
-    const children = await directoryTechService.listEntriesSafely(layerPath);
-    const representativeItems = children
-      .filter(
-        (entry) =>
-          !IGNORED_SCAN_DIRS.has(entry.name) &&
-          (entry.isDirectory() || (entry.isFile() && SOURCE_FILE_PATTERN.test(entry.name))),
-      )
-      .slice(0, MAX_NODES_PER_LAYER);
-
-    for (const item of representativeItems) {
-      const itemPath = path.join(layerPath, item.name);
-      const baseId = item.name.replace(/\.[a-z0-9]+$/i, "");
-      const nodeId = `${layerDir.name}-${baseId}`;
-      if (!layerNameToFirstNodeId.has(layerDir.name.toLowerCase())) {
-        layerNameToFirstNodeId.set(layerDir.name.toLowerCase(), nodeId);
-      }
-
-      const rawItemLabel = directoryTechService.toDisplayLabel(item.name);
-      const nodeLabel =
-        item.isDirectory() && ROLE_SUBFOLDER_NAMES.has(item.name.toLowerCase())
-          ? `${layerLabel} ${rawItemLabel}`
-          : rawItemLabel;
-
-      nodes.push({
-        id: nodeId,
-        label: nodeLabel,
-        layerId: layerDir.name,
-        kind: layerKind,
-        tech: rootTech,
-      });
-
-      const itemFiles = item.isDirectory()
-        ? await directoryTechService.collectSourceFiles(itemPath, 2)
-        : [itemPath];
-      nodeFilesMap.set(nodeId, itemFiles);
-      for (const filePath of itemFiles) {
-        fileToNodeId.set(path.resolve(filePath), nodeId);
-      }
-    }
+    await collectSingleLayerNodes(srcRoot, layerDir.name, rootTech, acc);
   }
 
-  if (nodes.length === 0) {
+  if (acc.nodes.length === 0) {
     return null;
   }
 
   const edges: ArchitectureEdgeSpec[] = [];
-  const seenEdges = new Set<string>();
   const scanContext: PolyglotEdgeScanContext = {
-    fileToNodeId,
-    layerNameToFirstNodeId,
+    fileToNodeId: acc.fileToNodeId,
+    layerNameToFirstNodeId: acc.layerNameToFirstNodeId,
     edges,
-    seenEdges,
+    seenEdges: new Set<string>(),
   };
-
-  for (const [fromNodeId, files] of nodeFilesMap.entries()) {
-    for (const filePath of files) {
-      const rawContent = await directoryTechService.readTextIfExists(filePath);
-      if (rawContent !== null) {
-        extractPolyglotFileEdges(filePath, rawContent, fromNodeId, scanContext);
-      }
-    }
-  }
+  await scanAllLayeredFileEdges(acc.nodeFilesMap, scanContext);
 
   return {
     title: `${projectName} Architecture`,
-    layers,
-    nodes,
+    layers: acc.layers,
+    nodes: acc.nodes,
     edges,
   };
 };

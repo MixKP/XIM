@@ -130,50 +130,72 @@ const shouldInsertBlankAfterLine = (ctx: StructuralLineContext): boolean => {
   );
 };
 
+interface BlankCollapseState {
+  readonly collapsed: string[];
+  activeFence: ParsedFenceOpening | null;
+  consecutiveBlanks: number;
+}
+
+const processBodyLineForBlankCollapse = (
+  state: BlankCollapseState,
+  line: string,
+  maxBlanks: number,
+): void => {
+  if (state.activeFence !== null) {
+    if (
+      markdownSyntaxService.isFenceClosingLine(
+        line,
+        state.activeFence.fenceChar,
+        state.activeFence.fenceLen,
+      )
+    ) {
+      state.activeFence = null;
+    }
+    state.consecutiveBlanks = 0;
+    state.collapsed.push(line);
+    return;
+  }
+
+  const opening = markdownSyntaxService.parseFenceOpening(line);
+  if (opening !== null) {
+    state.activeFence = opening;
+    state.consecutiveBlanks = 0;
+    state.collapsed.push(line);
+    return;
+  }
+
+  if (markdownSyntaxService.isBlankLine(line)) {
+    state.consecutiveBlanks += 1;
+    if (state.consecutiveBlanks <= maxBlanks) {
+      state.collapsed.push(line);
+    }
+    return;
+  }
+
+  state.consecutiveBlanks = 0;
+  state.collapsed.push(line);
+};
+
 const collapseExcessBlanks = (
   lines: readonly string[],
   bodyStartIndex: number,
   maxBlanks: number,
 ): readonly string[] => {
-  const collapsed: string[] = [];
-  let activeFence: ParsedFenceOpening | null = null;
-  let consecutiveBlanks = 0;
+  const state: BlankCollapseState = {
+    collapsed: [],
+    activeFence: null,
+    consecutiveBlanks: 0,
+  };
 
   for (let idx = 0; idx < lines.length; idx += 1) {
     const line = lines[idx] ?? "";
     if (idx < bodyStartIndex) {
-      collapsed.push(line);
+      state.collapsed.push(line);
       continue;
     }
-    if (activeFence === null) {
-      const opening = markdownSyntaxService.parseFenceOpening(line);
-      if (opening !== null) {
-        activeFence = opening;
-        consecutiveBlanks = 0;
-        collapsed.push(line);
-        continue;
-      }
-    } else {
-      if (
-        markdownSyntaxService.isFenceClosingLine(line, activeFence.fenceChar, activeFence.fenceLen)
-      ) {
-        activeFence = null;
-      }
-      consecutiveBlanks = 0;
-      collapsed.push(line);
-      continue;
-    }
-    if (markdownSyntaxService.isBlankLine(line)) {
-      consecutiveBlanks += 1;
-      if (consecutiveBlanks <= maxBlanks) {
-        collapsed.push(line);
-      }
-    } else {
-      consecutiveBlanks = 0;
-      collapsed.push(line);
-    }
+    processBodyLineForBlankCollapse(state, line, maxBlanks);
   }
-  return collapsed;
+  return state.collapsed;
 };
 
 const insertStructuralBlanks = (

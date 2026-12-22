@@ -39,6 +39,16 @@ const stripClosingAtxHashes = (rawText: string): string => {
   return end < trimmed.length && hasSeparator ? trimmed.slice(0, end).trim() : trimmed;
 };
 
+const stripTrailingDocumentNewline = (content: string, hasTrailingNewline: boolean): string => {
+  if (content.endsWith("\r\n")) {
+    return content.slice(0, -2);
+  }
+  if (hasTrailingNewline) {
+    return content.slice(0, -1);
+  }
+  return content;
+};
+
 const findFrontmatterEnd = (lines: readonly string[]): number => {
   if (lines.length < 2 || lines[0] !== "---") {
     return -1;
@@ -291,11 +301,7 @@ class MarkdownSyntaxService {
   public parseDocument(content: string): MarkdownDocumentStructure {
     const lineEnding = content.includes("\r\n") ? "\r\n" : "\n";
     const hasTrailingNewline = content.endsWith("\n");
-    const normalized = content.endsWith("\r\n")
-      ? content.slice(0, -2)
-      : hasTrailingNewline
-        ? content.slice(0, -1)
-        : content;
+    const normalized = stripTrailingDocumentNewline(content, hasTrailingNewline);
     const lines = normalized.split(/\r?\n/);
     const frontmatterEndIndex = findFrontmatterEnd(lines);
     const bodyStartIndex = frontmatterEndIndex >= 0 ? frontmatterEndIndex + 1 : 0;
