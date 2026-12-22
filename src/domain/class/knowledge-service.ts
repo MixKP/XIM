@@ -76,6 +76,8 @@ const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   cohesion: "engineering-principles",
   security: "secure-coding-and-metrics",
   owasp: "secure-coding-and-metrics",
+  "owasp-2025": "cybersecurity-and-appsec",
+  "supply-chain": "cybersecurity-and-appsec",
   cybersecurity: "cybersecurity-and-appsec",
   appsec: "cybersecurity-and-appsec",
   "threat-modeling": "cybersecurity-and-appsec",

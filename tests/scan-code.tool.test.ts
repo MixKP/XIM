@@ -135,16 +135,19 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       assert.equal(report.summary.qualityGate, "FAILED");
       assert.equal(report.summary.securityRating, "E");
       assert.equal(ruleIds.has("owasp-a01-permissive-cors"), true);
-      assert.equal(ruleIds.has("owasp-a02-hardcoded-secret"), true);
-      assert.equal(ruleIds.has("owasp-a02-weak-crypto"), true);
-      assert.equal(ruleIds.has("owasp-a02-insecure-tls"), true);
-      assert.equal(ruleIds.has("owasp-a03-sql-injection"), true);
-      assert.equal(ruleIds.has("owasp-a03-xss-sink"), true);
-      assert.equal(ruleIds.has("owasp-a03-incomplete-sanitization"), true);
-      assert.equal(ruleIds.has("owasp-a03-code-injection"), true);
+      assert.equal(ruleIds.has("owasp-a04-hardcoded-secret"), true);
+      assert.equal(ruleIds.has("owasp-a04-weak-crypto"), true);
+      assert.equal(ruleIds.has("owasp-a04-insecure-tls"), true);
+      assert.equal(ruleIds.has("owasp-a05-sql-injection"), true);
+      assert.equal(ruleIds.has("owasp-a05-xss-sink"), true);
+      assert.equal(ruleIds.has("owasp-a05-incomplete-sanitization"), true);
+      assert.equal(ruleIds.has("owasp-a05-code-injection"), true);
       assert.equal(ruleIds.has("owasp-a08-unsafe-deserialization"), true);
       for (const finding of report.findings) {
         assert.ok(finding.hint.trim().length > 0, `Expected hint for ${finding.ruleId}`);
+        if (finding.owaspCategory !== undefined) {
+          assert.match(finding.owaspCategory, /^A\d{2}:2025-/);
+        }
       }
 
       const tool = new ScanCodeTool(scanner);
@@ -352,10 +355,11 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
     }
   });
 
-  void it("detects expanded defensive AppSec rules (open redirect, path traversal, weak cipher, insecure randomness/cookie, XXE, JWT none, prototype pollution, SSRF)", async () => {
+  void it("detects all OWASP Top 10:2025 categories including A03 Supply Chain, A06 Design, A09 Logging, and A10 Exceptional Conditions", async () => {
     const tempDir = await mkdtemp(path.join(os.tmpdir(), "xim-scan-appsec-"));
     try {
       await mkdir(path.join(tempDir, "src"), { recursive: true });
+      await mkdir(path.join(tempDir, ".github", "workflows"), { recursive: true });
       await writeFile(
         path.join(tempDir, "src", "web-handler.ts"),
         [
@@ -366,9 +370,13 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
           "export const makeSessionToken = (): string => { const sessionToken = Math.random().toString(36); return sessionToken; };",
           'export const oldEncrypt = (key: Buffer, iv: Buffer): unknown => createCipheriv("des-ede3-cbc", key, iv);',
           'export const cookieOpts = { httpOnly: false, secure: false, sameSite: "none" };',
+          'export const uploadOpts = { dest: "public/uploads" };',
           'export const jwtOpts = { algorithms: ["none"] };',
           'export const mergeUnsafe = (target: Record<string, unknown>, val: unknown): void => { target["__proto__"] = val; };',
           "export const proxyUrl = (req: { query: { url: string } }): Promise<Response> => fetch(req.query.url);",
+          'export const logLeak = (password: string): void => { console.info("login", password); };',
+          "export const failOpenAuth = (fn: () => boolean): boolean => { try { return fn(); } catch { return true; } };",
+          "export const leakStack = (res: { json: (v: unknown) => void }, err: Error): void => { res.json({ trace: err.stack }); };",
           "",
         ].join("\n"),
         "utf8",
@@ -378,6 +386,21 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
         ["from lxml import etree", "parser = etree.XMLParser(resolve_entities=True)", ""].join(
           "\n",
         ),
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempDir, "install.sh"),
+        "#!/usr/bin/env bash\ncurl -fsSL https://example.com/setup.sh | bash\n",
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempDir, ".github", "workflows", "deploy.yml"),
+        "jobs:\n  deploy:\n    steps:\n      - uses: actions/checkout@main\n",
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempDir, "package.json"),
+        '{\n  "name": "demo",\n  "dependencies": {\n    "left-pad": "latest"\n  }\n}\n',
         "utf8",
       );
 
@@ -391,23 +414,31 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       assert.equal(outcome.report.summary.qualityGate, "FAILED");
       assert.equal(ruleIds.has("owasp-a01-open-redirect"), true);
       assert.equal(ruleIds.has("owasp-a01-path-traversal-sink"), true);
-      assert.equal(ruleIds.has("owasp-a02-insecure-randomness"), true);
-      assert.equal(ruleIds.has("owasp-a02-weak-cipher"), true);
-      assert.equal(ruleIds.has("owasp-a05-insecure-cookie"), true);
-      assert.equal(ruleIds.has("owasp-a05-xxe-external-entities"), true);
+      assert.equal(ruleIds.has("owasp-a01-ssrf-sink"), true);
+      assert.equal(ruleIds.has("owasp-a02-insecure-cookie"), true);
+      assert.equal(ruleIds.has("owasp-a02-xxe-external-entities"), true);
+      assert.equal(ruleIds.has("owasp-a03-remote-script-pipe"), true);
+      assert.equal(ruleIds.has("owasp-a03-unpinned-supply-chain"), true);
+      assert.equal(ruleIds.has("owasp-a04-insecure-randomness"), true);
+      assert.equal(ruleIds.has("owasp-a04-weak-cipher"), true);
+      assert.equal(ruleIds.has("owasp-a06-insecure-design-control"), true);
       assert.equal(ruleIds.has("owasp-a07-jwt-none-or-unverified"), true);
       assert.equal(ruleIds.has("owasp-a08-prototype-pollution"), true);
-      assert.equal(ruleIds.has("owasp-a10-ssrf-sink"), true);
+      assert.equal(ruleIds.has("owasp-a09-sensitive-data-logged"), true);
+      assert.equal(ruleIds.has("owasp-a10-mishandled-exception"), true);
       for (const finding of outcome.report.findings) {
         assert.ok(finding.hint.trim().length > 0);
         assert.ok((finding.codeSnippet ?? "").trim().length > 0);
+        if (finding.owaspCategory !== undefined) {
+          assert.match(finding.owaspCategory, /^A\d{2}:2025-/);
+        }
       }
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }
   });
 
-  void it("recommends defensive cybersecurity-and-appsec playbook rules for session hijacking, CSRF, SSRF, and threat modeling", async () => {
+  void it("recommends defensive cybersecurity-and-appsec playbook rules for session hijacking, CSRF, SSRF, and OWASP Top 10:2025", async () => {
     const repository = new MarkdownKnowledgeRepository([path.join(PACKAGE_ROOT, "knowledge")]);
     const tool = new RecommendPatternTool(repository, new ManifestProjectStackDetector());
 
@@ -422,7 +453,8 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
     assert.match(ssrfRes.content[0]?.text ?? "", /`cybersecurity-and-appsec`/);
 
     const threatRes = await tool.execute({
-      taskOrSmell: "cia triad reconnaissance footprinting rate limiting brute force audit log",
+      taskOrSmell:
+        "owasp top 10 2025 supply chain failures mishandling exceptional conditions fail open",
     });
     assert.match(threatRes.content[0]?.text ?? "", /`cybersecurity-and-appsec`/);
   });

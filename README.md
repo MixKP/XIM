@@ -126,7 +126,7 @@ Supported presets: `vite`, `nextjs`, `angular`, `nestjs`, `hono`, `turborepo`, `
 | `xim_get_knowledge`       | Fetch one or more playbooks or targeted `sections` in a single batch                                                |
 | `xim_list_knowledge`      | Browse or filter available playbooks                                                                                |
 | `xim_verify_changes`      | Scan staged, unstaged, and untracked Git changes for anti-slop, secrets, and layer violations                       |
-| `xim_scan_code`           | Run full-project OWASP Top 10 security, Sonar bugs, cognitive complexity, and static code smell scan (`A-E` gate)   |
+| `xim_scan_code`           | Run full-project OWASP Top 10:2025 security, Sonar bugs, cognitive complexity, and static code smell scan (`A-E`)   |
 | `xim_doctor`              | Diagnose `xim` configuration, playbook health, and detected workspace stack                                         |
 | `xim_prepare_worktree`    | Create or reuse an isolated Git worktree branched from `dev` for parallel sub-agents                                |
 | `xim_create_commit`       | Create a validated Conventional Commit (blocks direct commits to `main`/`dev` and secret files)                     |

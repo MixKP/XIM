@@ -9,7 +9,7 @@ export class ScanCommand implements CliCommand {
   public readonly group = "workflow" as const;
   public readonly summary = "scan [paths...] [--strict]";
   public readonly description =
-    "Scan codebase for OWASP Top 10 vulnerabilities, Sonar bugs, cognitive complexity, and code smells";
+    "Scan codebase for OWASP Top 10:2025 vulnerabilities, Sonar bugs, cognitive complexity, and code smells";
   public readonly usage = "scan [paths...] [--include-tests] [--strict] [--cwd <dir>]";
   public readonly options = [
     { flags: "--include-tests", description: "Include test files in the static scan" },

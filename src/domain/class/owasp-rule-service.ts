@@ -163,6 +163,8 @@ const maskQuotedAndRegex = (commentStripped: string, isPython: boolean): string 
   return output.join("");
 };
 
+const HASH_COMMENT_FILE_PATTERN = /(?:\.(?:py|sh|yml|yaml)$|(?:^|\/)Dockerfile(?:\.[^/]+)?$)/i;
+
 const scanLineForRules = (
   filePath: string,
   lineNumber: number,
@@ -173,10 +175,10 @@ const scanLineForRules = (
   const snippet = trimSnippet(rawLine);
   if (HARDCODED_SECRET_PATTERNS.some((pattern) => pattern.test(rawLine))) {
     findings.push({
-      ruleId: "owasp-a02-hardcoded-secret",
+      ruleId: "owasp-a04-hardcoded-secret",
       category: "security",
       severity: "critical",
-      owaspCategory: "A02:2021-Cryptographic Failures",
+      owaspCategory: "A04:2025-Cryptographic Failures",
       filePath,
       lineNumber,
       codeSnippet: "[redacted secret literal]",
@@ -209,10 +211,10 @@ class OwaspRuleService {
     const blockedSecrets = gitCommitService.findBlockedSecretFiles([filePath]);
     if (blockedSecrets.length > 0) {
       findings.push({
-        ruleId: "owasp-a02-secret-file",
+        ruleId: "owasp-a04-secret-file",
         category: "security",
         severity: "critical",
-        owaspCategory: "A02:2021-Cryptographic Failures",
+        owaspCategory: "A04:2025-Cryptographic Failures",
         filePath,
         message: `Secret or credential file '${filePath}' must never be stored in source control.`,
         hint: "Remove the file from the repository, add its pattern to .gitignore, and rotate any exposed keys.",
@@ -220,9 +222,9 @@ class OwaspRuleService {
       return findings;
     }
 
-    const isPython = filePath.endsWith(".py");
-    const commentStripped = consumeCommentOnly(content, isPython);
-    const codeOnly = maskQuotedAndRegex(commentStripped, isPython);
+    const isHashCommentFile = HASH_COMMENT_FILE_PATTERN.test(filePath);
+    const commentStripped = consumeCommentOnly(content, isHashCommentFile);
+    const codeOnly = maskQuotedAndRegex(commentStripped, isHashCommentFile);
     const rawLines = commentStripped.split(/\r?\n/);
     const codeOnlyLines = codeOnly.split(/\r?\n/);
 
@@ -248,7 +250,7 @@ class OwaspRuleService {
         ruleId: "owasp-a01-permissive-cors",
         category: "security",
         severity: "high",
-        owaspCategory: "A01:2021-Broken Access Control",
+        owaspCategory: "A01:2025-Broken Access Control",
         filePath,
         lineNumber: corsWildcardLine,
         codeSnippet: corsWildcardSnippet,

@@ -35,7 +35,7 @@ export interface ScanCodeInput {
 export class ScanCodeTool implements McpTool {
   public readonly name = "xim_scan_code";
   public readonly description =
-    "Run a zero-dependency OWASP Top 10 security, SonarQube-style bug, cognitive complexity, and static code smell scan across a workspace or target paths, returning A-E ratings, actionable hints, and a Quality Gate verdict.";
+    "Run a zero-dependency OWASP Top 10:2025 security, SonarQube-style bug, cognitive complexity, and static code smell scan across a workspace or target paths, returning A-E ratings, actionable hints, and a Quality Gate verdict.";
 
   private readonly scanner: WorkspaceCodeScanner;
 

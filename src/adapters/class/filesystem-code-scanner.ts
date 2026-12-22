@@ -13,7 +13,8 @@ import type {
 import { filesystemPathService } from "./filesystem-path-service.js";
 
 const MAX_SCAN_FILE_BYTES = 1024 * 1024;
-const SCANNABLE_CODE_PATTERN = /\.(?:ts|tsx|js|jsx|mjs|cjs|py|go|rs|java|kt|cs|php|vue)$/i;
+const SCANNABLE_CODE_PATTERN =
+  /(?:\.(?:ts|tsx|js|jsx|mjs|cjs|py|go|rs|java|kt|cs|php|vue|sh|yml|yaml)$|(?:^|\/)(?:Dockerfile(?:\.[^/]+)?|package\.json)$)/i;
 const TEST_FILE_PATTERN = /(?:^|\/)(?:tests?|__tests__)\/|\.(?:test|spec)\.[A-Za-z0-9]+$/i;
 const IGNORED_DIRECTORY_NAMES: ReadonlySet<string> = new Set([
   ".git",
