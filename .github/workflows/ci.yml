@@ -28,6 +28,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v7
@@ -61,6 +62,12 @@ jobs:
       - name: Run xim check anti-slop, security, and complexity gate
         run: node dist/bin.js check
 
+      - name: Run xim scan strict OWASP Top 10:2025 and Sonar code smell gate
+        run: node dist/bin.js scan --strict
+
+      - name: Enforce zero npm audit vulnerabilities
+        run: npm audit --audit-level=low
+
       - name: Upload LCOV coverage artifact
         uses: actions/upload-artifact@v7
         with:
@@ -74,6 +81,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Run Trivy filesystem vulnerability & secret scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
@@ -119,6 +128,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Download LCOV coverage artifact
         if: steps.check_sonar.outputs.enabled == 'true'
@@ -198,6 +208,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -282,6 +294,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js 24 (npm >= 11.5.1 for OIDC Trusted Publishing)
         uses: actions/setup-node@v7

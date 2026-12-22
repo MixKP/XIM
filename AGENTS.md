@@ -39,7 +39,7 @@ Respect unidirectional dependency boundaries at all times:
 - **Pre-Commit Quality Gate** (must exit `0` before every commit):
 
   ```bash
-  npm run format && npm run check && (! grep -rn "adapters/" src/cli/) && npm run build && npm test && node dist/bin.js doctor
+  npm run format && npm run check && (! grep -rn "adapters/" src/cli/) && npm run build && npm test && node dist/bin.js doctor && node dist/bin.js check && node dist/bin.js scan --strict
   ```
 
 - **Zero-Token Commit & Merge**:
