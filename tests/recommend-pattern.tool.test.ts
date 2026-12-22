@@ -82,6 +82,40 @@ void describe("xim MCP tools", () => {
     assert.match(tsText, /## Discriminated Unions & Exhaustive never Check \[TypeScript Idiom\]/);
     assert.match(tsText, /`typescript-best-practices`/);
 
+    const tsJsonResponse = await tool.execute({
+      taskOrSmell: "typing json payload with any recursive JsonValue JsonObject",
+    });
+    const tsJsonText = tsJsonResponse.content[0]?.text ?? "";
+    assert.match(
+      tsJsonText,
+      /## Recursive JsonValue Types & Safe JSON Serialization Boundaries \[TypeScript Idiom\]/,
+    );
+    assert.match(tsJsonText, /`typescript-best-practices`/);
+
+    const tsNumberResponse = await tool.execute({
+      taskOrSmell: "Number empty string returning 0 parseInt trailing garbage Number.isSafeInteger",
+    });
+    assert.match(
+      tsNumberResponse.content[0]?.text ?? "",
+      /## Integer Validation & Strict String-to-Number Conversion \[TypeScript Idiom\]/,
+    );
+
+    const tsLoopResponse = await tool.execute({
+      taskOrSmell: "Array forEach async callback dropping promises asserts value is non nullable",
+    });
+    assert.match(
+      tsLoopResponse.content[0]?.text ?? "",
+      /## Control-Flow Loops \(for\.\.\.of Over \.forEach\) & Assertion Functions \(asserts\) \[TypeScript Idiom\]/,
+    );
+
+    const tsMapResponse = await tool.execute({
+      taskOrSmell: "choosing Map vs Record for dynamic key value pairs exactOptionalPropertyTypes",
+    });
+    assert.match(
+      tsMapResponse.content[0]?.text ?? "",
+      /## Key-Value Pair Selection \(Map<K, V> vs Record<K, V>\) & Exact Optional Properties \[TypeScript Idiom\]/,
+    );
+
     const javaResponse = await tool.execute({
       taskOrSmell: "mutable java pojo boilerplate getters setters closed domain hierarchy",
     });

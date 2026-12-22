@@ -15,9 +15,13 @@ tags:
     zod,
     satisfies,
     nodenext,
+    json,
+    control-flow,
+    map,
+    asserts,
     pstack,
   ]
-summary: Comprehensive idiomatic TypeScript 5.x/6.x guide covering primitives/unknown/??, narrowing, readonly arrays/tuples/as const over enum, interfaces/functions/classes, branded types/satisfies, generics/utility types/keyof, and NodeNext/@types.
+summary: Comprehensive idiomatic TypeScript 5.x/6.x guide covering primitives/unknown/??, narrowing, readonly arrays/tuples/as const over enum, interfaces/functions/classes, branded types/satisfies, generics/utility types/keyof, NodeNext/@types, recursive JsonValue, strict integer/number parsing, for..of/asserts, and Map vs Record.
 isCore: false
 patterns:
   - patternName: Discriminated Unions & Exhaustive never Check
@@ -107,6 +111,46 @@ patterns:
       ]
     whenToUse: 'Enable `strict: true`, `noUncheckedIndexedAccess: true`, `noImplicitOverride: true`, and `moduleResolution: "NodeNext"` with explicit `.js` relative import extensions; mark type-only imports with `import type` (`verbatimModuleSyntax`) to prevent runtime circular imports; narrow `catch (error: unknown)` with `error instanceof Error`; and install official `@types/*` packages (DefinitelyTyped) with explicit `"types": ["node"]`.'
     stopRule: 'Never silence missing third-party types with `declare module "*"` `any` shims or `@ts-ignore`—isolate untyped external boundaries behind a small validated adapter.'
+  - patternName: Recursive JsonValue Types & Safe JSON Serialization Boundaries
+    classification: TypeScript Idiom
+    problemSignals:
+      [
+        typing json payload or metadata column with any or Record string any in typescript,
+        JSON.stringify throwing on BigInt circular reference or silently dropping undefined,
+        recursive JsonValue JsonObject JsonArray type definition in typescript,
+      ]
+    whenToUse: "Model arbitrary JSON-serializable payloads with a recursive `JsonValue` union (`string | number | boolean | null | readonly JsonValue[] | { readonly [key: string]: JsonValue }`) instead of `any` or `object`, parse inbound JSON strings as `unknown` before schema/predicate narrowing, and convert `bigint`, `Date`, `Map`, or `Set` values explicitly before `JSON.stringify`."
+    stopRule: "Use a concrete domain `interface` or Zod schema whenever the payload shape is known—reserve `JsonValue` strictly for genuinely open JSON columns, telemetry attributes, or RPC envelopes."
+  - patternName: Integer Validation & Strict String-to-Number Conversion
+    classification: TypeScript Idiom
+    problemSignals:
+      [
+        Number empty string returning 0 or parseInt accepting trailing garbage characters,
+        typescript integer type validation Number.isSafeInteger float precision,
+        global isNaN coercing strings instead of Number.isNaN Number.isFinite,
+      ]
+    whenToUse: 'Remember TypeScript `number` is IEEE-754 float64 with no separate `int` runtime primitive: validate integer invariants with `Number.isSafeInteger(n)`, parse numeric strings strictly by trimming non-empty input + `Number(trimmed)` + `Number.isFinite(n)` (or `/^-?\d+$/` before `Number.parseInt(raw, 10)`), and always use `Number.isNaN` instead of global coercing `isNaN`.'
+    stopRule: 'Never pass unvalidated user strings directly to `Number(raw)` (where `""` and `"   "` silently become `0`) or `parseInt(raw)` (which ignores trailing non-digits like `"42px"` and requires an explicit radix `10`).'
+  - patternName: Control-Flow Loops (for...of Over .forEach) & Assertion Functions (asserts)
+    classification: TypeScript Idiom
+    problemSignals:
+      [
+        Array forEach async callback dropping promises or losing typescript type narrowing,
+        typescript control flow narrowing reset inside closure callback,
+        custom assertion function asserts condition or asserts value is non nullable,
+      ]
+    whenToUse: "Prefer `for (const item of items)` over `.forEach(...)` whenever the loop `await`s promises, uses `break`/`continue`/`return`, or relies on TypeScript control-flow narrowing of outer variables; for concurrent async mapping use `await Promise.all(items.map(...))`; and annotate invariant-throwing helpers with `asserts condition` or `asserts value is NonNullable<T>` so the compiler narrows all subsequent lines."
+    stopRule: "Never pass an `async` callback to `.forEach(async () => ...)`—`.forEach` ignores returned Promises, causing unhandled rejections and race conditions."
+  - patternName: Key-Value Pair Selection (Map<K, V> vs Record<K, V>) & Exact Optional Properties
+    classification: TypeScript Idiom
+    problemSignals:
+      [
+        choosing Map vs Record or index signature for dynamic key value pairs in typescript,
+        dynamic user key colliding with Object prototype __proto__ constructor,
+        exactOptionalPropertyTypes optional property vs explicit undefined value,
+      ]
+    whenToUse: "Use `Map<K, V>` (or `ReadonlyMap<K, V>`) for dynamic runtime key-value collections with untrusted user keys, frequent insertions/deletions, non-string keys, or `.size` checks; reserve `Record<KnownUnion, V>` (paired with `satisfies`) for finite compile-time key unions and `{ readonly [key: string]: V | undefined }` for pure JSON dictionaries; and omit undefined optional keys via conditional spread (`...(tag !== undefined ? { tag } : {})`) for `exactOptionalPropertyTypes` compatibility."
+    stopRule: "Never index a plain `{}` / `Record<string, V>` directly with unvalidated external keys without `Object.hasOwn(record, key)` or a `Map`, as `'__proto__'` and `'constructor'` collide with `Object.prototype`."
 ---
 
 # TypeScript Best Practices (Core Fundamentals, Strict Type-System, Generics, OOP & NodeNext ESM)
@@ -224,3 +268,61 @@ type NonEmptyList<T> = readonly [T, ...T[]];
 - **Baseline `tsconfig.json` Strictness:** Always enable `"strict": true`, `"noUncheckedIndexedAccess": true`, `"noImplicitOverride": true`, `"forceConsistentCasingInFileNames": true`, and explicit `"types": ["node"]` (ensures TypeScript 5.x/6.x IDE & CI parity).
 - **`NodeNext` ESM & `import type`:** Under `"module": "NodeNext"` and `"moduleResolution": "NodeNext"`, write explicit `.js` extensions on relative imports (`import { orderService } from "./order-service.js";`) and mark type-only imports with `import type { Order }` to eliminate runtime circular imports.
 - **DefinitelyTyped (`@types/*`) & `catch (error: unknown)`:** Install official `@types/<pkg>` packages for untyped JS libraries rather than writing `declare module "*"` `any` shims. Always type catch clauses as `catch (error: unknown)` and narrow via `error instanceof Error`.
+
+## 9. Recursive `JsonValue` Types & Safe JSON Serialization
+
+Never fall back to `any` or `Record<string, any>` when typing open JSON columns, webhook metadata, or RPC envelopes. Model JSON-serializable data recursively and serialize non-JSON runtime types explicitly:
+
+```ts
+export type JsonPrimitive = string | number | boolean | null;
+export type JsonArray = readonly JsonValue[];
+export type JsonObject = { readonly [key: string]: JsonValue };
+export type JsonValue = JsonPrimitive | JsonArray | JsonObject;
+```
+
+- **Serialization Edge Cases:** `JSON.stringify` throws `TypeError` on `bigint` and circular references, omits object properties whose values are `undefined`/`symbol`/functions (converting them to `null` inside arrays), and collapses `Map`/`Set` into `{}` unless converted first via `Object.fromEntries(...)` / `Array.from(...)`.
+- **Prefer Concrete Schemas First:** Reserve `JsonValue` strictly for genuinely schemaless JSON payloads; whenever the structure is known, validate inbound `JSON.parse` output with a concrete Zod schema or type guard.
+
+## 10. Integer Invariants & Strict String/Number Conversion
+
+TypeScript's `number` is IEEE-754 float64 with no distinct runtime `int` type:
+
+- **Validate Integers Explicitly:** Guard IDs, counts, and array indices with `Number.isSafeInteger(n)`, represent money in integer minor units or decimal strings, and use `bigint` beyond `Number.MAX_SAFE_INTEGER`.
+- **Avoid Coercion Traps:** `Number("")` and `Number("   ")` silently return `0`, `Number.parseInt("42px", 10)` silently returns `42`, and global `isNaN(" ")` coerces `" "` to `0` (`false`). Always trim, check non-empty input, verify `Number.isFinite` / `Number.isSafeInteger`, and use `Number.isNaN`:
+
+```ts
+export const parseStrictInt = (raw: string): number | null => {
+  const trimmed = raw.trim();
+  if (!/^-?\d+$/.test(trimmed)) {
+    return null;
+  }
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+};
+```
+
+- **Number-to-String Formatting:** Prefer `String(value)` (or template literals) for canonical strings, `value.toFixed(digits)` for fixed decimals, and `Intl.NumberFormat` for user-facing locale formatting.
+
+## 11. Control-Flow Loops (`for...of` vs `.forEach`) & Assertion Functions (`asserts`)
+
+- **Prefer `for...of` Over `.forEach`:** `.forEach(...)` runs inside a nested callback closure, which resets TypeScript's control-flow narrowing on outer `let` variables, ignores `break`/`continue`/`return`, and **silently drops Promises** when passed an `async` callback. Use `for (const item of items)` for sequential `await` or early exits, and `await Promise.all(items.map(async (item) => ...))` for concurrent async work.
+- **TypeScript Assertion Functions (`asserts`):** When a helper validates an invariant and throws on failure, annotate its return type with `asserts` (requires an explicit type annotation) so TypeScript narrows all subsequent lines without non-null `!`:
+
+```ts
+export const assertDefined: <T>(value: T, message: string) => asserts value is NonNullable<T> = (
+  value,
+  message,
+) => {
+  if (value === null || value === undefined) {
+    throw new Error(message);
+  }
+};
+```
+
+## 12. Key-Value Pairs (`Map` vs `Record`) & Optional Property Semantics
+
+- **Choose the Right Key-Value Container:**
+  - `Record<KnownUnion, V>` (with `satisfies`): Best for finite, compile-time known literal key sets (e.g., `Record<Role, readonly string[]>`).
+  - `Map<K, V>` / `ReadonlyMap<K, V>`: Best for dynamic runtime keys, untrusted user keys (immune to `__proto__` / `constructor` prototype collisions), non-string keys, frequent add/delete mutations, and `O(1)` `.size`.
+  - Plain dictionary `{ readonly [key: string]: V | undefined }`: Use `Object.hasOwn(dict, key)` before trusting property lookup.
+- **Exact Optional Properties & Shallow Spread:** Under `exactOptionalPropertyTypes: true`, `{ tag?: string }` means the key may be omitted—not explicitly set to `undefined`. Omit absent fields via conditional spread (`...(tag !== undefined ? { tag } : {})`), and remember `{ ...obj }` / `[...arr]` perform **shallow** copies only (use `structuredClone` when deep isolation is required).
