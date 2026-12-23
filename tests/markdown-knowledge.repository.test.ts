@@ -12,11 +12,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 73 catalog/language/framework/owasp/workflow guides, and all 434 classified rules", async () => {
+  void it("loads all 8 core playbooks, 75 catalog/language/framework/owasp/workflow guides, and all 454 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 81);
+    assert.equal(allSummaries.length, 83);
     assert.ok(
       allSummaries.every((summary) => summary.tags.length > 0),
       "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
@@ -42,9 +42,19 @@ void describe("MarkdownKnowledgeRepository", () => {
     assert.equal(principleSummaries.length, 7);
 
     const architectureSummaries = await repository.findSummaries({ category: "architecture" });
-    assert.equal(architectureSummaries.length, 7);
+    assert.equal(architectureSummaries.length, 9);
     assert.ok(
       architectureSummaries.some((summary) => summary.slug === "mvc-and-presentation-patterns"),
+    );
+    assert.ok(
+      architectureSummaries.some(
+        (summary) => summary.slug === "domain-driven-design-and-boundaries",
+      ),
+    );
+    assert.ok(
+      architectureSummaries.some(
+        (summary) => summary.slug === "architecture-governance-c4-and-fitness",
+      ),
     );
 
     const languageSummaries = await repository.findSummaries({ category: "language" });
@@ -96,13 +106,23 @@ void describe("MarkdownKnowledgeRepository", () => {
       },
       {
         slug: "architectural-styles",
-        expectedCount: 6,
+        expectedCount: 10,
         expectedClassification: "Architectural Style",
       },
       {
         slug: "mvc-and-presentation-patterns",
         expectedCount: 8,
         expectedClassification: "Presentation & Web Pattern",
+      },
+      {
+        slug: "domain-driven-design-and-boundaries",
+        expectedCount: 8,
+        expectedClassification: "DDD & Boundary Architecture",
+      },
+      {
+        slug: "architecture-governance-c4-and-fitness",
+        expectedCount: 8,
+        expectedClassification: "Architecture Modeling & Governance",
       },
       {
         slug: "oop-and-functional-principles",
@@ -485,7 +505,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 434);
+    assert.equal(totalPatternCount, 454);
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("howto"),
       "ui-components-and-howto-recipes",
@@ -728,6 +748,128 @@ void describe("MarkdownKnowledgeRepository", () => {
         mvcContent.includes(marker),
         true,
         `Expected ${marker} in MVC & Presentation Patterns playbook`,
+      );
+    }
+    for (const styleAlias of [
+      "microkernel",
+      "plugin-architecture",
+      "service-based",
+      "space-based",
+      "pipes-and-filters",
+      "pipeline-architecture",
+    ]) {
+      assert.equal(knowledgeService.resolvePlaybookSlugAlias(styleAlias), "architectural-styles");
+    }
+    for (const dddAlias of [
+      "ddd",
+      "domain-driven-design",
+      "bounded-context",
+      "bounded-contexts",
+      "context-map",
+      "acl",
+      "anti-corruption-layer",
+      "event-storming",
+      "aggregates",
+      "saga",
+      "sagas",
+      "outbox",
+      "transactional-outbox",
+      "connascence",
+      "boundaries",
+    ]) {
+      assert.equal(
+        knowledgeService.resolvePlaybookSlugAlias(dddAlias),
+        "domain-driven-design-and-boundaries",
+      );
+    }
+    for (const governanceAlias of [
+      "c4",
+      "c4-model",
+      "4+1",
+      "viewpoints",
+      "atam",
+      "fitness",
+      "fitness-functions",
+      "architecture-governance",
+      "conway",
+      "conways-law",
+      "team-topologies",
+    ]) {
+      assert.equal(
+        knowledgeService.resolvePlaybookSlugAlias(governanceAlias),
+        "architecture-governance-c4-and-fitness",
+      );
+    }
+    const expectedArchGuildSlugs = [
+      "architectural-styles",
+      "domain-driven-design-and-boundaries",
+      "architecture-governance-c4-and-fitness",
+    ];
+    for (const guildGroupAlias of [
+      "arch-guild",
+      "architecture-guild",
+      "software-architecture-guild",
+    ]) {
+      assert.deepEqual(
+        knowledgeService.resolvePlaybookGroupSlugs(guildGroupAlias),
+        expectedArchGuildSlugs,
+      );
+    }
+    const archGuildEntries = await repository.findManyBySlugs(["arch-guild"]);
+    assert.deepEqual(
+      archGuildEntries.map((entry) => entry.slug),
+      expectedArchGuildSlugs,
+    );
+    const stylesGuide = await repository.findBySlug("architectural-styles");
+    const stylesContent = stylesGuide?.content ?? "";
+    for (const marker of [
+      "Pipes & Filters",
+      "Microkernel",
+      "Service-Based",
+      "Space-Based",
+      "Broker",
+      "Mediator",
+    ]) {
+      assert.equal(
+        stylesContent.includes(marker),
+        true,
+        `Expected ${marker} in Architectural Styles playbook`,
+      );
+    }
+    const dddGuide = await repository.findBySlug("domain-driven-design-and-boundaries");
+    const dddContent = dddGuide?.content ?? "";
+    for (const marker of [
+      "Core Subdomain",
+      "Bounded Context",
+      "Anti-Corruption Layer",
+      "Event Storming",
+      "Aggregate Root",
+      "Khononov",
+      "Saga",
+      "Transactional Outbox",
+    ]) {
+      assert.equal(
+        dddContent.includes(marker),
+        true,
+        `Expected ${marker} in DDD & Boundaries playbook`,
+      );
+    }
+    const governanceGuide = await repository.findBySlug("architecture-governance-c4-and-fitness");
+    const governanceContent = governanceGuide?.content ?? "";
+    for (const marker of [
+      "Everything in software architecture is a trade-off",
+      "C4 Model",
+      "4+1",
+      "ATAM",
+      "Fitness Functions",
+      "Conformance",
+      "Conway's Law",
+      "Team Topologies",
+    ]) {
+      assert.equal(
+        governanceContent.includes(marker),
+        true,
+        `Expected ${marker} in Architecture Governance C4 & Fitness playbook`,
       );
     }
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("ui"), "ui-design-principles");
@@ -1190,7 +1332,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 82);
+      assert.equal(summaries.length, 84);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });

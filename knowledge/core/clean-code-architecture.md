@@ -50,7 +50,7 @@ Design operates at three distinct scales—never use a Micro pattern to solve a 
   - _Best for:_ Libraries, CLIs, and single-domain services under ~25–30 files.
 - **Package by Feature / Component (Domain-First / Screaming Architecture):** Group top-level folders by business capability (`modules/orders/`, `modules/billing/`, or `features/place-order/`).
   - _Best for:_ Multi-feature applications where opening the repository should immediately reveal **what the system does**, not just which design patterns it uses.
-- Fetch **`architectural-styles`** via `xim_get_knowledge` for the 6 canonical styles (_Layered, Hexagonal, Clean/Onion, Modular Monolith, Vertical Slice, Event-Driven/Microservices_) and copy-ready folder blueprints.
+- Fetch **`architectural-styles`** via `xim_get_knowledge` for the 10 canonical styles (_Layered, Hexagonal, Clean/Onion, Modular Monolith, Vertical Slice, Pipeline, Microkernel, Service-Based, Space-Based, Event-Driven/Microservices_) and copy-ready folder blueprints, plus **`domain-driven-design-and-boundaries`** (`ddd`) and **`architecture-governance-c4-and-fitness`** (`c4`, `arch-guild`).
 
 ## 2. Four Universal Project Readability Rules
 

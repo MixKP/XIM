@@ -1479,4 +1479,73 @@ void describe("xim MCP tools", () => {
     assert.match(mvcSectionsText, /Model-View-ViewModel/);
     assert.equal(mvcSectionsText.includes("Note: Playbook(s) not found"), false);
   });
+
+  void it("recommends Software Architecture Guild styles, DDD/boundaries, C4/fitness/Team Topologies rules, and expands arch-guild in GetKnowledgeTool", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository, new ManifestProjectStackDetector());
+    const getTool = new GetKnowledgeTool(repository);
+
+    const microkernelResponse = await tool.execute({
+      taskOrSmell: "core host with extensible plugin modules and extension points microkernel",
+    });
+    const microkernelText = microkernelResponse.content[0]?.text ?? "";
+    assert.match(
+      microkernelText,
+      /## Microkernel Architecture \(Plugin \/ Extension-Point Monolith\) \[Architectural Style\]/,
+    );
+    assert.match(microkernelText, /`architectural-styles`/);
+
+    const aclResponse = await tool.execute({
+      taskOrSmell:
+        "protecting core bounded context from legacy erp schema pollution anti-corruption layer",
+    });
+    const aclText = aclResponse.content[0]?.text ?? "";
+    assert.match(
+      aclText,
+      /## Context Mapping & Anti-Corruption Layer \(ACL\) \[DDD & Boundary Architecture\]/,
+    );
+    assert.match(aclText, /`domain-driven-design-and-boundaries`/);
+
+    const outboxResponse = await tool.execute({
+      taskOrSmell:
+        "dual-write bug between database commit and kafka event publish transactional outbox",
+    });
+    assert.match(
+      outboxResponse.content[0]?.text ?? "",
+      /## Transactional Outbox \/ Inbox Reliability & Consumer-Driven Contract Evolution \[DDD & Boundary Architecture\]/,
+    );
+
+    const c4Response = await tool.execute({
+      taskOrSmell: "zoomable architecture diagrams system context container component c4 model",
+    });
+    const c4Text = c4Response.content[0]?.text ?? "";
+    assert.match(
+      c4Text,
+      /## C4 Hierarchical Architecture Visualization \(Context -> Container -> Component -> Code\) \[Architecture Modeling & Governance\]/,
+    );
+    assert.match(c4Text, /`architecture-governance-c4-and-fitness`/);
+
+    const conwayResponse = await tool.execute({
+      taskOrSmell:
+        "siloed frontend backend dba teams causing cross-team handoff bottlenecks inverse conway team topologies",
+    });
+    assert.match(
+      conwayResponse.content[0]?.text ?? "",
+      /## Conway's Law, Inverse Conway Maneuver & Team Topologies Alignment \[Architecture Modeling & Governance\]/,
+    );
+
+    const archGuildResponse = await getTool.execute({ slug: "arch-guild" });
+    assert.equal(archGuildResponse.isError, undefined);
+    const archGuildText = archGuildResponse.content[0]?.text ?? "";
+    assert.match(archGuildText, /<!-- playbook: architectural-styles \(architecture\) -->/);
+    assert.match(
+      archGuildText,
+      /<!-- playbook: domain-driven-design-and-boundaries \(architecture\) -->/,
+    );
+    assert.match(
+      archGuildText,
+      /<!-- playbook: architecture-governance-c4-and-fitness \(architecture\) -->/,
+    );
+    assert.equal(archGuildText.includes("Note: Playbook(s) not found"), false);
+  });
 });
