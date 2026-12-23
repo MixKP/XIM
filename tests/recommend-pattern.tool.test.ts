@@ -1425,4 +1425,58 @@ void describe("xim MCP tools", () => {
     assert.match(uiUxText, /<!-- playbook: ux-engineering-and-usability \(principle\) -->/);
     assert.equal(uiUxText.includes("Note: Playbook(s) not found"), false);
   });
+
+  void it("recommends mvc-and-presentation-patterns rules and resolves mvc/mvvm/mvp/mvt in GetKnowledgeTool", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository, new ManifestProjectStackDetector());
+    const getTool = new GetKnowledgeTool(repository);
+
+    const scopeResponse = await tool.execute({
+      taskOrSmell:
+        "confusing mvc presentation pattern with whole-system clean or hexagonal architecture",
+    });
+    const scopeText = scopeResponse.content[0]?.text ?? "";
+    assert.match(
+      scopeText,
+      /## System Architecture vs Presentation Patterns \(Macro vs Edge Scope Boundary\) \[Presentation & Web Pattern\]/,
+    );
+    assert.match(scopeText, /`mvc-and-presentation-patterns`/);
+
+    const fatControllerResponse = await tool.execute({
+      taskOrSmell:
+        "fat controller mixing sql queries external http calls and business rules god activerecord model",
+    });
+    assert.match(
+      fatControllerResponse.content[0]?.text ?? "",
+      /## Classic GUI MVC vs Server-Side Web MVC & Thin-Controller Service Boundary \[Presentation & Web Pattern\]/,
+    );
+
+    const mvvmResponse = await tool.execute({
+      taskOrSmell:
+        "massive viewmodel holding direct ui view reference two-way data binding cycle storm mvvm",
+    });
+    assert.match(
+      mvvmResponse.content[0]?.text ?? "",
+      /## Model-View-ViewModel \(MVVM\) & Reactive State Binding \[Presentation & Web Pattern\]/,
+    );
+
+    const adrResponse = await tool.execute({
+      taskOrSmell:
+        "bloated 15-method rest controller class mixing domain calls and http status serialization action-domain-responder",
+    });
+    assert.match(
+      adrResponse.content[0]?.text ?? "",
+      /## Action-Domain-Responder \(ADR Pattern\) for Single-Action HTTP \/ JSON APIs \[Presentation & Web Pattern\]/,
+    );
+
+    const mvcSectionsResponse = await getTool.execute({
+      slug: "mvc",
+      sections: ["Thin-Controller", "MVVM"],
+    });
+    assert.equal(mvcSectionsResponse.isError, undefined);
+    const mvcSectionsText = mvcSectionsResponse.content[0]?.text ?? "";
+    assert.match(mvcSectionsText, /Thin Controller/);
+    assert.match(mvcSectionsText, /Model-View-ViewModel/);
+    assert.equal(mvcSectionsText.includes("Note: Playbook(s) not found"), false);
+  });
 });

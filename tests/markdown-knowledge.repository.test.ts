@@ -12,11 +12,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 72 catalog/language/framework/owasp/workflow guides, and all 426 classified rules", async () => {
+  void it("loads all 8 core playbooks, 73 catalog/language/framework/owasp/workflow guides, and all 434 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 80);
+    assert.equal(allSummaries.length, 81);
     assert.ok(
       allSummaries.every((summary) => summary.tags.length > 0),
       "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
@@ -40,6 +40,12 @@ void describe("MarkdownKnowledgeRepository", () => {
 
     const principleSummaries = await repository.findSummaries({ category: "principle" });
     assert.equal(principleSummaries.length, 7);
+
+    const architectureSummaries = await repository.findSummaries({ category: "architecture" });
+    assert.equal(architectureSummaries.length, 7);
+    assert.ok(
+      architectureSummaries.some((summary) => summary.slug === "mvc-and-presentation-patterns"),
+    );
 
     const languageSummaries = await repository.findSummaries({ category: "language" });
     assert.equal(languageSummaries.length, 14);
@@ -92,6 +98,11 @@ void describe("MarkdownKnowledgeRepository", () => {
         slug: "architectural-styles",
         expectedCount: 6,
         expectedClassification: "Architectural Style",
+      },
+      {
+        slug: "mvc-and-presentation-patterns",
+        expectedCount: 8,
+        expectedClassification: "Presentation & Web Pattern",
       },
       {
         slug: "oop-and-functional-principles",
@@ -474,7 +485,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 426);
+    assert.equal(totalPatternCount, 434);
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("howto"),
       "ui-components-and-howto-recipes",
@@ -661,6 +672,64 @@ void describe("MarkdownKnowledgeRepository", () => {
     );
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("dfd"), "software-design-and-modeling");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("uml"), "software-design-and-modeling");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("mvc"), "mvc-and-presentation-patterns");
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("mvp"), "mvc-and-presentation-patterns");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("mvvm"),
+      "mvc-and-presentation-patterns",
+    );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("mvt"), "mvc-and-presentation-patterns");
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("presentation"),
+      "mvc-and-presentation-patterns",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("presentation-patterns"),
+      "mvc-and-presentation-patterns",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("presentation-architecture"),
+      "mvc-and-presentation-patterns",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("viewmodel"),
+      "mvc-and-presentation-patterns",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("view-model"),
+      "mvc-and-presentation-patterns",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("action-domain-responder"),
+      "mvc-and-presentation-patterns",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("fat-controller"),
+      "mvc-and-presentation-patterns",
+    );
+    assert.equal(
+      knowledgeService.resolvePlaybookSlugAlias("thin-controller"),
+      "mvc-and-presentation-patterns",
+    );
+    assert.equal(knowledgeService.resolvePlaybookSlugAlias("adr"), "requirements-and-sdlc");
+    const mvcGuide = await repository.findBySlug("mvc-and-presentation-patterns");
+    const mvcContent = mvcGuide?.content ?? "";
+    for (const marker of [
+      "Reenskaug",
+      "Thin Controller",
+      "Model-View-Template",
+      "Passive View",
+      "Model-View-ViewModel",
+      "Action-Domain-Responder",
+      "Unidirectional",
+      "Hexagonal",
+    ]) {
+      assert.equal(
+        mvcContent.includes(marker),
+        true,
+        `Expected ${marker} in MVC & Presentation Patterns playbook`,
+      );
+    }
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("ui"), "ui-design-principles");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("ui-design"), "ui-design-principles");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("ux"), "ux-engineering-and-usability");
@@ -1121,7 +1190,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 81);
+      assert.equal(summaries.length, 82);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });

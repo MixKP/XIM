@@ -97,6 +97,8 @@ Grounded in canonical software architecture standards (_Fundamentals of Software
 | **Vertical Slice**               | Feature / Request      | High-velocity APIs where read and write complexity diverge         | Jimmy Bogard (+ CQRS)             |
 | **Event-Driven / Microservices** | Distributed Domain     | Multi-team orgs with independent deploy & scaling needs            | Richards & Ford, Sam Newman       |
 
+- **Presentation & Delivery Edge Patterns (`MVC`, `MVT`, `MVP`, `MVVM`, `Action-Domain-Responder`):** Operate _inside_ the outer Presentation Layer or Driving Adapter boundary of these macro system styles—fetch `mvc-and-presentation-patterns` (`xim read mvc`) for thin-controller, reactive ViewModel, and Fat-MVC refactoring guidance.
+
 ## 2. Three Readable Folder Blueprints
 
 ### Blueprint A: Small Single-Domain Service, CLI, or Library (< 30 files) — Hexagonal by Layer
