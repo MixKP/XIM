@@ -1,4 +1,5 @@
 import { architectureTechService } from "../../domain/class/architecture-tech-service.js";
+import { drawioUmlRendererService } from "../../domain/class/drawio-uml-renderer-service.js";
 import { drawioXmlRendererService } from "../../domain/class/drawio-xml-renderer-service.js";
 
 const DRAWIO_EMBED_ORIGIN = "https://embed.diagrams.net";
@@ -29,6 +30,9 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string, cspNonce?: string): s
     cspNonce !== undefined && cspNonce.length > 0 ? ` nonce="${escapeHtml(cspNonce)}"` : "";
   const libraryEntriesJson = JSON.stringify(
     drawioXmlRendererService.buildDrawioCustomLibraryEntries(),
+  ).replace(/<\//g, "<\\/");
+  const umlLibraryEntriesJson = JSON.stringify(
+    drawioUmlRendererService.buildDrawioUmlLibraryEntries(),
   ).replace(/<\//g, "<\\/");
 
   return `<!DOCTYPE html>
@@ -77,6 +81,13 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string, cspNonce?: string): s
     <div class="actions">
       <select id="techSelect" aria-label="Select technology stack logo">${techOptionsHtml}</select>
       <button id="addTechBtn" class="accent" type="button">+ Add Tech</button>
+      <select id="umlSelect" aria-label="Select UML diagram tab type">
+        <option value="uml-class">UML Class</option>
+        <option value="uml-sequence">UML Sequence</option>
+        <option value="uml-use-case">UML Use Case</option>
+        <option value="uml-state">UML State</option>
+      </select>
+      <button id="addUmlBtn" class="accent" type="button">+ Add UML</button>
       <a class="btn" href="/api/library.xml" download="xim-system-design-library.xml">Icons .xml</a>
       <input id="fileInput" type="file" accept=".drawio,.xml" />
       <button id="importBtn" type="button">Import .drawio</button>
@@ -101,11 +112,14 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string, cspNonce?: string): s
     const offlineHint = document.getElementById("offlineHint");
     const techSelect = document.getElementById("techSelect");
     const addTechBtn = document.getElementById("addTechBtn");
+    const umlSelect = document.getElementById("umlSelect");
+    const addUmlBtn = document.getElementById("addUmlBtn");
     const importBtn = document.getElementById("importBtn");
     const reloadBtn = document.getElementById("reloadBtn");
     const finishBtn = document.getElementById("finishBtn");
     const retryLoadBtn = document.getElementById("retryLoadBtn");
     const ximLibraryItems = ${libraryEntriesJson};
+    const ximUmlLibraryItems = ${umlLibraryEntriesJson};
     let currentXml = "";
     let isClosed = false;
     let isEditorReady = false;
@@ -124,16 +138,18 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string, cspNonce?: string): s
 
     function setControlsBusy(isBusy) {
       addTechBtn.disabled = isBusy;
+      addUmlBtn.disabled = isBusy;
       importBtn.disabled = isBusy;
       reloadBtn.disabled = isBusy;
       finishBtn.disabled = isBusy;
       techSelect.disabled = isBusy;
+      umlSelect.disabled = isBusy;
     }
 
     function sendEditorConfig() {
       const config = {
         enableCustomLibraries: true,
-        defaultLibraries: "xim-system-design;general",
+        defaultLibraries: "xim-system-design;xim-uml;uml;general",
         libraries: [
           {
             title: { main: "xim System Design" },
@@ -146,6 +162,17 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string, cspNonce?: string): s
                   {
                     title: { main: "xim System Design Stacks" },
                     data: ximLibraryItems
+                  }
+                ]
+              },
+              {
+                id: "xim-uml",
+                title: { main: "xim UML Diagrams" },
+                desc: { main: "UML Class, Interface, Abstract, Actor, Use Case, Lifeline, Initial/State/Final" },
+                libs: [
+                  {
+                    title: { main: "xim UML Shapes" },
+                    data: ximUmlLibraryItems
                   }
                 ]
               }
@@ -277,6 +304,34 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string, cspNonce?: string): s
       }
     });
 
+    addUmlBtn.addEventListener("click", async () => {
+      const selectedKind = umlSelect.value;
+      if (!selectedKind) return;
+      setControlsBusy(true);
+      setStatus("Adding " + selectedKind + " tab...", "saving");
+      try {
+        const response = await fetch("/api/uml-pages", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind: selectedKind })
+        });
+        if (!response.ok) {
+          setStatus("Add UML failed", "error");
+          return;
+        }
+        const data = await response.json();
+        currentXml = data.xml || currentXml;
+        frame.contentWindow.postMessage(JSON.stringify({
+          action: "load",
+          autosave: 1,
+          xml: currentXml
+        }), "${DRAWIO_EMBED_ORIGIN}");
+        setStatus("Added UML tab (" + data.umlTabCount + " UML tab(s))", "");
+      } finally {
+        setControlsBusy(false);
+      }
+    });
+
     reloadBtn.addEventListener("click", () => {
       void loadFromDisk();
     });
@@ -306,6 +361,34 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string, cspNonce?: string): s
             xml: importedXml
           }), "${DRAWIO_EMBED_ORIGIN}");
         }
+      } finally {
+        setControlsBusy(false);
+      }
+    });
+
+    addUmlBtn.addEventListener("click", async () => {
+      const selectedKind = umlSelect.value;
+      if (!selectedKind) return;
+      setControlsBusy(true);
+      setStatus("Adding " + selectedKind + " tab...", "saving");
+      try {
+        const response = await fetch("/api/uml-pages", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind: selectedKind })
+        });
+        if (!response.ok) {
+          setStatus("Add UML failed", "error");
+          return;
+        }
+        const data = await response.json();
+        currentXml = data.xml || currentXml;
+        frame.contentWindow.postMessage(JSON.stringify({
+          action: "load",
+          autosave: 1,
+          xml: currentXml
+        }), "${DRAWIO_EMBED_ORIGIN}");
+        setStatus("Added UML tab (" + data.umlTabCount + " UML tab(s))", "");
       } finally {
         setControlsBusy(false);
       }

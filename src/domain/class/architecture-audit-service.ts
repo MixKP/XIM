@@ -5,6 +5,7 @@ import type {
   ArchitectureNodeKind,
   ArchitectureNodeSpec,
 } from "../model/architecture-diagram.js";
+import { umlMermaidService } from "./uml-mermaid-service.js";
 
 const OUTER_LAYER_KINDS: ReadonlySet<ArchitectureNodeKind> = new Set([
   "adapter",
@@ -340,7 +341,13 @@ class ArchitectureAuditService {
       lines.push("");
     }
 
-    lines.push("## Mermaid Preview", "", this.renderArchitectureMermaid(spec));
+    if (spec.nodes.length > 0 || spec.umlPages === undefined || spec.umlPages.length === 0) {
+      lines.push("## Mermaid Preview", "", this.renderArchitectureMermaid(spec));
+    }
+
+    if (spec.umlPages !== undefined && spec.umlPages.length > 0) {
+      lines.push(umlMermaidService.formatUmlPagesSummary(spec.umlPages));
+    }
 
     return lines.join("\n");
   }

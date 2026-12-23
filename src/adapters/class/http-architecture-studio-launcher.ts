@@ -9,6 +9,8 @@ import type {
   ArchitectureStudioSessionOutcome,
   LaunchArchitectureStudioRequest,
 } from "../../domain/model/architecture-diagram.js";
+import { UML_DIAGRAM_PAGE_KINDS, type UmlDiagramPageKind } from "../../domain/model/uml-diagram.js";
+import { drawioUmlRendererService } from "../../domain/class/drawio-uml-renderer-service.js";
 import { drawioXmlParserService } from "../../domain/class/drawio-xml-parser-service.js";
 import { drawioXmlRendererService } from "../../domain/class/drawio-xml-renderer-service.js";
 import { httpJsonService } from "./http-json-service.js";
@@ -93,7 +95,8 @@ const validateStudioRequestSecurity = (
   const requestUrl = request.url ?? "/";
   const isJsonMutationEndpoint =
     (method === "PUT" && requestUrl === "/api/diagram") ||
-    (method === "POST" && requestUrl === "/api/nodes");
+    (method === "POST" && requestUrl === "/api/nodes") ||
+    (method === "POST" && requestUrl === "/api/uml-pages");
   if (isJsonMutationEndpoint) {
     const contentType = request.headers["content-type"] ?? "";
     if (!contentType.toLowerCase().startsWith("application/json")) {
@@ -282,6 +285,11 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
       return;
     }
 
+    if (method === "POST" && requestUrl === "/api/uml-pages") {
+      await this.handleAppendUmlPage(request, response, context.diagramFilePath);
+      return;
+    }
+
     if (method === "POST" && requestUrl === "/api/close") {
       httpJsonService.sendJsonResponse(response, 200, { ok: true });
       setImmediate(() => {
@@ -350,6 +358,7 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
         ok: true,
         nodeCount: parsedSpec.nodes.length,
         edgeCount: parsedSpec.edges.length,
+        umlTabCount: parsedSpec.umlPages?.length ?? 0,
         warningCount: warnings.length,
       });
     } catch {
@@ -403,11 +412,68 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
         xml: updatedXml,
         nodeCount: updatedSpec.nodes.length,
         edgeCount: updatedSpec.edges.length,
+        umlTabCount: updatedSpec.umlPages?.length ?? 0,
         warningCount: warnings.length,
       });
     } catch {
       httpJsonService.sendJsonResponse(response, 500, {
         error: "Failed to update architecture diagram.",
+      });
+    }
+  }
+
+  private async handleAppendUmlPage(
+    request: IncomingMessage,
+    response: ServerResponse,
+    diagramFilePath: string,
+  ): Promise<void> {
+    try {
+      const bodyResult = await this.readValidatedJsonBody(request, response);
+      if (!bodyResult.isOk) {
+        return;
+      }
+      const body = bodyResult.body;
+      if (!filesystemPathService.isPlainRecord(body) || typeof body["kind"] !== "string") {
+        httpJsonService.sendJsonResponse(response, 400, {
+          error: "Expected JSON body with string 'kind'.",
+        });
+        return;
+      }
+      const kind: UmlDiagramPageKind | undefined = UML_DIAGRAM_PAGE_KINDS.find(
+        (candidate) => candidate === body["kind"],
+      );
+      if (kind === undefined) {
+        httpJsonService.sendJsonResponse(response, 400, {
+          error: `Unknown UML page kind '${body["kind"]}'.`,
+        });
+        return;
+      }
+      const customTitle = typeof body["title"] === "string" ? body["title"] : undefined;
+      const currentXml = await this.repository.readDiagramXml(diagramFilePath);
+      if (currentXml === null) {
+        httpJsonService.sendJsonResponse(response, 404, { error: "Diagram file not found." });
+        return;
+      }
+      const currentSpec = drawioXmlParserService.parseDrawioXml(currentXml);
+      const updatedSpec = drawioUmlRendererService.appendStarterUmlPage(
+        currentSpec,
+        kind,
+        customTitle,
+      );
+      const updatedXml = drawioXmlRendererService.renderDrawioXml(updatedSpec);
+      const warnings = architectureAuditService.auditArchitectureBoundaries(updatedSpec);
+      await this.repository.saveDiagramXml(diagramFilePath, updatedXml);
+      httpJsonService.sendJsonResponse(response, 200, {
+        ok: true,
+        xml: updatedXml,
+        nodeCount: updatedSpec.nodes.length,
+        edgeCount: updatedSpec.edges.length,
+        umlTabCount: updatedSpec.umlPages?.length ?? 0,
+        warningCount: warnings.length,
+      });
+    } catch {
+      httpJsonService.sendJsonResponse(response, 500, {
+        error: "Failed to append UML diagram tab.",
       });
     }
   }

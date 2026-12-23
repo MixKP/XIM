@@ -10,6 +10,15 @@ import {
   type ArchitectureLayerSpec,
   type ArchitectureNodeSpec,
 } from "../../../domain/model/architecture-diagram.js";
+import {
+  UML_CLASS_STEREOTYPES,
+  UML_RELATION_KINDS,
+  UML_SEQUENCE_MESSAGE_KINDS,
+  UML_SEQUENCE_PARTICIPANT_KINDS,
+  UML_STATE_NODE_KINDS,
+  UML_USE_CASE_LINK_KINDS,
+  type UmlDiagramPageSpec,
+} from "../../../domain/model/uml-diagram.js";
 import type { ArchitectureRepository } from "../../../domain/repository/architecture-repository.js";
 import type { ArchitectureStudioLauncher } from "../../../domain/interface/architecture-studio-launcher.js";
 import { drawioXmlRendererService } from "../../../domain/class/drawio-xml-renderer-service.js";
@@ -19,8 +28,9 @@ import type { McpTool } from "../../interface/mcp-tool.js";
 export interface DesignArchitectureInput {
   readonly title: string;
   readonly layers?: readonly ArchitectureLayerSpec[];
-  readonly nodes: readonly ArchitectureNodeSpec[];
+  readonly nodes?: readonly ArchitectureNodeSpec[];
   readonly edges?: readonly ArchitectureEdgeSpec[];
+  readonly umlPages?: readonly UmlDiagramPageSpec[];
   readonly filePath?: string;
   readonly cwd?: string;
   readonly shouldOpenStudio?: boolean;
@@ -68,15 +78,152 @@ const edgeSchema = z.object({
     .describe("Optional relationship label (e.g. 'calls', 'implements')."),
 });
 
+const umlClassPageSchema = z.object({
+  diagramKind: z.literal("uml-class"),
+  id: z.string().min(1),
+  title: z.string().min(1),
+  classes: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        name: z.string().min(1),
+        stereotype: z.enum(UML_CLASS_STEREOTYPES).optional(),
+        attributes: z.array(z.string().min(1)).max(32).optional(),
+        methods: z.array(z.string().min(1)).max(32).optional(),
+      }),
+    )
+    .min(1)
+    .max(100),
+  relations: z
+    .array(
+      z.object({
+        from: z.string().min(1),
+        to: z.string().min(1),
+        kind: z.enum(UML_RELATION_KINDS),
+        label: z.string().min(1).optional(),
+        multiplicity: z.string().min(1).optional(),
+      }),
+    )
+    .max(250)
+    .optional(),
+});
+
+const umlSequencePageSchema = z.object({
+  diagramKind: z.literal("uml-sequence"),
+  id: z.string().min(1),
+  title: z.string().min(1),
+  participants: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        label: z.string().min(1),
+        kind: z.enum(UML_SEQUENCE_PARTICIPANT_KINDS).optional(),
+      }),
+    )
+    .min(1)
+    .max(32),
+  messages: z
+    .array(
+      z.object({
+        from: z.string().min(1),
+        to: z.string().min(1),
+        label: z.string().min(1),
+        kind: z.enum(UML_SEQUENCE_MESSAGE_KINDS).optional(),
+      }),
+    )
+    .max(120),
+});
+
+const umlUseCasePageSchema = z.object({
+  diagramKind: z.literal("uml-use-case"),
+  id: z.string().min(1),
+  title: z.string().min(1),
+  systemName: z.string().min(1),
+  actors: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        label: z.string().min(1),
+        side: z.enum(["left", "right"]).optional(),
+      }),
+    )
+    .min(1)
+    .max(24),
+  useCases: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        label: z.string().min(1),
+      }),
+    )
+    .min(1)
+    .max(64),
+  links: z
+    .array(
+      z.object({
+        from: z.string().min(1),
+        to: z.string().min(1),
+        kind: z.enum(UML_USE_CASE_LINK_KINDS).optional(),
+        label: z.string().min(1).optional(),
+      }),
+    )
+    .max(150)
+    .optional(),
+});
+
+const umlStatePageSchema = z.object({
+  diagramKind: z.literal("uml-state"),
+  id: z.string().min(1),
+  title: z.string().min(1),
+  states: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        label: z.string().min(1),
+        kind: z.enum(UML_STATE_NODE_KINDS).optional(),
+        description: z.string().min(1).optional(),
+      }),
+    )
+    .min(1)
+    .max(64),
+  transitions: z
+    .array(
+      z.object({
+        from: z.string().min(1),
+        to: z.string().min(1),
+        label: z.string().min(1).optional(),
+      }),
+    )
+    .max(150),
+});
+
+const umlPageSchema = z.discriminatedUnion("diagramKind", [
+  umlClassPageSchema,
+  umlSequencePageSchema,
+  umlUseCasePageSchema,
+  umlStatePageSchema,
+]);
+
 const DESIGN_ARCHITECTURE_INPUT_SCHEMA = {
   title: z.string().min(1).describe("Architecture diagram title."),
   layers: z.array(layerSchema).max(32).optional().describe("Horizontal swimlane layers."),
-  nodes: z.array(nodeSchema).min(1).max(250).describe("Architecture components/modules."),
+  nodes: z
+    .array(nodeSchema)
+    .max(250)
+    .optional()
+    .describe("Architecture components/modules (optional when umlPages are provided)."),
   edges: z
     .array(edgeSchema)
     .max(500)
     .optional()
     .describe("Directed connections between components."),
+  umlPages: z
+    .array(umlPageSchema)
+    .max(16)
+    .optional()
+    .describe(
+      "Additional draw.io tabs for UML diagrams ('uml-class', 'uml-sequence', 'uml-use-case', 'uml-state').",
+    ),
   filePath: z
     .string()
     .min(1)
@@ -153,8 +300,9 @@ export class DesignArchitectureTool implements McpTool {
       const spec = {
         title: input.title,
         layers: input.layers ?? [],
-        nodes: input.nodes,
+        nodes: input.nodes ?? [],
         edges: input.edges ?? [],
+        umlPages: input.umlPages,
       };
       const xml = drawioXmlRendererService.renderDrawioXml(spec);
       await this.repository.saveDiagramXml(diagramFilePath, xml);

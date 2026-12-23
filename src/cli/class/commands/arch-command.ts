@@ -15,7 +15,7 @@ export class ArchCommand implements CliCommand {
   public readonly group = "guides" as const;
   public readonly summary = "arch [open|show|import]";
   public readonly description =
-    "Open interactive draw.io web studio with your project architecture auto-imported";
+    "Open interactive draw.io web studio with multi-tab project architecture & UML diagrams auto-imported";
   public readonly usage =
     "arch [open|show|import] [--file docs/architecture.drawio] [--port <n>] [--no-open] [--cwd <dir>]";
   public readonly options = [

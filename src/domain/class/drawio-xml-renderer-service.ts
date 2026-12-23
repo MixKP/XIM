@@ -11,6 +11,7 @@ import {
 import { architecturePaletteService } from "./architecture-palette-service.js";
 import type { ArchitectureTechSlug } from "../model/architecture-tech.js";
 import { architectureTechService } from "./architecture-tech-service.js";
+import { drawioUmlRendererService } from "./drawio-uml-renderer-service.js";
 
 const COLUMNS_PER_LANE = 4;
 const NODE_WIDTH = 228;
@@ -134,7 +135,8 @@ const validateArchitectureDiagramSpec = (spec: ArchitectureDiagramSpec): string 
   if (normalizedTitle.length === 0) {
     throw new Error("Architecture diagram title is required.");
   }
-  if (spec.nodes.length === 0) {
+  const hasUmlPages = spec.umlPages !== undefined && spec.umlPages.length > 0;
+  if (spec.nodes.length === 0 && !hasUmlPages) {
     throw new Error("Architecture diagram requires at least one node.");
   }
 
@@ -285,18 +287,32 @@ const renderDrawioXml = (spec: ArchitectureDiagramSpec): string => {
   const pageHeight = Math.max(MIN_PAGE_HEIGHT, currentLaneY + PAGE_BOTTOM_MARGIN);
   const pageWidth = laneWidth + CANVAS_ORIGIN_X * 2;
 
-  return [
-    DRAWIO_FILE_OPEN_TAG,
-    `  <diagram id="xim-architecture" name="${xmlTextService.escapeXml(normalizedTitle)}">`,
-    `    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="${pageWidth}" pageHeight="${pageHeight}" math="0" shadow="0">`,
-    "      <root>",
-    ...cellXmlLines,
-    "      </root>",
-    "    </mxGraphModel>",
-    "  </diagram>",
-    "</mxfile>",
-    "",
-  ].join("\n");
+  const diagramBlocks: string[] = [];
+  const shouldRenderPrimaryTab =
+    spec.nodes.length > 0 || spec.umlPages === undefined || spec.umlPages.length === 0;
+  if (shouldRenderPrimaryTab) {
+    diagramBlocks.push(
+      [
+        `  <diagram id="xim-architecture" name="${xmlTextService.escapeXml(normalizedTitle)}">`,
+        `    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="${pageWidth}" pageHeight="${pageHeight}" math="0" shadow="0">`,
+        "      <root>",
+        ...cellXmlLines,
+        "      </root>",
+        "    </mxGraphModel>",
+        "  </diagram>",
+      ].join("\n"),
+    );
+  }
+
+  const umlPages = spec.umlPages ?? [];
+  for (let index = 0; index < umlPages.length; index += 1) {
+    const umlPage = umlPages[index];
+    if (umlPage !== undefined) {
+      diagramBlocks.push(drawioUmlRendererService.renderUmlDiagramTagXml(umlPage, index + 1));
+    }
+  }
+
+  return [DRAWIO_FILE_OPEN_TAG, ...diagramBlocks, "</mxfile>", ""].join("\n");
 };
 
 const buildDrawioCustomLibraryEntries = (): readonly DrawioCustomLibraryEntry[] => {
@@ -325,7 +341,10 @@ const buildDrawioCustomLibraryEntries = (): readonly DrawioCustomLibraryEntry[] 
 };
 
 const renderDrawioCustomLibraryXml = (): string => {
-  const entries = buildDrawioCustomLibraryEntries();
+  const entries = [
+    ...buildDrawioCustomLibraryEntries(),
+    ...drawioUmlRendererService.buildDrawioUmlLibraryEntries(),
+  ];
   return `<mxlibrary>${JSON.stringify(entries)}</mxlibrary>`;
 };
 
@@ -379,6 +398,7 @@ const appendTechNodeToDiagram = (
     layers,
     nodes: [...spec.nodes, newNode],
     edges: [...spec.edges],
+    umlPages: spec.umlPages,
   };
 };
 

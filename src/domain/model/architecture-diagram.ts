@@ -1,3 +1,5 @@
+import type { UmlDiagramPageSpec } from "./uml-diagram.js";
+
 export const ARCHITECTURE_NODE_KINDS = [
   "frontend",
   "gateway",
@@ -40,6 +42,7 @@ export interface ArchitectureDiagramSpec {
   readonly layers: readonly ArchitectureLayerSpec[];
   readonly nodes: readonly ArchitectureNodeSpec[];
   readonly edges: readonly ArchitectureEdgeSpec[];
+  readonly umlPages?: readonly UmlDiagramPageSpec[];
 }
 
 export interface ArchitectureBoundaryWarning {

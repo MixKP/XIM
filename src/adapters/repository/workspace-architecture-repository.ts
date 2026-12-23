@@ -13,6 +13,7 @@ import { dockerComposeScannerService } from "../class/docker-compose-scanner-ser
 import { goWorkspaceScannerService } from "../class/go-workspace-scanner-service.js";
 import { layeredSourceScannerService } from "../class/layered-source-scanner-service.js";
 import { monorepoWorkspaceScannerService } from "../class/monorepo-workspace-scanner-service.js";
+import { umlSourceScannerService } from "../class/uml-source-scanner-service.js";
 
 const STARTER_CLEAN_LAYERS: readonly ArchitectureLayerSpec[] = [
   { id: "presentation", label: "Presentation / Entrypoints", kind: "frontend" },
@@ -94,6 +95,24 @@ export class WorkspaceArchitectureRepository implements ArchitectureRepository {
       )) ??
       buildStarterCleanArchitecture(projectName, rootTech);
 
-    return dockerComposeScannerService.appendDockerInfraLayer(resolvedRoot, projectName, baseSpec);
+    const withInfra = await dockerComposeScannerService.appendDockerInfraLayer(
+      resolvedRoot,
+      projectName,
+      baseSpec,
+    );
+    const umlClassPage = await umlSourceScannerService.scanWorkspaceUmlClassPage(
+      resolvedRoot,
+      projectName,
+    );
+    if (umlClassPage === null) {
+      return withInfra;
+    }
+    return {
+      title: withInfra.title,
+      layers: withInfra.layers,
+      nodes: withInfra.nodes,
+      edges: withInfra.edges,
+      umlPages: [umlClassPage],
+    };
   }
 }

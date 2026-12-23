@@ -727,4 +727,314 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
       await rm(tempWorkspace, { recursive: true, force: true });
     }
   });
+
+  void it("renders and round-trips multi-tab draw.io XML for all 4 UML diagram types with Mermaid previews", () => {
+    const spec: ArchitectureDiagramSpec = {
+      title: "Steakhouse Platform",
+      layers: [
+        { id: "api", label: "HTTP API", kind: "api" },
+        { id: "domain", label: "Domain Core", kind: "domain" },
+      ],
+      nodes: [
+        { id: "orders-ctrl", label: "Orders Controller", layerId: "api", kind: "api" },
+        { id: "order-core", label: "Order Core", layerId: "domain", kind: "domain" },
+      ],
+      edges: [{ from: "orders-ctrl", to: "order-core", label: "invokes" }],
+      umlPages: [
+        {
+          diagramKind: "uml-class",
+          id: "uml-class-core",
+          title: "UML Class Diagram",
+          classes: [
+            {
+              id: "order-repo",
+              name: "OrderRepository",
+              stereotype: "interface",
+              methods: ["+ save(order: Order): Promise<void>"],
+            },
+            {
+              id: "base-entity",
+              name: "BaseEntity",
+              stereotype: "abstract",
+              attributes: ["# id: string"],
+            },
+            {
+              id: "order",
+              name: "Order",
+              stereotype: "class",
+              attributes: ["- total: number"],
+              methods: ["+ confirm(): void"],
+            },
+            {
+              id: "order-item",
+              name: "OrderItem",
+              stereotype: "value-object",
+              attributes: ["+ sku: string", "+ qty: number"],
+            },
+            {
+              id: "pg-order-repo",
+              name: "PostgresOrderRepository",
+              stereotype: "class",
+              methods: ["+ save(order: Order): Promise<void>"],
+            },
+          ],
+          relations: [
+            { from: "order", to: "base-entity", kind: "extends" },
+            { from: "pg-order-repo", to: "order-repo", kind: "implements" },
+            { from: "order", to: "order-item", kind: "composition", multiplicity: "1..*" },
+            { from: "pg-order-repo", to: "order", kind: "dependency", label: "persists" },
+          ],
+        },
+        {
+          diagramKind: "uml-sequence",
+          id: "uml-seq-order",
+          title: "UML Sequence: Place Order",
+          participants: [
+            { id: "customer", label: "Customer", kind: "actor" },
+            { id: "ctrl", label: "OrdersController", kind: "participant" },
+            { id: "svc", label: "PlaceOrderService", kind: "participant" },
+            { id: "repo", label: "OrderRepository", kind: "database" },
+          ],
+          messages: [
+            { from: "customer", to: "ctrl", label: "POST /orders", kind: "sync" },
+            { from: "ctrl", to: "svc", label: "placeOrder(dto)", kind: "sync" },
+            { from: "svc", to: "repo", label: "save(order)", kind: "async" },
+            { from: "svc", to: "ctrl", label: "OrderReceipt", kind: "return" },
+          ],
+        },
+        {
+          diagramKind: "uml-use-case",
+          id: "uml-uc-order",
+          title: "UML Use Cases",
+          systemName: "Steakhouse Ordering",
+          actors: [
+            { id: "guest", label: "Customer", side: "left" },
+            { id: "bank", label: "Payment Gateway", side: "right" },
+          ],
+          useCases: [
+            { id: "uc-order", label: "Place Order" },
+            { id: "uc-pay", label: "Verify Payment" },
+            { id: "uc-coupon", label: "Apply Coupon" },
+          ],
+          links: [
+            { from: "guest", to: "uc-order", kind: "association" },
+            { from: "uc-order", to: "uc-pay", kind: "include" },
+            { from: "uc-coupon", to: "uc-order", kind: "extend" },
+            { from: "uc-pay", to: "bank", kind: "association" },
+          ],
+        },
+        {
+          diagramKind: "uml-state",
+          id: "uml-state-order",
+          title: "UML State: Order Lifecycle",
+          states: [
+            { id: "st-start", label: "Start", kind: "initial" },
+            { id: "st-draft", label: "Draft", kind: "state", description: "editing items" },
+            { id: "st-check", label: "Payment Check", kind: "choice" },
+            { id: "st-paid", label: "Paid", kind: "state" },
+            { id: "st-cancelled", label: "Cancelled", kind: "state" },
+            { id: "st-end", label: "End", kind: "final" },
+          ],
+          transitions: [
+            { from: "st-start", to: "st-draft" },
+            { from: "st-draft", to: "st-check", label: "submit()" },
+            { from: "st-check", to: "st-paid", label: "[valid payment]" },
+            { from: "st-check", to: "st-cancelled", label: "[declined]" },
+            { from: "st-paid", to: "st-end" },
+            { from: "st-cancelled", to: "st-end" },
+          ],
+        },
+      ],
+    };
+
+    const xml = drawioXmlRendererService.renderDrawioXml(spec);
+    const diagramMatches = xml.match(/<diagram\b/g) ?? [];
+    assert.equal(diagramMatches.length, 5);
+    assert.match(xml, /childLayout=stackLayout/);
+    assert.match(xml, /dashed=1;endArrow=block;endFill=0/);
+    assert.match(xml, /startArrow=diamondThin;startFill=1/);
+    assert.match(xml, /shape=umlLifeline/);
+    assert.match(xml, /shape=umlActor/);
+    assert.match(xml, /shape=startState/);
+    assert.match(xml, /shape=endState/);
+    assert.equal(xml.includes("image=data:image/svg+xml;base64"), false);
+
+    const parsed = drawioXmlParserService.parseDrawioXml(xml);
+    assert.equal(parsed.title, "Steakhouse Platform");
+    assert.equal(parsed.layers.length, 2);
+    assert.equal(parsed.nodes.length, 2);
+    assert.equal(parsed.edges.length, 1);
+    assert.equal(parsed.umlPages?.length, 4);
+
+    const classPage = parsed.umlPages?.find((page) => page.diagramKind === "uml-class");
+    assert.ok(classPage !== undefined && classPage.diagramKind === "uml-class");
+    assert.equal(classPage.classes.length, 5);
+    assert.equal(
+      classPage.classes.find((item) => item.name === "OrderRepository")?.stereotype,
+      "interface",
+    );
+    assert.ok(
+      (classPage.classes.find((item) => item.name === "Order")?.methods ?? []).some((method) =>
+        method.includes("confirm()"),
+      ),
+    );
+    assert.ok(classPage.relations?.some((rel) => rel.kind === "implements"));
+    assert.ok(classPage.relations?.some((rel) => rel.kind === "extends"));
+    assert.ok(classPage.relations?.some((rel) => rel.kind === "composition"));
+
+    const sequencePage = parsed.umlPages?.find((page) => page.diagramKind === "uml-sequence");
+    assert.ok(sequencePage !== undefined && sequencePage.diagramKind === "uml-sequence");
+    assert.equal(sequencePage.participants.length, 4);
+    assert.equal(sequencePage.messages.length, 4);
+    assert.equal(sequencePage.messages[0]?.label, "POST /orders");
+    assert.equal(sequencePage.messages[3]?.kind, "return");
+
+    const useCasePage = parsed.umlPages?.find((page) => page.diagramKind === "uml-use-case");
+    assert.ok(useCasePage !== undefined && useCasePage.diagramKind === "uml-use-case");
+    assert.equal(useCasePage.systemName, "Steakhouse Ordering");
+    assert.equal(useCasePage.actors.length, 2);
+    assert.equal(useCasePage.useCases.length, 3);
+    assert.ok(useCasePage.links?.some((link) => link.kind === "include"));
+    assert.ok(useCasePage.links?.some((link) => link.kind === "extend"));
+
+    const statePage = parsed.umlPages?.find((page) => page.diagramKind === "uml-state");
+    assert.ok(statePage !== undefined && statePage.diagramKind === "uml-state");
+    assert.equal(statePage.states.length, 6);
+    assert.equal(statePage.transitions.length, 6);
+
+    const summary = architectureAuditService.formatArchitectureSummary(parsed);
+    assert.match(summary, /## UML Diagrams \(4 tab\(s\)\)/);
+    assert.match(summary, /```mermaid\nclassDiagram/);
+    assert.match(summary, /```mermaid\nsequenceDiagram/);
+    assert.match(summary, /```mermaid\nstateDiagram-v2/);
+    assert.match(summary, /```mermaid\nflowchart LR/);
+  });
+
+  void it("auto-scans TypeScript classes/interfaces into UML Class Diagram tab and supports Studio UML palette + POST /api/uml-pages", async () => {
+    const tempWorkspace = await mkdtemp(path.join(os.tmpdir(), "xim-uml-scan-"));
+    try {
+      await mkdir(path.join(tempWorkspace, "src", "domain"), { recursive: true });
+      await mkdir(path.join(tempWorkspace, "src", "adapters"), { recursive: true });
+      await writeFile(
+        path.join(tempWorkspace, "src", "domain", "payment-gateway.ts"),
+        [
+          "export interface PaymentGateway {",
+          "  charge(amount: number): Promise<boolean>;",
+          "}",
+          "export abstract class BaseHandler {",
+          '  protected readonly version: string = "1";',
+          "  public abstract handle(): void;",
+          "}",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempWorkspace, "src", "adapters", "checkout-service.ts"),
+        [
+          'import { BaseHandler, type PaymentGateway } from "../domain/payment-gateway.js";',
+          "export class CheckoutService extends BaseHandler implements PaymentGateway {",
+          "  private readonly gateway: PaymentGateway;",
+          "  public constructor(gateway: PaymentGateway) {",
+          "    super();",
+          "    this.gateway = gateway;",
+          "  }",
+          "  public handle(): void {",
+          "    void this.gateway;",
+          "  }",
+          "  public async charge(amount: number): Promise<boolean> {",
+          "    return amount > 0;",
+          "  }",
+          "}",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const repository = new WorkspaceArchitectureRepository();
+      const scanned = await repository.scanWorkspaceArchitecture(tempWorkspace);
+      assert.ok(scanned.umlPages !== undefined && scanned.umlPages.length >= 1);
+      const scannedClassPage = scanned.umlPages.find((page) => page.diagramKind === "uml-class");
+      assert.ok(scannedClassPage !== undefined && scannedClassPage.diagramKind === "uml-class");
+      assert.ok(
+        scannedClassPage.classes.some(
+          (item) => item.name === "PaymentGateway" && item.stereotype === "interface",
+        ),
+      );
+      assert.ok(
+        scannedClassPage.classes.some(
+          (item) => item.name === "BaseHandler" && item.stereotype === "abstract",
+        ),
+      );
+      assert.ok(scannedClassPage.classes.some((item) => item.name === "CheckoutService"));
+      assert.ok(scannedClassPage.relations?.some((rel) => rel.kind === "extends"));
+      assert.ok(scannedClassPage.relations?.some((rel) => rel.kind === "implements"));
+
+      const studioLauncher = new HttpArchitectureStudioLauncher(repository);
+      const diagramPath = path.join(tempWorkspace, "docs", "architecture.drawio");
+      const session = await studioLauncher.launchStudio({
+        diagramFilePath: diagramPath,
+        workspaceRoot: tempWorkspace,
+        shouldOpenBrowser: false,
+        shouldWaitUntilClosed: false,
+      });
+
+      try {
+        const html = await (await fetch(`${session.studioUrl}/`)).text();
+        assert.match(html, /xim-uml;uml/);
+        assert.match(html, /id="umlSelect"/);
+        assert.match(html, /id="addUmlBtn"/);
+        assert.equal(html.includes('style="'), false);
+
+        const badContentType = await fetch(`${session.studioUrl}/api/uml-pages`, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          body: "kind=uml-sequence",
+        });
+        assert.equal(badContentType.status, 415);
+
+        const crossOrigin = await fetch(`${session.studioUrl}/api/uml-pages`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Origin: "https://evil.example",
+          },
+          body: JSON.stringify({ kind: "uml-sequence" }),
+        });
+        assert.equal(crossOrigin.status, 403);
+
+        const addUmlResp = await fetch(`${session.studioUrl}/api/uml-pages`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Origin: session.studioUrl,
+          },
+          body: JSON.stringify({ kind: "uml-sequence", title: "Checkout Flow" }),
+        });
+        assert.equal(addUmlResp.status, 200);
+        const addUmlPayload: unknown = await addUmlResp.json();
+        assert.ok(filesystemPathService.isPlainRecord(addUmlPayload));
+        assert.equal(addUmlPayload["ok"], true);
+        assert.equal(addUmlPayload["umlTabCount"], 2);
+
+        const addTechResp = await fetch(`${session.studioUrl}/api/nodes`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Origin: session.studioUrl,
+          },
+          body: JSON.stringify({ tech: "postgresql", label: "Payments DB" }),
+        });
+        assert.equal(addTechResp.status, 200);
+
+        const persistedXml = await readFile(diagramPath, "utf8");
+        const reParsed = drawioXmlParserService.parseDrawioXml(persistedXml);
+        assert.equal(reParsed.umlPages?.length, 2);
+      } finally {
+        await session.closeServer();
+      }
+    } finally {
+      await rm(tempWorkspace, { recursive: true, force: true });
+    }
+  });
 });
