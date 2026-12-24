@@ -1648,4 +1648,144 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
       await rm(goWorkspace, { recursive: true, force: true });
     }
   });
+
+  void it("separates behavioral port interfaces and concrete adapters/services from TypeScript data-model interfaces and captures singleton service dependencies", async () => {
+    const tempWorkspace = await mkdtemp(path.join(os.tmpdir(), "xim-uml-behavioral-"));
+    try {
+      await mkdir(path.join(tempWorkspace, "src", "domain", "model"), { recursive: true });
+      await mkdir(path.join(tempWorkspace, "src", "domain", "repository"), { recursive: true });
+      await mkdir(path.join(tempWorkspace, "src", "domain", "class"), { recursive: true });
+      await mkdir(path.join(tempWorkspace, "src", "adapters", "class"), { recursive: true });
+      await writeFile(
+        path.join(tempWorkspace, "src", "domain", "model", "order-record.ts"),
+        [
+          "export interface OrderSummaryRecord {",
+          "  readonly id: string;",
+          "}",
+          "export interface OrderDetailRecord extends OrderSummaryRecord {",
+          "  readonly total: number;",
+          "}",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempWorkspace, "src", "domain", "repository", "order-repository.ts"),
+        ["export interface OrderRepository {", "  save(id: string): Promise<void>;", "}", ""].join(
+          "\n",
+        ),
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempWorkspace, "src", "domain", "class", "pricing-service.ts"),
+        [
+          "class PricingService {",
+          "  public compute(amount: number): number {",
+          "    return amount;",
+          "  }",
+          "}",
+          "export const pricingService = new PricingService();",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempWorkspace, "src", "domain", "class", "checkout-workflow-service.ts"),
+        [
+          'import { pricingService } from "./pricing-service.js";',
+          "class CheckoutWorkflowService {",
+          "  public run(amount: number): number {",
+          "    return pricingService.compute(amount);",
+          "  }",
+          "}",
+          "export const checkoutWorkflowService = new CheckoutWorkflowService();",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempWorkspace, "src", "adapters", "class", "postgres-order-repository.ts"),
+        [
+          'import type { OrderRepository } from "../../domain/repository/order-repository.js";',
+          "export class PostgresOrderRepository implements OrderRepository {",
+          "  public async save(id: string): Promise<void> {",
+          "    void id;",
+          "  }",
+          "}",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const repository = new WorkspaceArchitectureRepository();
+      const scanned = await repository.scanWorkspaceArchitecture(tempWorkspace);
+      const scannedPages = (scanned.umlPages ?? []).filter(
+        (page) => page.diagramKind === "uml-class",
+      );
+      const scannedClasses = scannedPages.flatMap((page) => page.classes);
+      const scannedRelations = scannedPages.flatMap((page) => page.relations ?? []);
+
+      assert.ok(
+        scannedClasses.some(
+          (cls) => cls.name === "OrderRepository" && cls.stereotype === "interface",
+        ),
+      );
+      assert.ok(
+        scannedRelations.some(
+          (rel) =>
+            rel.from === "postgres-order-repository" &&
+            rel.to === "order-repository" &&
+            rel.kind === "implements",
+        ),
+      );
+      assert.ok(
+        scannedClasses.some((cls) => cls.name === "PricingService" && cls.stereotype === "service"),
+      );
+      assert.ok(
+        scannedClasses.some(
+          (cls) => cls.name === "CheckoutWorkflowService" && cls.stereotype === "service",
+        ),
+      );
+      assert.ok(
+        scannedRelations.some(
+          (rel) =>
+            rel.from === "checkout-workflow-service" &&
+            rel.to === "pricing-service" &&
+            rel.kind === "dependency",
+        ),
+      );
+      const summaryRecord = scannedClasses.find((cls) => cls.name === "OrderSummaryRecord");
+      if (summaryRecord !== undefined) {
+        assert.equal(summaryRecord.stereotype, "value-object");
+      }
+
+      const packageRoot = path.resolve(import.meta.dirname, "..");
+      const selfScanned = await repository.scanWorkspaceArchitecture(packageRoot);
+      const selfPages = (selfScanned.umlPages ?? []).filter(
+        (page) => page.diagramKind === "uml-class",
+      );
+      const selfClasses = selfPages.flatMap((page) => page.classes);
+      const selfRelations = selfPages.flatMap((page) => page.relations ?? []);
+
+      assert.equal(
+        selfRelations.some((rel) => rel.kind === "implements"),
+        true,
+        "Expected concrete adapters implementing behavioral ports in xim self-scan",
+      );
+      const concreteCount = selfClasses.filter(
+        (cls) => cls.stereotype !== "interface" && cls.stereotype !== "value-object",
+      ).length;
+      assert.ok(
+        concreteCount >= 8,
+        `Expected >= 8 concrete classes/services in xim self-scan, got ${concreteCount}`,
+      );
+      assert.equal(
+        selfClasses.some((cls) => cls.name === "AlleyBounds" || cls.name === "CorridorBounds"),
+        false,
+        "Expected internal layout data shapes to not hijack xim UML Class Diagrams",
+      );
+    } finally {
+      await rm(tempWorkspace, { recursive: true, force: true });
+    }
+  });
 });

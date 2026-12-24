@@ -13,13 +13,15 @@ import { directoryTechService } from "./directory-tech-service.js";
 import { filesystemPathService } from "./filesystem-path-service.js";
 import { umlPolyglotScannerService } from "./uml-polyglot-scanner-service.js";
 
-const MAX_SCAN_FILES = 140;
+const MAX_SCAN_FILES = 240;
 const MAX_UML_CLASSES = 28;
 const MAX_MEMBERS_PER_COMPARTMENT = 6;
 const BRACE_OOP_FILE_PATTERN = /\.(?:ts|tsx|js|jsx|java|kt|cs|rs)$/i;
 const GO_FILE_PATTERN = /\.go$/i;
 const PYTHON_FILE_PATTERN = /\.py$/i;
 const TEST_FILE_PATTERN = /(?:^|\/)(?:tests?|__tests__)\/|\.(?:test|spec)\.[A-Za-z0-9]+$/i;
+const DATA_MODEL_PATH_PATTERN = /(?:^|\/)models?\//i;
+const SINGLETON_SERVICE_IDENTIFIER_PATTERN = /^[a-z][A-Za-z0-9]*Service$/;
 const MODIFIER_WORDS: ReadonlySet<string> = new Set([
   "public",
   "private",
@@ -331,8 +333,12 @@ const resolveStereotype = (
   keyword: string,
   prevKeyword: string,
   name: string,
+  isDataModelInterface: boolean,
 ): UmlClassStereotype => {
-  if (keyword === "interface" || keyword === "trait") {
+  if (keyword === "interface") {
+    return isDataModelInterface ? "value-object" : "interface";
+  }
+  if (keyword === "trait") {
     return "interface";
   }
   if (keyword === "enum") {
@@ -342,6 +348,29 @@ const resolveStereotype = (
     return "abstract";
   }
   return name.endsWith("Service") ? "service" : "class";
+};
+
+const collectSingletonServiceTargets = (
+  tokens: readonly LexicalToken[],
+  openBraceIdx: number,
+  closeBraceIdx: number,
+  ownClassName: string,
+): readonly string[] => {
+  const targets: string[] = [];
+  for (let idx = openBraceIdx + 1; idx < closeBraceIdx - 1; idx += 1) {
+    const token = tokens[idx];
+    if (
+      token?.kind === "word" &&
+      tokens[idx + 1]?.value === "." &&
+      SINGLETON_SERVICE_IDENTIFIER_PATTERN.test(token.value)
+    ) {
+      const targetName = `${(token.value[0] ?? "").toUpperCase()}${token.value.slice(1)}`;
+      if (targetName !== ownClassName) {
+        targets.push(targetName);
+      }
+    }
+  }
+  return targets;
 };
 
 const isBraceDeclExported = (tokens: readonly LexicalToken[], idx: number): boolean => {
@@ -386,10 +415,26 @@ const scanBraceSourceFile = (
       continue;
     }
     const body = parseBraceClassBody(tokens, openBraceIdx, closeBraceIdx);
+    const extendsNames = findHeaderClauseNames(tokens, idx + 2, openBraceIdx, "extends");
+    const isDataModelInterface =
+      val === "interface" &&
+      body.publicMethodNames.length === 0 &&
+      (DATA_MODEL_PATH_PATTERN.test(relativeFilePath) || extendsNames.length === 0);
+    const singletonTargets = collectSingletonServiceTargets(
+      tokens,
+      openBraceIdx,
+      closeBraceIdx,
+      nameToken.value,
+    );
     found.push({
       id: toClassId(nameToken.value),
       name: nameToken.value,
-      stereotype: resolveStereotype(val, tokens[idx - 1]?.value ?? "", nameToken.value),
+      stereotype: resolveStereotype(
+        val,
+        tokens[idx - 1]?.value ?? "",
+        nameToken.value,
+        isDataModelInterface,
+      ),
       isExported: isBraceDeclExported(tokens, idx),
       relativeFilePath,
       attributes: body.attributes,
@@ -399,10 +444,10 @@ const scanBraceSourceFile = (
       ),
       publicMethodNames: body.publicMethodNames,
       compositionNames: [],
-      extendsNames: findHeaderClauseNames(tokens, idx + 2, openBraceIdx, "extends"),
+      extendsNames,
       implementsNames: findHeaderClauseNames(tokens, idx + 2, openBraceIdx, "implements"),
       fieldTypeNames: body.fieldTypeNames,
-      methodTypeNames: body.methodTypeNames,
+      methodTypeNames: [...body.methodTypeNames, ...singletonTargets],
     });
     idx = closeBraceIdx;
   }

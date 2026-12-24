@@ -28,11 +28,11 @@ const PRESENTATION_PATH_PATTERN =
 const DOMAIN_CORE_PATH_PATTERN = /(?:^|\/)(?:domain|core|sdk)\//i;
 
 const RELATION_SELECTION_WEIGHT: Readonly<Record<UmlRelationKind, number>> = {
-  implements: 30,
-  extends: 28,
+  implements: 42,
+  extends: 34,
   composition: 22,
-  aggregation: 14,
-  dependency: 6,
+  aggregation: 16,
+  dependency: 12,
   association: 6,
   include: 6,
   extend: 6,
@@ -223,6 +223,8 @@ const scoreEndpointPriority = (cls: ScannedUmlClassCandidate | undefined): numbe
   }
   if (cls.stereotype === "interface" || cls.stereotype === "abstract") {
     score += 10;
+  } else if (cls.stereotype === "value-object") {
+    score -= 20;
   }
   if (resolvePresentationRole(cls) !== null) {
     score -= 10;
@@ -258,7 +260,9 @@ const prioritizeClasses = (
   const deduplicated = [...uniqueByName.values()];
   const nonCarriers = deduplicated.filter((cls) => !isPureBoilerplateCarrier(cls));
   const withoutCarriers = nonCarriers.length > 0 ? nonCarriers : deduplicated;
-  const filtered = capRepetitivePresentationClasses(withoutCarriers);
+  const behavioralOnly = withoutCarriers.filter((cls) => cls.stereotype !== "value-object");
+  const withoutDataShapes = behavioralOnly.length >= 6 ? behavioralOnly : withoutCarriers;
+  const filtered = capRepetitivePresentationClasses(withoutDataShapes);
 
   if (filtered.length <= maxClasses) {
     return filtered;
