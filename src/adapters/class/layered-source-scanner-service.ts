@@ -4,6 +4,7 @@ import type {
   ArchitectureDiagramSpec,
   ArchitectureEdgeSpec,
   ArchitectureLayerSpec,
+  ArchitectureNodeKind,
   ArchitectureNodeSpec,
 } from "../../domain/model/architecture-diagram.js";
 import { filesystemPathService } from "./filesystem-path-service.js";
@@ -254,6 +255,116 @@ const scanAllLayeredFileEdges = async (
   }
 };
 
+const LAYER_TIER_PRIORITY: Readonly<Record<ArchitectureNodeKind, number>> = {
+  frontend: 0,
+  gateway: 1,
+  api: 2,
+  module: 3,
+  adapter: 4,
+  domain: 5,
+  queue: 6,
+  cache: 7,
+  database: 8,
+  external: 9,
+  infra: 10,
+};
+
+const buildCrossLayerGraph = (
+  layers: readonly ArchitectureLayerSpec[],
+  nodes: readonly ArchitectureNodeSpec[],
+  edges: readonly ArchitectureEdgeSpec[],
+): {
+  readonly inDegree: Map<string, number>;
+  readonly outgoing: Map<string, Set<string>>;
+} => {
+  const layerIds = new Set(layers.map((layer) => layer.id));
+  const nodeLayerById = new Map(nodes.map((node) => [node.id, node.layerId ?? ""]));
+  const inDegree = new Map<string, number>();
+  const outgoing = new Map<string, Set<string>>();
+  for (const layer of layers) {
+    inDegree.set(layer.id, 0);
+    outgoing.set(layer.id, new Set<string>());
+  }
+  for (const edge of edges) {
+    const fromLayer = nodeLayerById.get(edge.from) ?? "";
+    const toLayer = nodeLayerById.get(edge.to) ?? "";
+    const isValidCrossLayer =
+      fromLayer !== toLayer && layerIds.has(fromLayer) && layerIds.has(toLayer);
+    if (!isValidCrossLayer) {
+      continue;
+    }
+    const targets = outgoing.get(fromLayer);
+    if (targets !== undefined && !targets.has(toLayer)) {
+      targets.add(toLayer);
+      inDegree.set(toLayer, (inDegree.get(toLayer) ?? 0) + 1);
+    }
+  }
+  return { inDegree, outgoing };
+};
+
+const orderScannedLayersTopologically = (
+  layers: readonly ArchitectureLayerSpec[],
+  nodes: readonly ArchitectureNodeSpec[],
+  edges: readonly ArchitectureEdgeSpec[],
+): readonly ArchitectureLayerSpec[] => {
+  if (layers.length <= 1) {
+    return layers;
+  }
+  const layerById = new Map(layers.map((layer) => [layer.id, layer]));
+  const { inDegree, outgoing } = buildCrossLayerGraph(layers, nodes, edges);
+
+  const compareLayers = (leftId: string, rightId: string): number => {
+    const leftLayer = layerById.get(leftId);
+    const rightLayer = layerById.get(rightId);
+    const leftTier = LAYER_TIER_PRIORITY[leftLayer?.kind ?? "module"];
+    const rightTier = LAYER_TIER_PRIORITY[rightLayer?.kind ?? "module"];
+    if (leftTier !== rightTier) {
+      return leftTier - rightTier;
+    }
+    const leftLabel = leftLayer?.label ?? leftId;
+    const rightLabel = rightLayer?.label ?? rightId;
+    if (leftLabel < rightLabel) {
+      return -1;
+    }
+    return leftLabel > rightLabel ? 1 : 0;
+  };
+
+  const ready = layers
+    .map((layer) => layer.id)
+    .filter((id) => (inDegree.get(id) ?? 0) === 0)
+    .sort(compareLayers);
+  const orderedIds: string[] = [];
+  const emitted = new Set<string>();
+
+  while (ready.length > 0) {
+    const nextId = ready.shift();
+    if (nextId === undefined || emitted.has(nextId)) {
+      continue;
+    }
+    emitted.add(nextId);
+    orderedIds.push(nextId);
+    for (const targetId of outgoing.get(nextId) ?? []) {
+      const remaining = (inDegree.get(targetId) ?? 1) - 1;
+      inDegree.set(targetId, remaining);
+      if (remaining === 0 && !emitted.has(targetId)) {
+        ready.push(targetId);
+        ready.sort(compareLayers);
+      }
+    }
+  }
+
+  for (const id of layers
+    .map((layer) => layer.id)
+    .filter((id) => !emitted.has(id))
+    .sort(compareLayers)) {
+    orderedIds.push(id);
+  }
+
+  return orderedIds
+    .map((id) => layerById.get(id))
+    .filter((layer): layer is ArchitectureLayerSpec => layer !== undefined);
+};
+
 const scanLayeredSrcWorkspace = async (
   workspaceRoot: string,
   projectName: string,
@@ -299,7 +410,7 @@ const scanLayeredSrcWorkspace = async (
 
   return {
     title: `${projectName} Architecture`,
-    layers: acc.layers,
+    layers: orderScannedLayersTopologically(acc.layers, acc.nodes, edges),
     nodes: acc.nodes,
     edges,
   };

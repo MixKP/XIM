@@ -1037,4 +1037,298 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
       await rm(tempWorkspace, { recursive: true, force: true });
     }
   });
+
+  void it("routes architecture and UML edges through obstacle-free corridors with topological ordering and distributed ports", async () => {
+    interface ParsedBoxGeometry {
+      readonly id: string;
+      readonly parent: string;
+      readonly style: string;
+      readonly x: number;
+      readonly y: number;
+      readonly width: number;
+      readonly height: number;
+    }
+
+    interface ParsedEdgeGeometry {
+      readonly id: string;
+      readonly source: string;
+      readonly target: string;
+      readonly style: string;
+      readonly waypoints: readonly { readonly x: number; readonly y: number }[];
+    }
+
+    const readNumericAttr = (fragment: string, name: string): number => {
+      const match = new RegExp(`\\b${name}="(-?\\d+(?:\\.\\d+)?)"`).exec(fragment);
+      return match !== null ? Number(match[1]) : 0;
+    };
+
+    const readStringAttr = (fragment: string, name: string): string => {
+      const match = new RegExp(`\\b${name}="([^"]*)"`).exec(fragment);
+      return match?.[1] ?? "";
+    };
+
+    const readStyleNumber = (style: string, key: string): number | null => {
+      const prefix = `${key}=`;
+      for (const part of style.split(";")) {
+        if (part.startsWith(prefix)) {
+          const parsed = Number(part.slice(prefix.length));
+          return Number.isFinite(parsed) ? parsed : null;
+        }
+      }
+      return null;
+    };
+
+    const extractDiagramGeometry = (
+      diagramInnerXml: string,
+    ): {
+      readonly boxesById: ReadonlyMap<string, ParsedBoxGeometry>;
+      readonly edges: readonly ParsedEdgeGeometry[];
+    } => {
+      const rawBoxes = new Map<string, ParsedBoxGeometry>();
+      const edges: ParsedEdgeGeometry[] = [];
+      const cellBlockPattern = /<mxCell\b([^>]*?)(?:\/>|>([\s\S]*?)<\/mxCell>)/g;
+      let cellMatch: RegExpExecArray | null = cellBlockPattern.exec(diagramInnerXml);
+      while (cellMatch !== null) {
+        const attrs = cellMatch[1] ?? "";
+        const body = cellMatch[2] ?? "";
+        const id = readStringAttr(attrs, "id");
+        const style = readStringAttr(attrs, "style");
+        const parent = readStringAttr(attrs, "parent");
+        const isVertex = readStringAttr(attrs, "vertex") === "1";
+        const isEdge = readStringAttr(attrs, "edge") === "1";
+
+        if (isVertex && id !== "0" && id !== "1") {
+          const geomMatch = /<mxGeometry\b([^>]*?)(?:\/>|>)/.exec(body);
+          const geomAttrs = geomMatch?.[1] ?? "";
+          rawBoxes.set(id, {
+            id,
+            parent,
+            style,
+            x: readNumericAttr(geomAttrs, "x"),
+            y: readNumericAttr(geomAttrs, "y"),
+            width: readNumericAttr(geomAttrs, "width"),
+            height: readNumericAttr(geomAttrs, "height"),
+          });
+        } else if (isEdge) {
+          const waypoints: { readonly x: number; readonly y: number }[] = [];
+          const pointsBlockMatch = /<Array\s+as="points">([\s\S]*?)<\/Array>/.exec(body);
+          const pointsBody = pointsBlockMatch?.[1] ?? "";
+          const pointPattern = /<mxPoint\b([^>]*?)\/>/g;
+          let ptMatch: RegExpExecArray | null = pointPattern.exec(pointsBody);
+          while (ptMatch !== null) {
+            const ptAttrs = ptMatch[1] ?? "";
+            waypoints.push({
+              x: readNumericAttr(ptAttrs, "x"),
+              y: readNumericAttr(ptAttrs, "y"),
+            });
+            ptMatch = pointPattern.exec(pointsBody);
+          }
+          edges.push({
+            id,
+            source: readStringAttr(attrs, "source"),
+            target: readStringAttr(attrs, "target"),
+            style,
+            waypoints,
+          });
+        }
+        cellMatch = cellBlockPattern.exec(diagramInnerXml);
+      }
+
+      const boxesById = new Map<string, ParsedBoxGeometry>();
+      for (const box of rawBoxes.values()) {
+        const parentBox = rawBoxes.get(box.parent);
+        const absX = parentBox !== undefined ? parentBox.x + box.x : box.x;
+        const absY = parentBox !== undefined ? parentBox.y + box.y : box.y;
+        boxesById.set(box.id, {
+          id: box.id,
+          parent: box.parent,
+          style: box.style,
+          x: absX,
+          y: absY,
+          width: box.width,
+          height: box.height,
+        });
+      }
+      return { boxesById, edges };
+    };
+
+    const segmentIntersectsInterior = (
+      p1: { readonly x: number; readonly y: number },
+      p2: { readonly x: number; readonly y: number },
+      box: ParsedBoxGeometry,
+    ): boolean => {
+      const margin = 2;
+      const left = box.x + margin;
+      const right = box.x + box.width - margin;
+      const top = box.y + margin;
+      const bottom = box.y + box.height - margin;
+      if (left >= right || top >= bottom) {
+        return false;
+      }
+      const isVertical = Math.abs(p1.x - p2.x) < 0.05;
+      if (isVertical) {
+        const minY = Math.min(p1.y, p2.y);
+        const maxY = Math.max(p1.y, p2.y);
+        return p1.x > left && p1.x < right && maxY > top && minY < bottom;
+      }
+      const minX = Math.min(p1.x, p2.x);
+      const maxX = Math.max(p1.x, p2.x);
+      return p1.y > top && p1.y < bottom && maxX > left && minX < right;
+    };
+
+    const assertZeroBoxIntersections = (
+      diagramInnerXml: string,
+      isObstacleBox: (box: ParsedBoxGeometry) => boolean,
+    ): {
+      readonly boxesById: ReadonlyMap<string, ParsedBoxGeometry>;
+      readonly edges: readonly ParsedEdgeGeometry[];
+    } => {
+      const { boxesById, edges } = extractDiagramGeometry(diagramInnerXml);
+      const obstacles = [...boxesById.values()].filter(isObstacleBox);
+
+      for (const edge of edges) {
+        const src = boxesById.get(edge.source);
+        const tgt = boxesById.get(edge.target);
+        assert.ok(src !== undefined && tgt !== undefined, `Missing endpoint for ${edge.id}`);
+        const exitX = readStyleNumber(edge.style, "exitX");
+        const exitY = readStyleNumber(edge.style, "exitY");
+        const entryX = readStyleNumber(edge.style, "entryX");
+        const entryY = readStyleNumber(edge.style, "entryY");
+        assert.ok(
+          exitX !== null && exitY !== null && entryX !== null && entryY !== null,
+          `Expected explicit port coordinates on ${edge.id}, got style: ${edge.style}`,
+        );
+
+        const polyline = [
+          { x: src.x + exitX * src.width, y: src.y + exitY * src.height },
+          ...edge.waypoints,
+          { x: tgt.x + entryX * tgt.width, y: tgt.y + entryY * tgt.height },
+        ];
+
+        for (let idx = 0; idx < polyline.length - 1; idx += 1) {
+          const p1 = polyline[idx];
+          const p2 = polyline[idx + 1];
+          assert.ok(p1 !== undefined && p2 !== undefined);
+          const isAxisAligned = Math.abs(p1.x - p2.x) < 0.05 || Math.abs(p1.y - p2.y) < 0.05;
+          assert.equal(
+            isAxisAligned,
+            true,
+            `Non-orthogonal segment on ${edge.id}: (${p1.x},${p1.y}) -> (${p2.x},${p2.y})`,
+          );
+          for (const obstacle of obstacles) {
+            if (obstacle.id === edge.source || obstacle.id === edge.target) {
+              continue;
+            }
+            assert.equal(
+              segmentIntersectsInterior(p1, p2, obstacle),
+              false,
+              `Edge ${edge.id} (${edge.source} -> ${edge.target}) intersects box ${obstacle.id}`,
+            );
+          }
+        }
+      }
+
+      return { boxesById, edges };
+    };
+
+    const syntheticSpec: ArchitectureDiagramSpec = {
+      title: "Routing Stress Test",
+      layers: [
+        { id: "l0", label: "Entry", kind: "api" },
+        { id: "l1", label: "Middle", kind: "adapter" },
+        { id: "l2", label: "Core", kind: "domain" },
+      ],
+      nodes: [
+        { id: "a0", label: "A0", layerId: "l0", kind: "api" },
+        { id: "a1", label: "A1", layerId: "l0", kind: "api" },
+        { id: "a2", label: "A2", layerId: "l0", kind: "api" },
+        { id: "a3", label: "A3", layerId: "l0", kind: "api" },
+        { id: "b0", label: "B0", layerId: "l1", kind: "adapter" },
+        { id: "b1", label: "B1", layerId: "l1", kind: "adapter" },
+        { id: "c0", label: "C0", layerId: "l2", kind: "domain" },
+        { id: "c1", label: "C1", layerId: "l2", kind: "domain" },
+      ],
+      edges: [
+        { from: "a0", to: "a1" },
+        { from: "a0", to: "a2" },
+        { from: "a3", to: "a0" },
+        { from: "a0", to: "c0" },
+        { from: "a1", to: "c0" },
+        { from: "a2", to: "c0" },
+        { from: "b0", to: "c0" },
+        { from: "b1", to: "c1" },
+      ],
+    };
+
+    const syntheticXml = drawioXmlRendererService.renderDrawioXml(syntheticSpec);
+    const { edges: syntheticEdges } = assertZeroBoxIntersections(
+      syntheticXml,
+      (box) => !box.style.includes("swimlane"),
+    );
+    const incomingToC0 = syntheticEdges
+      .filter((edge) => edge.target === "node-c0")
+      .map((edge) => readStyleNumber(edge.style, "entryX"));
+    assert.ok(
+      new Set(incomingToC0).size >= 3,
+      "Expected distributed entryX ports on fan-in target",
+    );
+
+    const packageRoot = path.resolve(import.meta.dirname, "..");
+    const repository = new WorkspaceArchitectureRepository();
+    const selfScanned = await repository.scanWorkspaceArchitecture(packageRoot);
+
+    const layerOrder = selfScanned.layers.map((layer) => layer.id);
+    const domainLayerIndex = layerOrder.indexOf("domain");
+    assert.ok(domainLayerIndex > layerOrder.indexOf("cli"));
+    assert.ok(domainLayerIndex > layerOrder.indexOf("mcp"));
+    assert.ok(domainLayerIndex > layerOrder.indexOf("adapters"));
+
+    const selfXml = drawioXmlRendererService.renderDrawioXml(selfScanned);
+    const tabPattern = /<diagram\b[^>]*>([\s\S]*?)<\/diagram>/g;
+    const tabs: string[] = [];
+    let tabMatch: RegExpExecArray | null = tabPattern.exec(selfXml);
+    while (tabMatch !== null) {
+      tabs.push(tabMatch[1] ?? "");
+      tabMatch = tabPattern.exec(selfXml);
+    }
+    assert.equal(tabs.length, 2);
+
+    const archTabResult = assertZeroBoxIntersections(
+      tabs[0] ?? "",
+      (box) => !box.style.includes("swimlane"),
+    );
+    for (const edge of archTabResult.edges) {
+      const srcBox = archTabResult.boxesById.get(edge.source);
+      const tgtBox = archTabResult.boxesById.get(edge.target);
+      assert.ok(srcBox !== undefined && tgtBox !== undefined);
+      if (srcBox.parent !== tgtBox.parent) {
+        assert.ok(
+          srcBox.y < tgtBox.y,
+          `Expected downward cross-layer arrow on ${edge.source} -> ${edge.target}`,
+        );
+      }
+    }
+
+    const umlClassPage = selfScanned.umlPages?.find((page) => page.diagramKind === "uml-class");
+    assert.ok(umlClassPage !== undefined && umlClassPage.diagramKind === "uml-class");
+    assert.ok(
+      (umlClassPage.relations?.length ?? 0) >= 10,
+      `Expected >= 10 connected UML relations, got ${umlClassPage.relations?.length ?? 0}`,
+    );
+
+    const umlTabResult = assertZeroBoxIntersections(tabs[1] ?? "", (box) =>
+      box.style.includes("ximUml=class"),
+    );
+    for (const edge of umlTabResult.edges) {
+      if (edge.style.includes("ximRel=extends") || edge.style.includes("ximRel=implements")) {
+        const srcBox = umlTabResult.boxesById.get(edge.source);
+        const tgtBox = umlTabResult.boxesById.get(edge.target);
+        assert.ok(srcBox !== undefined && tgtBox !== undefined);
+        assert.ok(
+          tgtBox.y <= srcBox.y,
+          `Expected base/interface ${edge.target} above or level with ${edge.source}`,
+        );
+      }
+    }
+  });
 });

@@ -2,12 +2,24 @@ import type {
   ArchitectureDiagramSpec,
   DrawioCustomLibraryEntry,
 } from "../model/architecture-diagram.js";
+import type {
+  GridEdgeInput,
+  GridNodePlacement,
+  PositionedBoxRect,
+} from "../model/diagram-layout.js";
 import {
+  UML_CLASS_LIBRARY_SAMPLES,
+  UML_DEFAULT_USE_CASE_EDGE_PORTS,
   UML_RELATION_STYLE_LOOKUP,
   UML_SEQUENCE_MSG_STYLE_LOOKUP,
   UML_SIMPLE_LIBRARY_SPECS,
+  UML_STARTER_CLASS_TEMPLATE,
+  UML_STARTER_SEQUENCE_TEMPLATE,
+  UML_STARTER_STATE_TEMPLATE,
+  UML_STARTER_USE_CASE_TEMPLATE,
   UML_STATE_NODE_STYLE_LOOKUP,
   UML_STEREOTYPE_PALETTE,
+  UML_USE_CASE_EDGE_PORTS,
   type UmlClassDiagramPageSpec,
   type UmlClassNodeSpec,
   type UmlClassRelationSpec,
@@ -19,15 +31,16 @@ import {
   type UmlUseCaseDiagramPageSpec,
   type UmlUseCaseLinkKind,
 } from "../model/uml-diagram.js";
+import { orthogonalEdgeRouterService } from "./orthogonal-edge-router-service.js";
+import { umlClassLayoutService } from "./uml-class-layout-service.js";
 import { xmlTextService } from "./xml-text-service.js";
 
 const CLASS_COLS = 4;
 const CLASS_WIDTH = 244;
-const CLASS_GAP_X = 36;
-const CLASS_GAP_Y = 36;
-const CLASS_ORIGIN_X = 40;
-const CLASS_ORIGIN_Y = 40;
-const LINE_HEIGHT = 18;
+const CLASS_OUTER_PAD_X = 44;
+const CLASS_ALLEY_WIDTH = 76;
+const CLASS_CORRIDOR_HEIGHT = 68;
+const CLASS_ORIGIN_Y = 44;
 const DIVIDER_HEIGHT = 8;
 
 const SEQ_ORIGIN_X = 50;
@@ -35,11 +48,15 @@ const SEQ_ORIGIN_Y = 40;
 const SEQ_PARTICIPANT_WIDTH = 148;
 const SEQ_PARTICIPANT_GAP_X = 64;
 const SEQ_MSG_START_Y = 120;
-const SEQ_MSG_STEP_Y = 48;
+const SEQ_MSG_STEP_Y = 52;
 
 const STATE_COLS = 3;
-const STATE_GAP_X = 72;
-const STATE_GAP_Y = 64;
+const STATE_CELL_W = 184;
+const STATE_CELL_H = 72;
+const STATE_OUTER_PAD_X = 56;
+const STATE_ALLEY_WIDTH = 88;
+const STATE_CORRIDOR_HEIGHT = 76;
+const STATE_ORIGIN_Y = 56;
 
 const toSafeId = (prefix: string, rawId: string): string => {
   const cleaned = rawId
@@ -87,12 +104,9 @@ const renderSingleClassCells = (
   x: number,
   y: number,
 ): { readonly cellId: string; readonly lines: readonly string[]; readonly height: number } => {
-  const stereotype = cls.stereotype ?? "class";
+  const { stereotype, headerH, attrH, methodH, totalH } =
+    umlClassLayoutService.computeClassDimensions(cls);
   const palette = UML_STEREOTYPE_PALETTE[stereotype];
-  const headerH = stereotype === "class" ? 30 : 42;
-  const attrH = Math.max(22, (cls.attributes?.length ?? 0) * LINE_HEIGHT + 8);
-  const methodH = Math.max(22, (cls.methods?.length ?? 0) * LINE_HEIGHT + 8);
-  const totalH = headerH + attrH + DIVIDER_HEIGHT + methodH;
   const cellId = toSafeId("uml-cls", cls.id);
   const escId = xmlTextService.escapeXml(cellId);
   const parentStyle = `swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=${headerH};horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;fillColor=${palette.headerFill};swimlaneFillColor=#FFFFFF;strokeColor=${palette.stroke};strokeWidth=1.5;fontColor=#0F172A;fontSize=12;ximUml=class;ximStereotype=${stereotype};`;
@@ -117,67 +131,116 @@ const renderSingleClassCells = (
   return { cellId, lines, height: totalH };
 };
 
-const renderClassRelations = (
-  relations: readonly UmlClassRelationSpec[],
-  idMap: ReadonlyMap<string, string>,
-): readonly string[] => {
-  const lines: string[] = [];
-  for (let index = 0; index < relations.length; index += 1) {
-    const rel = relations[index];
-    if (rel === undefined) {
-      continue;
+const renderUmlClassPage = (page: UmlClassDiagramPageSpec, tabIndex: number): string => {
+  const { placedClasses, totalRows } = umlClassLayoutService.orderAndPlaceClasses(page, CLASS_COLS);
+  const rowHeights = new Array<number>(totalRows).fill(94);
+  const placements: GridNodePlacement[] = placedClasses.map((entry) => {
+    const height = umlClassLayoutService.computeClassDimensions(entry.cls).totalH;
+    if (height > (rowHeights[entry.globalRow] ?? 0)) {
+      rowHeights[entry.globalRow] = height;
     }
-    const sourceId = idMap.get(rel.from);
-    const targetId = idMap.get(rel.to);
-    if (sourceId === undefined || targetId === undefined) {
+    return {
+      id: entry.cls.id,
+      globalRow: entry.globalRow,
+      col: entry.col,
+      width: CLASS_WIDTH,
+      height,
+    };
+  });
+
+  const relations = page.relations ?? [];
+  const edgeInputs: GridEdgeInput[] = relations.map((rel, idx) => ({
+    id: `uml-rel-${idx + 1}`,
+    from: rel.from,
+    to: rel.to,
+  }));
+  const relById = new Map<string, UmlClassRelationSpec>(
+    relations.map((rel, idx) => [`uml-rel-${idx + 1}`, rel]),
+  );
+
+  const routingPlan = orthogonalEdgeRouterService.planGridCorridors(
+    placements,
+    edgeInputs,
+    CLASS_COLS,
+    totalRows,
+  );
+  const {
+    colRelX: colX,
+    alleyBounds,
+    totalWidth,
+  } = orthogonalEdgeRouterService.computeGridColumns(
+    {
+      maxCols: CLASS_COLS,
+      cellWidth: CLASS_WIDTH,
+      outerPad: CLASS_OUTER_PAD_X,
+      baseAlley: CLASS_ALLEY_WIDTH,
+      originX: 0,
+    },
+    routingPlan.alleyTrackCounts,
+  );
+  const { rowY, corridors, rowBypassTops, totalHeight } =
+    orthogonalEdgeRouterService.computeGridRows(
+      {
+        totalRows,
+        rowHeights,
+        originY: CLASS_ORIGIN_Y,
+        baseCorridor: CLASS_CORRIDOR_HEIGHT,
+      },
+      routingPlan.corridorTrackCounts,
+      routingPlan.rowBypassTrackCounts,
+    );
+
+  const idMap = new Map<string, string>();
+  const boxesById = new Map<string, PositionedBoxRect>();
+  const lines: string[] = [];
+
+  for (const entry of placedClasses) {
+    const x = colX[entry.col] ?? CLASS_OUTER_PAD_X;
+    const y = rowY[entry.globalRow] ?? CLASS_ORIGIN_Y;
+    const rendered = renderSingleClassCells(entry.cls, x, y);
+    idMap.set(entry.cls.id, rendered.cellId);
+    boxesById.set(entry.cls.id, {
+      id: entry.cls.id,
+      x,
+      y,
+      width: CLASS_WIDTH,
+      height: rendered.height,
+      globalRow: entry.globalRow,
+      col: entry.col,
+    });
+    lines.push(...rendered.lines);
+  }
+
+  const routedEdges = orthogonalEdgeRouterService.routeGridEdges(routingPlan, {
+    boxesById,
+    alleyBounds,
+    corridors,
+    rowBypassTops,
+  });
+
+  for (const routed of routedEdges) {
+    const rel = relById.get(routed.id);
+    const sourceId = idMap.get(routed.from);
+    const targetId = idMap.get(routed.to);
+    if (rel === undefined || sourceId === undefined || targetId === undefined) {
       continue;
     }
     const labelParts = [rel.label?.trim(), rel.multiplicity?.trim()].filter(
       (part): part is string => part !== undefined && part.length > 0,
     );
-    const style = `${UML_RELATION_STYLE_LOOKUP[rel.kind]}ximRel=${rel.kind};`;
+    const style = `${UML_RELATION_STYLE_LOOKUP[rel.kind]}ximRel=${rel.kind};${orthogonalEdgeRouterService.buildPortStyleSuffix(routed)}`;
     lines.push(
-      `        <mxCell id="uml-rel-${index + 1}" value="${xmlTextService.escapeXml(labelParts.join(" "))}" style="${style}" edge="1" parent="1" source="${xmlTextService.escapeXml(sourceId)}" target="${xmlTextService.escapeXml(targetId)}">`,
-      '          <mxGeometry relative="1" as="geometry" />',
+      `        <mxCell id="${xmlTextService.escapeXml(routed.id)}" value="${xmlTextService.escapeXml(labelParts.join(" "))}" style="${style}" edge="1" parent="1" source="${xmlTextService.escapeXml(sourceId)}" target="${xmlTextService.escapeXml(targetId)}">`,
+      ...orthogonalEdgeRouterService.renderEdgeGeometryLines(routed.waypoints, "          "),
       "        </mxCell>",
     );
   }
-  return lines;
-};
 
-const renderUmlClassPage = (page: UmlClassDiagramPageSpec, tabIndex: number): string => {
-  const idMap = new Map<string, string>();
-  const lines: string[] = [];
-  let rowY = CLASS_ORIGIN_Y;
-  let rowMaxHeight = 0;
-
-  for (let index = 0; index < page.classes.length; index += 1) {
-    const cls = page.classes[index];
-    if (cls === undefined) {
-      continue;
-    }
-    const col = index % CLASS_COLS;
-    if (col === 0 && index > 0) {
-      rowY += rowMaxHeight + CLASS_GAP_Y;
-      rowMaxHeight = 0;
-    }
-    const x = CLASS_ORIGIN_X + col * (CLASS_WIDTH + CLASS_GAP_X);
-    const rendered = renderSingleClassCells(cls, x, rowY);
-    idMap.set(cls.id, rendered.cellId);
-    lines.push(...rendered.lines);
-    if (rendered.height > rowMaxHeight) {
-      rowMaxHeight = rendered.height;
-    }
-  }
-
-  lines.push(...renderClassRelations(page.relations ?? [], idMap));
-  const pageWidth = CLASS_ORIGIN_X * 2 + CLASS_COLS * CLASS_WIDTH + (CLASS_COLS - 1) * CLASS_GAP_X;
-  const pageHeight = Math.max(600, rowY + rowMaxHeight + 80);
   return wrapDiagramTag(
     toSafeId(`xim-uml-class-${tabIndex}`, page.id),
     page.title,
-    pageWidth,
-    pageHeight,
+    Math.max(960, totalWidth),
+    Math.max(600, totalHeight),
     lines,
   );
 };
@@ -187,8 +250,8 @@ const renderUmlSequencePage = (page: UmlSequenceDiagramPageSpec, tabIndex: numbe
   const centerXByParticipant = new Map<string, number>();
   const cellIdByParticipant = new Map<string, string>();
   const lifelineHeight = Math.max(
-    260,
-    SEQ_MSG_START_Y + page.messages.length * SEQ_MSG_STEP_Y + 60,
+    280,
+    SEQ_MSG_START_Y + page.messages.length * SEQ_MSG_STEP_Y + 68,
   );
 
   for (let index = 0; index < page.participants.length; index += 1) {
@@ -227,17 +290,26 @@ const renderUmlSequencePage = (page: UmlSequenceDiagramPageSpec, tabIndex: numbe
     ) {
       continue;
     }
-    const msgKind = msg.kind ?? (msg.from === msg.to ? "self" : "sync");
+    const isSelfCall = msg.from === msg.to;
+    const msgKind = msg.kind ?? (isSelfCall ? "self" : "sync");
     const y = SEQ_MSG_START_Y + index * SEQ_MSG_STEP_Y;
+    const endY = isSelfCall ? y + 20 : y;
     const style = `${UML_SEQUENCE_MSG_STYLE_LOOKUP[msgKind]}ximMsgKind=${msgKind};`;
     lines.push(
       `        <mxCell id="uml-msg-${index + 1}" value="${xmlTextService.escapeXml(`${index + 1}: ${msg.label.trim()}`)}" style="${style}" edge="1" parent="1" source="${xmlTextService.escapeXml(sourceId)}" target="${xmlTextService.escapeXml(targetId)}">`,
       '          <mxGeometry relative="1" as="geometry">',
       `            <mxPoint x="${sourceX}" y="${y}" as="sourcePoint" />`,
-      `            <mxPoint x="${targetX}" y="${y}" as="targetPoint" />`,
-      "          </mxGeometry>",
-      "        </mxCell>",
+      `            <mxPoint x="${targetX}" y="${endY}" as="targetPoint" />`,
     );
+    if (isSelfCall) {
+      lines.push(
+        '            <Array as="points">',
+        `              <mxPoint x="${sourceX + 40}" y="${y}" />`,
+        `              <mxPoint x="${sourceX + 40}" y="${endY}" />`,
+        "            </Array>",
+      );
+    }
+    lines.push("          </mxGeometry>", "        </mxCell>");
   }
 
   const pageWidth = Math.max(
@@ -255,25 +327,32 @@ const renderUmlSequencePage = (page: UmlSequenceDiagramPageSpec, tabIndex: numbe
   );
 };
 
-const renderUseCaseLinkStyle = (kind: UmlUseCaseLinkKind): string => {
-  if (kind === "include") {
-    return `${UML_RELATION_STYLE_LOOKUP.include}ximRel=include;`;
-  }
-  if (kind === "extend") {
-    return `${UML_RELATION_STYLE_LOOKUP.extend}ximRel=extend;`;
-  }
-  return "edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#475569;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;ximRel=association;";
+const renderUseCaseLinkStyle = (
+  kind: UmlUseCaseLinkKind,
+  fromSide: "left" | "right" | "inside",
+  toSide: "left" | "right" | "inside",
+): string => {
+  const base =
+    kind === "include"
+      ? `${UML_RELATION_STYLE_LOOKUP.include}ximRel=include;`
+      : kind === "extend"
+        ? `${UML_RELATION_STYLE_LOOKUP.extend}ximRel=extend;`
+        : "edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#475569;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;ximRel=association;";
+  const portSuffix =
+    UML_USE_CASE_EDGE_PORTS[`${fromSide}->${toSide}`] ?? UML_DEFAULT_USE_CASE_EDGE_PORTS;
+  return `${base}${portSuffix}`;
 };
 
 const renderUmlUseCasePage = (page: UmlUseCaseDiagramPageSpec, tabIndex: number): string => {
   const lines: string[] = [];
   const idMap = new Map<string, string>();
+  const sideMap = new Map<string, "left" | "right" | "inside">();
   const ucRows = Math.max(1, Math.ceil(page.useCases.length / 2));
-  const boundaryHeight = Math.max(260, 56 + ucRows * 92 + 30);
+  const boundaryHeight = Math.max(280, 60 + ucRows * 104 + 34);
 
   lines.push(
     `        <mxCell id="uml-sys-boundary" value="${xmlTextService.escapeXml(page.systemName)}" style="swimlane;startSize=34;rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F1F5F9;swimlaneFillColor=#F8FAFC;strokeColor=#334155;strokeWidth=1.5;fontColor=#0F172A;fontStyle=1;fontSize=13;ximUml=system-boundary;" vertex="1" parent="1">`,
-    `          <mxGeometry x="210" y="40" width="520" height="${boundaryHeight}" as="geometry" />`,
+    `          <mxGeometry x="210" y="40" width="540" height="${boundaryHeight}" as="geometry" />`,
     "        </mxCell>",
   );
 
@@ -281,8 +360,8 @@ const renderUmlUseCasePage = (page: UmlUseCaseDiagramPageSpec, tabIndex: number)
   let rightCount = 0;
   for (const actor of page.actors) {
     const isRight = actor.side === "right";
-    const x = isRight ? 810 : 80;
-    const y = 80 + (isRight ? rightCount : leftCount) * 120;
+    const x = isRight ? 830 : 80;
+    const y = 84 + (isRight ? rightCount : leftCount) * 124;
     if (isRight) {
       rightCount += 1;
     } else {
@@ -290,9 +369,10 @@ const renderUmlUseCasePage = (page: UmlUseCaseDiagramPageSpec, tabIndex: number)
     }
     const cellId = toSafeId("uml-actor", actor.id);
     idMap.set(actor.id, cellId);
+    const side = isRight ? "right" : "left";
+    sideMap.set(actor.id, side);
     const fill = isRight ? "#FEF3C7" : "#EFF6FF";
     const stroke = isRight ? "#92400E" : "#1E3A8A";
-    const side = isRight ? "right" : "left";
     lines.push(
       `        <mxCell id="${xmlTextService.escapeXml(cellId)}" value="${xmlTextService.escapeXml(actor.label)}" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=${fill};strokeColor=${stroke};fontColor=#0F172A;fontSize=12;ximUml=actor;ximSide=${side};" vertex="1" parent="1">`,
       `          <mxGeometry x="${x}" y="${y}" width="40" height="72" as="geometry" />`,
@@ -307,9 +387,10 @@ const renderUmlUseCasePage = (page: UmlUseCaseDiagramPageSpec, tabIndex: number)
     }
     const cellId = toSafeId("uml-uc", uc.id);
     idMap.set(uc.id, cellId);
+    sideMap.set(uc.id, "inside");
     lines.push(
       `        <mxCell id="${xmlTextService.escapeXml(cellId)}" value="${xmlTextService.escapeXml(uc.label)}" style="ellipse;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=1.5;fontColor=#1E3A8A;fontSize=12;ximUml=use-case;" vertex="1" parent="uml-sys-boundary">`,
-      `          <mxGeometry x="${36 + (index % 2) * 240}" y="${56 + Math.floor(index / 2) * 92}" width="204" height="64" as="geometry" />`,
+      `          <mxGeometry x="${40 + (index % 2) * 256}" y="${60 + Math.floor(index / 2) * 104}" width="204" height="64" as="geometry" />`,
       "        </mxCell>",
     );
   }
@@ -328,8 +409,13 @@ const renderUmlUseCasePage = (page: UmlUseCaseDiagramPageSpec, tabIndex: number)
     const kind = link.kind ?? "association";
     const fallback = kind === "include" ? "<<include>>" : kind === "extend" ? "<<extend>>" : "";
     const labelText = link.label !== undefined ? link.label.trim() : fallback;
+    const style = renderUseCaseLinkStyle(
+      kind,
+      sideMap.get(link.from) ?? "inside",
+      sideMap.get(link.to) ?? "inside",
+    );
     lines.push(
-      `        <mxCell id="uml-uc-link-${index + 1}" value="${xmlTextService.escapeXml(labelText)}" style="${renderUseCaseLinkStyle(kind)}" edge="1" parent="1" source="${xmlTextService.escapeXml(sourceId)}" target="${xmlTextService.escapeXml(targetId)}">`,
+      `        <mxCell id="uml-uc-link-${index + 1}" value="${xmlTextService.escapeXml(labelText)}" style="${style}" edge="1" parent="1" source="${xmlTextService.escapeXml(sourceId)}" target="${xmlTextService.escapeXml(targetId)}">`,
       '          <mxGeometry relative="1" as="geometry" />',
       "        </mxCell>",
     );
@@ -338,17 +424,67 @@ const renderUmlUseCasePage = (page: UmlUseCaseDiagramPageSpec, tabIndex: number)
   return wrapDiagramTag(
     toSafeId(`xim-uml-uc-${tabIndex}`, page.id),
     page.title,
-    960,
+    980,
     Math.max(520, 100 + boundaryHeight),
     lines,
   );
 };
 
 const renderUmlStatePage = (page: UmlStateDiagramPageSpec, tabIndex: number): string => {
+  const totalRows = Math.max(1, Math.ceil(page.states.length / STATE_COLS));
+  const placements: GridNodePlacement[] = page.states.map((state, index) => {
+    const visual = UML_STATE_NODE_STYLE_LOOKUP[state.kind ?? "state"];
+    return {
+      id: state.id,
+      globalRow: Math.floor(index / STATE_COLS),
+      col: index % STATE_COLS,
+      width: visual.w,
+      height: visual.h,
+    };
+  });
+
+  const edgeInputs: GridEdgeInput[] = page.transitions.map((tr, idx) => ({
+    id: `uml-tr-${idx + 1}`,
+    from: tr.from,
+    to: tr.to,
+  }));
+  const transitionById = new Map(page.transitions.map((tr, idx) => [`uml-tr-${idx + 1}`, tr]));
+  const routingPlan = orthogonalEdgeRouterService.planGridCorridors(
+    placements,
+    edgeInputs,
+    STATE_COLS,
+    totalRows,
+  );
+  const {
+    colRelX: colX,
+    alleyBounds,
+    totalWidth,
+  } = orthogonalEdgeRouterService.computeGridColumns(
+    {
+      maxCols: STATE_COLS,
+      cellWidth: STATE_CELL_W,
+      outerPad: STATE_OUTER_PAD_X,
+      baseAlley: STATE_ALLEY_WIDTH,
+      originX: 0,
+    },
+    routingPlan.alleyTrackCounts,
+  );
+  const rowHeights = new Array<number>(totalRows).fill(STATE_CELL_H);
+  const { rowY, corridors, rowBypassTops, totalHeight } =
+    orthogonalEdgeRouterService.computeGridRows(
+      {
+        totalRows,
+        rowHeights,
+        originY: STATE_ORIGIN_Y,
+        baseCorridor: STATE_CORRIDOR_HEIGHT,
+      },
+      routingPlan.corridorTrackCounts,
+      routingPlan.rowBypassTrackCounts,
+    );
+
   const lines: string[] = [];
   const idMap = new Map<string, string>();
-  const cellW = 184;
-  const cellH = 72;
+  const boxesById = new Map<string, PositionedBoxRect>();
 
   for (let index = 0; index < page.states.length; index += 1) {
     const state = page.states[index];
@@ -357,14 +493,21 @@ const renderUmlStatePage = (page: UmlStateDiagramPageSpec, tabIndex: number): st
     }
     const kind = state.kind ?? "state";
     const visual = UML_STATE_NODE_STYLE_LOOKUP[kind];
-    const x =
-      60 + (index % STATE_COLS) * (cellW + STATE_GAP_X) + Math.round((cellW - visual.w) / 2);
-    const y =
-      60 +
-      Math.floor(index / STATE_COLS) * (cellH + STATE_GAP_Y) +
-      Math.round((cellH - visual.h) / 2);
+    const col = index % STATE_COLS;
+    const row = Math.floor(index / STATE_COLS);
+    const x = (colX[col] ?? STATE_OUTER_PAD_X) + Math.round((STATE_CELL_W - visual.w) / 2);
+    const y = (rowY[row] ?? STATE_ORIGIN_Y) + Math.round((STATE_CELL_H - visual.h) / 2);
     const cellId = toSafeId("uml-st", state.id);
     idMap.set(state.id, cellId);
+    boxesById.set(state.id, {
+      id: state.id,
+      x,
+      y,
+      width: visual.w,
+      height: visual.h,
+      globalRow: row,
+      col,
+    });
     const isPseudo = kind === "initial" || kind === "final";
     const descHtml =
       state.description !== undefined && state.description.trim().length > 0
@@ -380,32 +523,34 @@ const renderUmlStatePage = (page: UmlStateDiagramPageSpec, tabIndex: number): st
     );
   }
 
-  for (let index = 0; index < page.transitions.length; index += 1) {
-    const tr = page.transitions[index];
-    if (tr === undefined) {
-      continue;
-    }
-    const sourceId = idMap.get(tr.from);
-    const targetId = idMap.get(tr.to);
-    if (sourceId === undefined || targetId === undefined) {
+  const routedEdges = orthogonalEdgeRouterService.routeGridEdges(routingPlan, {
+    boxesById,
+    alleyBounds,
+    corridors,
+    rowBypassTops,
+  });
+
+  for (const routed of routedEdges) {
+    const tr = transitionById.get(routed.id);
+    const sourceId = idMap.get(routed.from);
+    const targetId = idMap.get(routed.to);
+    if (tr === undefined || sourceId === undefined || targetId === undefined) {
       continue;
     }
     const label = tr.label !== undefined ? xmlTextService.escapeXml(tr.label.trim()) : "";
+    const style = `edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=open;endFill=0;endSize=10;labelBackgroundColor=#FFFFFF;ximUml=transition;${orthogonalEdgeRouterService.buildPortStyleSuffix(routed)}`;
     lines.push(
-      `        <mxCell id="uml-tr-${index + 1}" value="${label}" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=open;endFill=0;endSize=10;labelBackgroundColor=#FFFFFF;ximUml=transition;" edge="1" parent="1" source="${xmlTextService.escapeXml(sourceId)}" target="${xmlTextService.escapeXml(targetId)}">`,
-      '          <mxGeometry relative="1" as="geometry" />',
+      `        <mxCell id="${xmlTextService.escapeXml(routed.id)}" value="${label}" style="${style}" edge="1" parent="1" source="${xmlTextService.escapeXml(sourceId)}" target="${xmlTextService.escapeXml(targetId)}">`,
+      ...orthogonalEdgeRouterService.renderEdgeGeometryLines(routed.waypoints, "          "),
       "        </mxCell>",
     );
   }
 
-  const rows = Math.max(1, Math.ceil(page.states.length / STATE_COLS));
-  const pageWidth = 120 + STATE_COLS * (cellW + STATE_GAP_X);
-  const pageHeight = Math.max(520, 120 + rows * (cellH + STATE_GAP_Y));
   return wrapDiagramTag(
     toSafeId(`xim-uml-st-${tabIndex}`, page.id),
     page.title,
-    pageWidth,
-    pageHeight,
+    Math.max(820, totalWidth),
+    Math.max(520, totalHeight),
     lines,
   );
 };
@@ -415,39 +560,7 @@ const wrapLibrarySnippet = (cellsXml: string): string => {
 };
 
 const buildDrawioUmlLibraryEntries = (): readonly DrawioCustomLibraryEntry[] => {
-  const classSamples: readonly { readonly title: string; readonly spec: UmlClassNodeSpec }[] = [
-    {
-      title: "UML Class",
-      spec: {
-        id: "class",
-        name: "OrderService",
-        stereotype: "class",
-        attributes: ["- repo: OrderRepository"],
-        methods: ["+ placeOrder(dto): Receipt"],
-      },
-    },
-    {
-      title: "UML Interface",
-      spec: {
-        id: "iface",
-        name: "OrderRepository",
-        stereotype: "interface",
-        methods: ["+ save(order): Promise<void>"],
-      },
-    },
-    {
-      title: "UML Abstract Class",
-      spec: {
-        id: "abstract",
-        name: "BaseEntity",
-        stereotype: "abstract",
-        attributes: ["# id: string"],
-        methods: ["+ validate(): void"],
-      },
-    },
-  ];
-
-  const classEntries = classSamples.map(({ title, spec }) => {
+  const classEntries = UML_CLASS_LIBRARY_SAMPLES.map(({ title, spec }) => {
     const rendered = renderSingleClassCells(spec, 0, 0);
     return {
       title,
@@ -475,77 +588,26 @@ const createStarterUmlPage = (
   customTitle?: string,
 ): UmlDiagramPageSpec => {
   const cleanTitle = customTitle !== undefined ? customTitle.trim() : "";
+  const titleOr = (fallback: string): string => (cleanTitle.length > 0 ? cleanTitle : fallback);
+  const id = `${kind}-${suffix}`;
   if (kind === "uml-class") {
-    return {
-      diagramKind: "uml-class",
-      id: `uml-class-${suffix}`,
-      title: cleanTitle.length > 0 ? cleanTitle : `UML Class Diagram ${suffix}`,
-      classes: [
-        {
-          id: "order-port",
-          name: "OrderRepository",
-          stereotype: "interface",
-          methods: ["+ save(order): Promise<void>"],
-        },
-        {
-          id: "order-service",
-          name: "OrderService",
-          stereotype: "service",
-          attributes: ["- repo: OrderRepository"],
-          methods: ["+ placeOrder(dto): Promise<Receipt>"],
-        },
-      ],
-      relations: [{ from: "order-service", to: "order-port", kind: "aggregation" }],
-    };
+    return { ...UML_STARTER_CLASS_TEMPLATE, id, title: titleOr(`UML Class Diagram ${suffix}`) };
   }
   if (kind === "uml-sequence") {
     return {
-      diagramKind: "uml-sequence",
-      id: `uml-sequence-${suffix}`,
-      title: cleanTitle.length > 0 ? cleanTitle : `UML Sequence Diagram ${suffix}`,
-      participants: [
-        { id: "user", label: "User", kind: "actor" },
-        { id: "api", label: "API Controller", kind: "participant" },
-        { id: "domain", label: "Domain Service", kind: "participant" },
-      ],
-      messages: [
-        { from: "user", to: "api", label: "request()", kind: "sync" },
-        { from: "api", to: "domain", label: "execute()", kind: "sync" },
-        { from: "domain", to: "api", label: "Result", kind: "return" },
-      ],
+      ...UML_STARTER_SEQUENCE_TEMPLATE,
+      id,
+      title: titleOr(`UML Sequence Diagram ${suffix}`),
     };
   }
   if (kind === "uml-use-case") {
     return {
-      diagramKind: "uml-use-case",
-      id: `uml-use-case-${suffix}`,
-      title: cleanTitle.length > 0 ? cleanTitle : `UML Use Case Diagram ${suffix}`,
-      systemName: "Target System",
-      actors: [{ id: "user", label: "User", side: "left" }],
-      useCases: [
-        { id: "uc-primary", label: "Execute Primary Flow" },
-        { id: "uc-auth", label: "Authenticate" },
-      ],
-      links: [
-        { from: "user", to: "uc-primary", kind: "association" },
-        { from: "uc-primary", to: "uc-auth", kind: "include" },
-      ],
+      ...UML_STARTER_USE_CASE_TEMPLATE,
+      id,
+      title: titleOr(`UML Use Case Diagram ${suffix}`),
     };
   }
-  return {
-    diagramKind: "uml-state",
-    id: `uml-state-${suffix}`,
-    title: cleanTitle.length > 0 ? cleanTitle : `UML State Machine ${suffix}`,
-    states: [
-      { id: "start", label: "Start", kind: "initial" },
-      { id: "active", label: "Active", kind: "state" },
-      { id: "done", label: "Completed", kind: "final" },
-    ],
-    transitions: [
-      { from: "start", to: "active" },
-      { from: "active", to: "done", label: "finish()" },
-    ],
-  };
+  return { ...UML_STARTER_STATE_TEMPLATE, id, title: titleOr(`UML State Machine ${suffix}`) };
 };
 
 class DrawioUmlRendererService {

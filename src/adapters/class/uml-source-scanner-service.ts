@@ -46,6 +46,7 @@ interface RawScannedClass {
   readonly id: string;
   readonly name: string;
   readonly stereotype: UmlClassStereotype;
+  readonly isExported: boolean;
   readonly attributes: readonly string[];
   readonly methods: readonly string[];
   readonly extendsNames: readonly string[];
@@ -303,11 +304,21 @@ const scanBraceSourceFile = (rawSource: string): readonly RawScannedClass[] => {
       continue;
     }
 
+    const prevToken = tokens[idx - 1]?.value ?? "";
+    const prevPrevToken = tokens[idx - 2]?.value ?? "";
+    const isExported =
+      prevToken === "export" ||
+      prevPrevToken === "export" ||
+      prevToken === "public" ||
+      prevPrevToken === "public" ||
+      prevToken === "pub";
+
     const body = parseBraceClassBody(tokens, openBraceIdx, closeBraceIdx);
     found.push({
       id: toClassId(nameToken.value),
       name: nameToken.value,
-      stereotype: resolveStereotype(val, tokens[idx - 1]?.value ?? "", nameToken.value),
+      stereotype: resolveStereotype(val, prevToken, nameToken.value),
+      isExported,
       attributes: body.attributes,
       methods: body.methods,
       extendsNames: findHeaderClauseNames(tokens, idx + 2, openBraceIdx, "extends"),
@@ -338,6 +349,7 @@ const scanPythonSourceFile = (rawSource: string): readonly RawScannedClass[] => 
       id: toClassId(current.name),
       name: current.name,
       stereotype: current.name.endsWith("Service") ? "service" : "class",
+      isExported: !current.name.startsWith("_"),
       attributes: [],
       methods: current.methods.slice(0, MAX_MEMBERS_PER_COMPARTMENT),
       extendsNames: current.extendsNames,
@@ -411,6 +423,46 @@ const buildUmlRelations = (
   return collector.relations;
 };
 
+const RELATION_SELECTION_WEIGHT: Readonly<Record<UmlRelationKind, number>> = {
+  implements: 30,
+  extends: 28,
+  composition: 18,
+  aggregation: 14,
+  dependency: 6,
+  association: 6,
+  include: 6,
+  extend: 6,
+};
+
+const scoreExportBonus = (
+  fromCls: RawScannedClass | undefined,
+  toCls: RawScannedClass | undefined,
+): number => {
+  let bonus = 0;
+  if (fromCls?.isExported === true) {
+    bonus += 12;
+  }
+  if (toCls?.isExported === true) {
+    bonus += 12;
+  }
+  return bonus;
+};
+
+const countUnselectedEndpoints = (
+  selectedIds: ReadonlySet<string>,
+  fromId: string,
+  toId: string,
+): number => {
+  let needed = 0;
+  if (!selectedIds.has(fromId)) {
+    needed += 1;
+  }
+  if (!selectedIds.has(toId)) {
+    needed += 1;
+  }
+  return needed;
+};
+
 const prioritizeClasses = (classes: readonly RawScannedClass[]): readonly RawScannedClass[] => {
   const uniqueByName = new Map<string, RawScannedClass>();
   for (const cls of classes) {
@@ -422,16 +474,60 @@ const prioritizeClasses = (classes: readonly RawScannedClass[]): readonly RawSca
   if (all.length <= MAX_UML_CLASSES) {
     return all;
   }
-  const priorityScore = (cls: RawScannedClass): number => {
-    const stereotypeBonus =
-      cls.stereotype === "interface" || cls.stereotype === "abstract" ? 10 : 0;
-    const relationBonus = (cls.extendsNames.length + cls.implementsNames.length) * 6;
-    const memberBonus = Math.min(6, cls.methods.length + cls.attributes.length);
-    return stereotypeBonus + relationBonus + memberBonus;
+
+  const classById = new Map(all.map((cls) => [cls.id, cls]));
+  const allRelations = buildUmlRelations(all);
+  const scoredRelations = [...allRelations].sort((left, right) => {
+    const leftScore =
+      RELATION_SELECTION_WEIGHT[left.kind] +
+      scoreExportBonus(classById.get(left.from), classById.get(left.to));
+    const rightScore =
+      RELATION_SELECTION_WEIGHT[right.kind] +
+      scoreExportBonus(classById.get(right.from), classById.get(right.to));
+    return rightScore - leftScore;
+  });
+
+  const selectedIds = new Set<string>();
+  const selected: RawScannedClass[] = [];
+  const trySelect = (id: string): void => {
+    if (selectedIds.has(id) || selected.length >= MAX_UML_CLASSES) {
+      return;
+    }
+    const cls = classById.get(id);
+    if (cls !== undefined) {
+      selectedIds.add(id);
+      selected.push(cls);
+    }
   };
-  return all
-    .sort((left, right) => priorityScore(right) - priorityScore(left))
-    .slice(0, MAX_UML_CLASSES);
+
+  for (const rel of scoredRelations) {
+    if (selected.length >= MAX_UML_CLASSES) {
+      break;
+    }
+    const needed = countUnselectedEndpoints(selectedIds, rel.from, rel.to);
+    if (selected.length + needed <= MAX_UML_CLASSES) {
+      trySelect(rel.to);
+      trySelect(rel.from);
+    }
+  }
+
+  if (selected.length < MAX_UML_CLASSES) {
+    const priorityScore = (cls: RawScannedClass): number => {
+      const exportBonus = cls.isExported ? 15 : 0;
+      const stereotypeBonus =
+        cls.stereotype === "interface" || cls.stereotype === "abstract" ? 8 : 4;
+      const memberBonus = Math.min(6, cls.methods.length + cls.attributes.length);
+      return exportBonus + stereotypeBonus + memberBonus;
+    };
+    const remaining = all
+      .filter((cls) => !selectedIds.has(cls.id))
+      .sort((left, right) => priorityScore(right) - priorityScore(left));
+    for (const cls of remaining) {
+      trySelect(cls.id);
+    }
+  }
+
+  return selected;
 };
 
 const collectCandidateSourceRoots = async (workspaceRoot: string): Promise<readonly string[]> => {

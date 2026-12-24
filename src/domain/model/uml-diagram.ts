@@ -292,3 +292,111 @@ export const UML_SIMPLE_LIBRARY_SPECS: ReadonlyArray<{
     style: UML_STATE_NODE_STYLE_LOOKUP.final.style,
   },
 ];
+
+export const UML_CLASS_LIBRARY_SAMPLES: ReadonlyArray<{
+  readonly title: string;
+  readonly spec: UmlClassNodeSpec;
+}> = [
+  {
+    title: "UML Class",
+    spec: {
+      id: "class",
+      name: "OrderService",
+      stereotype: "class",
+      attributes: ["- repo: OrderRepository"],
+      methods: ["+ placeOrder(dto): Receipt"],
+    },
+  },
+  {
+    title: "UML Interface",
+    spec: {
+      id: "iface",
+      name: "OrderRepository",
+      stereotype: "interface",
+      methods: ["+ save(order): Promise<void>"],
+    },
+  },
+  {
+    title: "UML Abstract Class",
+    spec: {
+      id: "abstract",
+      name: "BaseEntity",
+      stereotype: "abstract",
+      attributes: ["# id: string"],
+      methods: ["+ validate(): void"],
+    },
+  },
+];
+
+export const UML_STARTER_CLASS_TEMPLATE: Omit<UmlClassDiagramPageSpec, "id" | "title"> = {
+  diagramKind: "uml-class",
+  classes: [
+    {
+      id: "order-port",
+      name: "OrderRepository",
+      stereotype: "interface",
+      methods: ["+ save(order): Promise<void>"],
+    },
+    {
+      id: "order-service",
+      name: "OrderService",
+      stereotype: "service",
+      attributes: ["- repo: OrderRepository"],
+      methods: ["+ placeOrder(dto): Promise<Receipt>"],
+    },
+  ],
+  relations: [{ from: "order-service", to: "order-port", kind: "aggregation" }],
+};
+
+export const UML_STARTER_SEQUENCE_TEMPLATE: Omit<UmlSequenceDiagramPageSpec, "id" | "title"> = {
+  diagramKind: "uml-sequence",
+  participants: [
+    { id: "user", label: "User", kind: "actor" },
+    { id: "api", label: "API Controller", kind: "participant" },
+    { id: "domain", label: "Domain Service", kind: "participant" },
+  ],
+  messages: [
+    { from: "user", to: "api", label: "request()", kind: "sync" },
+    { from: "api", to: "domain", label: "execute()", kind: "sync" },
+    { from: "domain", to: "api", label: "Result", kind: "return" },
+  ],
+};
+
+export const UML_STARTER_USE_CASE_TEMPLATE: Omit<UmlUseCaseDiagramPageSpec, "id" | "title"> = {
+  diagramKind: "uml-use-case",
+  systemName: "Target System",
+  actors: [{ id: "user", label: "User", side: "left" }],
+  useCases: [
+    { id: "uc-primary", label: "Execute Primary Flow" },
+    { id: "uc-auth", label: "Authenticate" },
+  ],
+  links: [
+    { from: "user", to: "uc-primary", kind: "association" },
+    { from: "uc-primary", to: "uc-auth", kind: "include" },
+  ],
+};
+
+export const UML_STARTER_STATE_TEMPLATE: Omit<UmlStateDiagramPageSpec, "id" | "title"> = {
+  diagramKind: "uml-state",
+  states: [
+    { id: "start", label: "Start", kind: "initial" },
+    { id: "active", label: "Active", kind: "state" },
+    { id: "done", label: "Completed", kind: "final" },
+  ],
+  transitions: [
+    { from: "start", to: "active" },
+    { from: "active", to: "done", label: "finish()" },
+  ],
+};
+
+export const UML_USE_CASE_EDGE_PORTS: Readonly<Record<string, string>> = {
+  "left->inside":
+    "exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;jumpStyle=arc;jumpSize=6;",
+  "inside->right":
+    "exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;jumpStyle=arc;jumpSize=6;",
+  "right->inside":
+    "exitX=0;exitY=0.35;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;jumpStyle=arc;jumpSize=6;",
+};
+
+export const UML_DEFAULT_USE_CASE_EDGE_PORTS =
+  "exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;jumpStyle=arc;jumpSize=6;";
