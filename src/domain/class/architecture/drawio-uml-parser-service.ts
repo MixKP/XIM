@@ -59,16 +59,26 @@ const toNonEmptyList = (items: readonly string[]): readonly string[] | undefined
   return items.length > 0 ? items : undefined;
 };
 
-const splitHtmlLines = (rawXmlValue: string): readonly string[] => {
-  const decoded = xmlTextService
-    .unescapeXmlOnce(rawXmlValue.replace(/&lt;&lt;/g, "«").replace(/&gt;&gt;/g, "»"))
-    .replace(/&lt;&lt;|<</g, "«")
-    .replace(/&gt;&gt;|>>/g, "»");
-  return decoded
+const splitDecodedHtmlLines = (decodedHtml: string): readonly string[] => {
+  return decodedHtml
+    .replace(/&lt;&lt;/g, "«")
+    .replace(/&gt;&gt;/g, "»")
+    .replace(/&lt;/g, "\uE000")
+    .replace(/&gt;/g, "\uE001")
     .replace(PARAGRAPH_BREAK_PATTERN, "<br>")
     .split(BR_SPLIT_PATTERN)
-    .map((line) => xmlTextService.stripHtmlTagsToText(line).trim())
+    .map((line) =>
+      xmlTextService
+        .stripHtmlTagsToText(line)
+        .replace(/\uE000/g, "<")
+        .replace(/\uE001/g, ">")
+        .trim(),
+    )
     .filter((line) => line.length > 0);
+};
+
+const splitHtmlLines = (rawXmlValue: string): readonly string[] => {
+  return splitDecodedHtmlLines(xmlTextService.unescapeXmlOnce(rawXmlValue));
 };
 
 const hasItalicClassifierStyle = (style: string, rawHeaderHtml: string): boolean => {
@@ -190,9 +200,9 @@ const parseSingleCellHtmlClass = (
   const methodHtml = sections[2] ?? "";
   return {
     headerHtml,
-    headerLines: splitHtmlLines(headerHtml),
-    attributes: splitHtmlLines(attrHtml),
-    methods: splitHtmlLines(methodHtml),
+    headerLines: splitDecodedHtmlLines(headerHtml),
+    attributes: splitDecodedHtmlLines(attrHtml),
+    methods: splitDecodedHtmlLines(methodHtml),
   };
 };
 

@@ -879,6 +879,11 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
       "interface",
     );
     assert.ok(
+      (classPage.classes.find((item) => item.name === "OrderRepository")?.methods ?? []).includes(
+        "+ save(order: Order): Promise<void>",
+      ),
+    );
+    assert.ok(
       (classPage.classes.find((item) => item.name === "Order")?.methods ?? []).some((method) =>
         method.includes("confirm()"),
       ),
@@ -910,6 +915,7 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
     const summary = architectureAuditService.formatArchitectureSummary(parsed);
     assert.match(summary, /## UML Diagrams \(4 tab\(s\)\)/);
     assert.match(summary, /```mermaid\nclassDiagram/);
+    assert.match(summary, /Promise~void~/);
     assert.match(summary, /```mermaid\nsequenceDiagram/);
     assert.match(summary, /```mermaid\nstateDiagram-v2/);
     assert.match(summary, /```mermaid\nflowchart LR/);
