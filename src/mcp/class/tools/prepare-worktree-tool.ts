@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
-import { gitCommitService } from "../../../domain/class/git-commit-service.js";
+import { diagnosticErrorService } from "../../../domain/class/foundation/diagnostic-error-service.js";
+import { gitCommitService } from "../../../domain/class/git/git-commit-service.js";
 import type { GitWorktreeGateway } from "../../../domain/repository/git-workflow-gateway.js";
 import type { McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";

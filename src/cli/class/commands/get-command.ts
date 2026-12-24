@@ -1,6 +1,6 @@
-import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
+import { diagnosticErrorService } from "../../../domain/class/foundation/diagnostic-error-service.js";
 import type { KnowledgeRepositoryFactory } from "../../../domain/repository/knowledge-repository.js";
-import { markdownSectionService } from "../../../domain/class/markdown-section-service.js";
+import { markdownSectionService } from "../../../domain/class/knowledge/markdown-section-service.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
 import type { CliCommand } from "../../interface/cli-command.js";
 import { GetOptions } from "../options/get-options.js";

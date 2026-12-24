@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
 import { describe, it } from "node:test";
-import { filesystemPathService } from "../src/adapters/class/filesystem-path-service.js";
-import { HttpArchitectureStudioLauncher } from "../src/adapters/class/http-architecture-studio-launcher.js";
-import { changeVerificationService } from "../src/domain/class/change-verification-service.js";
-import { drawioXmlRendererService } from "../src/domain/class/drawio-xml-renderer-service.js";
-import { gitCommitService } from "../src/domain/class/git-commit-service.js";
-import { pathTextService } from "../src/domain/class/path-text-service.js";
-import { xmlTextService } from "../src/domain/class/xml-text-service.js";
+import { filesystemPathService } from "../src/adapters/class/foundation/filesystem-path-service.js";
+import { HttpArchitectureStudioLauncher } from "../src/adapters/class/architecture/http-architecture-studio-launcher.js";
+import { changeVerificationService } from "../src/domain/class/scan/change-verification-service.js";
+import { drawioXmlRendererService } from "../src/domain/class/architecture/drawio-xml-renderer-service.js";
+import { gitCommitService } from "../src/domain/class/git/git-commit-service.js";
+import { pathTextService } from "../src/domain/class/foundation/path-text-service.js";
+import { xmlTextService } from "../src/domain/class/foundation/xml-text-service.js";
 import type { ArchitectureDiagramSpec } from "../src/domain/model/architecture-diagram.js";
 import type { ArchitectureRepository } from "../src/domain/repository/architecture-repository.js";
 

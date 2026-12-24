@@ -1,15 +1,15 @@
 import path from "node:path";
-import { architectureAuditService } from "../../../domain/class/architecture-audit-service.js";
-import { architectureMarkdownService } from "../../../domain/class/architecture-markdown-service.js";
-import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
+import { architectureAuditService } from "../../../domain/class/architecture/architecture-audit-service.js";
+import { architectureMarkdownService } from "../../../domain/class/architecture/architecture-markdown-service.js";
+import { diagnosticErrorService } from "../../../domain/class/foundation/diagnostic-error-service.js";
 import {
   DEFAULT_ARCHITECTURE_FILE,
   DEFAULT_ARCHITECTURE_MARKDOWN_FILE,
 } from "../../../domain/model/architecture-diagram.js";
 import type { ArchitectureRepository } from "../../../domain/repository/architecture-repository.js";
 import type { ArchitectureStudioLauncher } from "../../../domain/interface/architecture-studio-launcher.js";
-import { drawioXmlParserService } from "../../../domain/class/drawio-xml-parser-service.js";
-import { drawioXmlRendererService } from "../../../domain/class/drawio-xml-renderer-service.js";
+import { drawioXmlParserService } from "../../../domain/class/architecture/drawio-xml-parser-service.js";
+import { drawioXmlRendererService } from "../../../domain/class/architecture/drawio-xml-renderer-service.js";
 import type { CliCommand } from "../../interface/cli-command.js";
 import { ArchOptions } from "../options/arch-options.js";
 

@@ -1,5 +1,5 @@
-import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
-import { gitCommitService } from "../../../domain/class/git-commit-service.js";
+import { diagnosticErrorService } from "../../../domain/class/foundation/diagnostic-error-service.js";
+import { gitCommitService } from "../../../domain/class/git/git-commit-service.js";
 import type { GitWorkflowGatewayFactory } from "../../../domain/repository/git-workflow-gateway.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
 import type { CliCommand } from "../../interface/cli-command.js";

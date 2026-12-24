@@ -1,4 +1,4 @@
-import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
+import { diagnosticErrorService } from "../../../domain/class/foundation/diagnostic-error-service.js";
 import type { McpServerStarter } from "../../../domain/model/setup-config.js";
 import type { CliCommand } from "../../interface/cli-command.js";
 import { McpOptions } from "../options/mcp-options.js";

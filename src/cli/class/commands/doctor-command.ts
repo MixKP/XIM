@@ -1,4 +1,4 @@
-import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
+import { diagnosticErrorService } from "../../../domain/class/foundation/diagnostic-error-service.js";
 import type { KnowledgeRepositoryFactory } from "../../../domain/repository/knowledge-repository.js";
 import type { ProjectStackDetector } from "../../../domain/interface/project-stack-detector.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";

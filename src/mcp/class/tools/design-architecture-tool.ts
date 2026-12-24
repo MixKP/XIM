@@ -1,8 +1,8 @@
 import path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { architectureAuditService } from "../../../domain/class/architecture-audit-service.js";
-import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
+import { architectureAuditService } from "../../../domain/class/architecture/architecture-audit-service.js";
+import { diagnosticErrorService } from "../../../domain/class/foundation/diagnostic-error-service.js";
 import {
   ARCHITECTURE_NODE_KINDS,
   DEFAULT_ARCHITECTURE_FILE,
@@ -21,7 +21,7 @@ import {
 } from "../../../domain/model/uml-diagram.js";
 import type { ArchitectureRepository } from "../../../domain/repository/architecture-repository.js";
 import type { ArchitectureStudioLauncher } from "../../../domain/interface/architecture-studio-launcher.js";
-import { drawioXmlRendererService } from "../../../domain/class/drawio-xml-renderer-service.js";
+import { drawioXmlRendererService } from "../../../domain/class/architecture/drawio-xml-renderer-service.js";
 import type { McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";
 

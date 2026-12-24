@@ -6,8 +6,8 @@ All AI coding agents working inside this repository must strictly follow these e
 
 Respect unidirectional dependency boundaries at all times:
 
-- **`src/domain/`**: Pure domain types, Discriminated Unions, value objects, validation helpers, and port interfaces organized into `{model,repository,interface,class}/`. **Zero `node:*`, filesystem, `child_process`, or MCP SDK imports.**
-- **`src/adapters/`**: Concrete infrastructure implementations (`{model,repository,interface,class}/`: filesystem, Git CLI, JSON config loader, project stack detector, client installers, project scaffolders).
+- **`src/domain/`**: Pure domain types, Discriminated Unions, value objects, validation helpers, and port interfaces organized into `{model,repository,interface,class}/` (with `class/` partitioned into 6 acyclic sub-domains: `{architecture,foundation,git,knowledge,scan,workspace}/`). **Zero `node:*`, filesystem, `child_process`, or MCP SDK imports.**
+- **`src/adapters/`**: Concrete infrastructure implementations (`{model,repository,interface,class}/`, with `class/` mirroring the 6 sub-domains `{architecture,foundation,git,knowledge,scan,workspace}/`: filesystem, Git CLI, JSON config loader, project stack detector, client installers, project scaffolders).
 - **`src/mcp/`**: Stdio MCP server and `McpTool` handlers (`{model,interface,class}/`) delegating exclusively to domain ports.
 - **`src/cli/`**: CLI router, `CliCommand` handlers, and OOP `BaseCliOptions` subclasses (`{model,interface,class}/`) depending **only** on `src/domain/` ports. **Zero `adapters/` imports** (enforced in CI via `! grep -rn "adapters/" src/cli/`).
 - **`src/main.ts`**: Sole Composition Root wiring concrete adapters into CLI and MCP commands.

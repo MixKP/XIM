@@ -11,7 +11,7 @@ import type {
 } from "../../domain/model/setup-config.js";
 import type { ResolvedMcpServerEntry } from "../../domain/model/client-installer.js";
 import { XIM_PACKAGE_NAME } from "../../domain/model/version.js";
-import { filesystemPathService } from "../class/filesystem-path-service.js";
+import { filesystemPathService } from "../class/foundation/filesystem-path-service.js";
 
 const scopedTargetConfigSchema = z.discriminatedUnion("mode", [
   z.object({

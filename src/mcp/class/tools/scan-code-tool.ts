@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { codeScanReportService } from "../../../domain/class/code-scan-report-service.js";
+import { codeScanReportService } from "../../../domain/class/scan/code-scan-report-service.js";
 import type { WorkspaceCodeScanner } from "../../../domain/interface/workspace-code-scanner.js";
 import type { McpTool } from "../../interface/mcp-tool.js";
 import type { McpTextResponse } from "../../model/mcp-tool-response.js";

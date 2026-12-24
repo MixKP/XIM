@@ -1,5 +1,5 @@
-import { changeVerificationService } from "../../../domain/class/change-verification-service.js";
-import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
+import { changeVerificationService } from "../../../domain/class/scan/change-verification-service.js";
+import { diagnosticErrorService } from "../../../domain/class/foundation/diagnostic-error-service.js";
 import type { ChangeVerifier } from "../../../domain/interface/change-verifier.js";
 import type { CliCommand } from "../../interface/cli-command.js";
 import { VerifyOptions } from "../options/verify-options.js";

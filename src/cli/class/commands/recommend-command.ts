@@ -1,6 +1,6 @@
-import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
+import { diagnosticErrorService } from "../../../domain/class/foundation/diagnostic-error-service.js";
 import type { KnowledgeRepositoryFactory } from "../../../domain/repository/knowledge-repository.js";
-import { patternRecommendationService } from "../../../domain/class/pattern-recommendation-service.js";
+import { patternRecommendationService } from "../../../domain/class/knowledge/pattern-recommendation-service.js";
 import type { ProjectStackDetector } from "../../../domain/interface/project-stack-detector.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
 import type { CliCommand } from "../../interface/cli-command.js";

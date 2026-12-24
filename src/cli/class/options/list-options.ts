@@ -1,4 +1,4 @@
-import { knowledgeService } from "../../../domain/class/knowledge-service.js";
+import { knowledgeService } from "../../../domain/class/knowledge/knowledge-service.js";
 import { KNOWLEDGE_CATEGORIES, type KnowledgeCategory } from "../../../domain/model/knowledge.js";
 import type { CliArgScanner } from "../cli-arg-scanner.js";
 import { BaseCliOptions } from "./base-cli-options.js";

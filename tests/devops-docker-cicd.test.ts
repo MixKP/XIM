@@ -5,8 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { promisify } from "node:util";
-import { filesystemPathService } from "../src/adapters/class/filesystem-path-service.js";
-import { semverTagService } from "../src/domain/class/semver-tag-service.js";
+import { filesystemPathService } from "../src/adapters/class/foundation/filesystem-path-service.js";
+import { semverTagService } from "../src/domain/class/git/semver-tag-service.js";
 import { XIM_VERSION } from "../src/domain/model/version.js";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");

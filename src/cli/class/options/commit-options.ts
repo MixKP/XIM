@@ -1,5 +1,5 @@
 import { COMMIT_TYPES, type CommitType } from "../../../domain/model/git-commit.js";
-import { gitCommitService } from "../../../domain/class/git-commit-service.js";
+import { gitCommitService } from "../../../domain/class/git/git-commit-service.js";
 import type { CliArgScanner } from "../cli-arg-scanner.js";
 import { BaseCliOptions } from "./base-cli-options.js";
 

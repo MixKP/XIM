@@ -1,4 +1,4 @@
-import { markdownLintService } from "../src/adapters/class/markdown-lint-service.js";
+import { markdownLintService } from "../src/adapters/class/knowledge/markdown-lint-service.js";
 
 const runMarkdownLintCli = async (argv: readonly string[]): Promise<void> => {
   const shouldFix = argv.includes("--fix");

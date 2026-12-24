@@ -8,7 +8,7 @@ import {
   type ScaffoldPreset,
   type ScaffoldTopology,
 } from "../../../domain/model/project-scaffold.js";
-import { projectScaffoldService } from "../../../domain/class/project-scaffold-service.js";
+import { projectScaffoldService } from "../../../domain/class/workspace/project-scaffold-service.js";
 import type { CliArgScanner } from "../cli-arg-scanner.js";
 import { BaseCliOptions } from "./base-cli-options.js";
 

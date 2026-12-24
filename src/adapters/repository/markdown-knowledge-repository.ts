@@ -1,7 +1,7 @@
 import type { Dirent } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { knowledgeService } from "../../domain/class/knowledge-service.js";
+import { knowledgeService } from "../../domain/class/knowledge/knowledge-service.js";
 import type {
   KnowledgeAuditIssue,
   KnowledgeEntry,
@@ -12,9 +12,9 @@ import type {
   PatternSearchOptions,
 } from "../../domain/model/knowledge.js";
 import type { KnowledgeRepository } from "../../domain/repository/knowledge-repository.js";
-import { projectStackService } from "../../domain/class/project-stack-service.js";
-import { frontmatterParserService } from "../class/frontmatter-parser-service.js";
-import { markdownLintService } from "../class/markdown-lint-service.js";
+import { projectStackService } from "../../domain/class/knowledge/project-stack-service.js";
+import { frontmatterParserService } from "../class/knowledge/frontmatter-parser-service.js";
+import { markdownLintService } from "../class/knowledge/markdown-lint-service.js";
 
 interface FileSnapshot {
   readonly filePath: string;

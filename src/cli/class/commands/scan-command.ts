@@ -1,4 +1,4 @@
-import { codeScanReportService } from "../../../domain/class/code-scan-report-service.js";
+import { codeScanReportService } from "../../../domain/class/scan/code-scan-report-service.js";
 import type { WorkspaceCodeScanner } from "../../../domain/interface/workspace-code-scanner.js";
 import type { CliCommand } from "../../interface/cli-command.js";
 import { ScanOptions } from "../options/scan-options.js";

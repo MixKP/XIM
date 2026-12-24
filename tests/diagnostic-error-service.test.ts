@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { VerifyCommand } from "../src/cli/class/commands/verify-command.js";
-import { diagnosticErrorService } from "../src/domain/class/diagnostic-error-service.js";
+import { diagnosticErrorService } from "../src/domain/class/foundation/diagnostic-error-service.js";
 import type { ChangeVerifier } from "../src/domain/interface/change-verifier.js";
 import type { ProjectScaffolder } from "../src/domain/interface/project-scaffolder.js";
 import { ScaffoldProjectTool } from "../src/mcp/class/tools/scaffold-project-tool.js";

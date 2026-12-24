@@ -4,7 +4,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
 import ts from "typescript";
-import { codeMetricsService } from "../src/domain/class/code-metrics-service.js";
+import { codeMetricsService } from "../src/domain/class/scan/code-metrics-service.js";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const SRC_ROOT = path.join(PACKAGE_ROOT, "src");
@@ -674,5 +674,63 @@ void describe("Architectural & role-folder conformance (Hexagonal + model/reposi
     const dockerignore = await readFile(path.join(PACKAGE_ROOT, ".dockerignore"), "utf8");
     const dockerignoreLines = dockerignore.split(/\r?\n/).map((line) => line.trim());
     assert.equal(dockerignoreLines.includes("cspell.json"), true);
+  });
+
+  void it("partitions src/domain/class/ and src/adapters/class/ into 6 acyclic sub-domains with zero loose root files", async () => {
+    const allowedSubdomains: ReadonlySet<string> = new Set([
+      "architecture",
+      "foundation",
+      "git",
+      "knowledge",
+      "scan",
+      "workspace",
+    ]);
+    const allowedSiblingDeps: Readonly<Record<string, ReadonlySet<string>>> = {
+      foundation: new Set(),
+      architecture: new Set(["foundation"]),
+      knowledge: new Set(["foundation"]),
+      workspace: new Set(["foundation"]),
+      git: new Set(["foundation", "knowledge"]),
+      scan: new Set(["foundation", "git"]),
+    };
+    const siblingImportPattern = /from\s+["']\.\.\/([a-z]+)\//g;
+
+    for (const classRoot of [path.join(DOMAIN_ROOT, "class"), path.join(ADAPTERS_ROOT, "class")]) {
+      const rootEntries = await readdir(classRoot, { withFileTypes: true });
+      for (const entry of rootEntries) {
+        assert.equal(
+          entry.isDirectory(),
+          true,
+          `Loose file '${entry.name}' in ${path.relative(PACKAGE_ROOT, classRoot)} must live in a sub-domain folder`,
+        );
+        assert.equal(
+          allowedSubdomains.has(entry.name),
+          true,
+          `Unexpected sub-domain folder '${entry.name}' in ${path.relative(PACKAGE_ROOT, classRoot)}`,
+        );
+      }
+
+      const files = await collectFilesRecursively(classRoot, ".ts");
+      for (const filePath of files) {
+        const relFromClassRoot = path.relative(classRoot, filePath).replace(/\\/g, "/");
+        const ownerSubdomain = relFromClassRoot.split("/")[0] ?? "";
+        const allowedTargets = allowedSiblingDeps[ownerSubdomain];
+        assert.ok(allowedTargets !== undefined, `Missing ADP rule for '${ownerSubdomain}'`);
+        const content = await readFile(filePath, "utf8");
+        siblingImportPattern.lastIndex = 0;
+        let match: RegExpExecArray | null = siblingImportPattern.exec(content);
+        while (match !== null) {
+          const targetSubdomain = match[1] ?? "";
+          if (allowedSubdomains.has(targetSubdomain) && targetSubdomain !== ownerSubdomain) {
+            assert.equal(
+              allowedTargets.has(targetSubdomain),
+              true,
+              `ADP violation: '${path.relative(PACKAGE_ROOT, filePath)}' (${ownerSubdomain}) must not import sibling sub-domain '${targetSubdomain}'`,
+            );
+          }
+          match = siblingImportPattern.exec(content);
+        }
+      }
+    }
   });
 });

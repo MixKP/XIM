@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
-import { projectScaffoldService } from "../../../domain/class/project-scaffold-service.js";
+import { diagnosticErrorService } from "../../../domain/class/foundation/diagnostic-error-service.js";
+import { projectScaffoldService } from "../../../domain/class/workspace/project-scaffold-service.js";
 import type { ProjectScaffolder } from "../../../domain/interface/project-scaffolder.js";
 import {
   PACKAGE_MANAGERS,

@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { KnowledgeRepository } from "../../../domain/repository/knowledge-repository.js";
-import { patternRecommendationService } from "../../../domain/class/pattern-recommendation-service.js";
+import { patternRecommendationService } from "../../../domain/class/knowledge/pattern-recommendation-service.js";
 import type { RecommendPatternRequest } from "../../../domain/model/pattern-recommendation.js";
 import type { ProjectStackDetector } from "../../../domain/interface/project-stack-detector.js";
 import type { McpTextResponse } from "../../model/mcp-tool-response.js";

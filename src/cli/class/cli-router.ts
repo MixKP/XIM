@@ -1,4 +1,4 @@
-import { commandSuggestionService } from "../../domain/class/command-suggestion-service.js";
+import { commandSuggestionService } from "../../domain/class/foundation/command-suggestion-service.js";
 import { XIM_VERSION } from "../../domain/model/version.js";
 import type { CliCommand } from "../interface/cli-command.js";
 import type { CliCommandGroup } from "../model/cli-command-help.js";

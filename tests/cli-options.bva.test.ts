@@ -13,7 +13,7 @@ import { ScaffoldOptions } from "../src/cli/class/options/scaffold-options.js";
 import { VerifyOptions } from "../src/cli/class/options/verify-options.js";
 import { WorktreeOptions } from "../src/cli/class/options/worktree-options.js";
 import { CliArgScanner } from "../src/cli/class/cli-arg-scanner.js";
-import { gitCommitService } from "../src/domain/class/git-commit-service.js";
+import { gitCommitService } from "../src/domain/class/git/git-commit-service.js";
 import { KNOWLEDGE_CATEGORIES } from "../src/domain/model/knowledge.js";
 
 void describe("Boundary Value Analysis (BVA: Normal 4n+1, Robust 6n+1, Worst-Case 5^n) across CLI Options & Domain", () => {

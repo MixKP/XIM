@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { markdownRuleService } from "../src/domain/class/markdown-rule-service.js";
+import { markdownRuleService } from "../src/domain/class/knowledge/markdown-rule-service.js";
 import {
   DEFAULT_MARKDOWN_LINT_CONFIG,
   type MarkdownLintConfig,

@@ -7,13 +7,13 @@ import type {
   ArchitectureLayerSpec,
 } from "../../domain/model/architecture-diagram.js";
 import type { ArchitectureRepository } from "../../domain/repository/architecture-repository.js";
-import { filesystemPathService } from "../class/filesystem-path-service.js";
-import { directoryTechService } from "../class/directory-tech-service.js";
-import { dockerComposeScannerService } from "../class/docker-compose-scanner-service.js";
-import { goWorkspaceScannerService } from "../class/go-workspace-scanner-service.js";
-import { layeredSourceScannerService } from "../class/layered-source-scanner-service.js";
-import { monorepoWorkspaceScannerService } from "../class/monorepo-workspace-scanner-service.js";
-import { umlSourceScannerService } from "../class/uml-source-scanner-service.js";
+import { filesystemPathService } from "../class/foundation/filesystem-path-service.js";
+import { directoryTechService } from "../class/architecture/directory-tech-service.js";
+import { dockerComposeScannerService } from "../class/architecture/docker-compose-scanner-service.js";
+import { goWorkspaceScannerService } from "../class/architecture/go-workspace-scanner-service.js";
+import { layeredSourceScannerService } from "../class/architecture/layered-source-scanner-service.js";
+import { monorepoWorkspaceScannerService } from "../class/architecture/monorepo-workspace-scanner-service.js";
+import { umlSourceScannerService } from "../class/architecture/uml-source-scanner-service.js";
 
 const STARTER_CLEAN_LAYERS: readonly ArchitectureLayerSpec[] = [
   { id: "presentation", label: "Presentation / Entrypoints", kind: "frontend" },

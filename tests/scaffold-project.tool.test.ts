@@ -5,9 +5,9 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { promisify } from "node:util";
-import { CliProjectScaffolder } from "../src/adapters/class/cli-project-scaffolder.js";
-import { ScaffoldPresetRegistry } from "../src/adapters/class/scaffold-preset-registry.js";
-import { filesystemPathService } from "../src/adapters/class/filesystem-path-service.js";
+import { CliProjectScaffolder } from "../src/adapters/class/workspace/cli-project-scaffolder.js";
+import { ScaffoldPresetRegistry } from "../src/adapters/class/workspace/scaffold-preset-registry.js";
+import { filesystemPathService } from "../src/adapters/class/foundation/filesystem-path-service.js";
 import type { GitWorkflowConfig } from "../src/domain/model/setup-config.js";
 import { ScaffoldProjectTool } from "../src/mcp/class/tools/scaffold-project-tool.js";
 

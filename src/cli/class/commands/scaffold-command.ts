@@ -7,8 +7,8 @@ import {
   type ScaffoldPreset,
   type ScaffoldTopology,
 } from "../../../domain/model/project-scaffold.js";
-import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
-import { projectScaffoldService } from "../../../domain/class/project-scaffold-service.js";
+import { diagnosticErrorService } from "../../../domain/class/foundation/diagnostic-error-service.js";
+import { projectScaffoldService } from "../../../domain/class/workspace/project-scaffold-service.js";
 import type { ProjectScaffolderFactory } from "../../../domain/interface/project-scaffolder.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
 import type { CliPrompter } from "../../../domain/interface/cli-prompter.js";

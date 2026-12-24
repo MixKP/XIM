@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { semverTagService } from "../src/domain/class/semver-tag-service.js";
+import { semverTagService } from "../src/domain/class/git/semver-tag-service.js";
 
 const XIM_VERSION_PATTERN = /export const XIM_VERSION = "[^"]+";/;
 

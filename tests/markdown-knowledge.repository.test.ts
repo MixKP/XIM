@@ -3,10 +3,10 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { frontmatterParserService } from "../src/adapters/class/frontmatter-parser-service.js";
-import { markdownLintService } from "../src/adapters/class/markdown-lint-service.js";
+import { frontmatterParserService } from "../src/adapters/class/knowledge/frontmatter-parser-service.js";
+import { markdownLintService } from "../src/adapters/class/knowledge/markdown-lint-service.js";
 import { MarkdownKnowledgeRepository } from "../src/adapters/repository/markdown-knowledge-repository.js";
-import { knowledgeService } from "../src/domain/class/knowledge-service.js";
+import { knowledgeService } from "../src/domain/class/knowledge/knowledge-service.js";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");

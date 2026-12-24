@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { appendFile, readFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import { semverTagService } from "../src/domain/class/semver-tag-service.js";
+import { semverTagService } from "../src/domain/class/git/semver-tag-service.js";
 
 const execFileAsync = promisify(execFile);
 

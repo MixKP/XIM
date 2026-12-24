@@ -3,10 +3,10 @@ import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promise
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { AntigravityPluginInstallerStrategy } from "../src/adapters/class/antigravity-plugin-installer-strategy.js";
-import { ClientInstallerRegistry } from "../src/adapters/class/client-installer-registry.js";
-import { McpAndSkillInstallerStrategy } from "../src/adapters/class/mcp-and-skill-installer-strategy.js";
-import { filesystemPathService } from "../src/adapters/class/filesystem-path-service.js";
+import { AntigravityPluginInstallerStrategy } from "../src/adapters/class/workspace/antigravity-plugin-installer-strategy.js";
+import { ClientInstallerRegistry } from "../src/adapters/class/workspace/client-installer-registry.js";
+import { McpAndSkillInstallerStrategy } from "../src/adapters/class/workspace/mcp-and-skill-installer-strategy.js";
+import { filesystemPathService } from "../src/adapters/class/foundation/filesystem-path-service.js";
 import { JsonConfigLoader } from "../src/adapters/repository/json-config-loader.js";
 import { InitCommand } from "../src/cli/class/commands/init-command.js";
 

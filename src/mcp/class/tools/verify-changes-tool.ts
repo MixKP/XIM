@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { changeVerificationService } from "../../../domain/class/change-verification-service.js";
-import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
+import { changeVerificationService } from "../../../domain/class/scan/change-verification-service.js";
+import { diagnosticErrorService } from "../../../domain/class/foundation/diagnostic-error-service.js";
 import type { ChangeVerifier } from "../../../domain/interface/change-verifier.js";
 import type { McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";

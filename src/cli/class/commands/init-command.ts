@@ -1,11 +1,11 @@
-import { diagnosticErrorService } from "../../../domain/class/diagnostic-error-service.js";
+import { diagnosticErrorService } from "../../../domain/class/foundation/diagnostic-error-service.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
 import type {
   McpCommandConfig,
   TargetScope,
   XimConfig,
 } from "../../../domain/model/setup-config.js";
-import { environmentCheckService } from "../../../domain/class/environment-check-service.js";
+import { environmentCheckService } from "../../../domain/class/workspace/environment-check-service.js";
 import type { EnvironmentChecker } from "../../../domain/interface/environment-checker.js";
 import type { InstallerStrategyResolver } from "../../../domain/interface/client-installer-strategy.js";
 import type { CliPrompter } from "../../../domain/interface/cli-prompter.js";

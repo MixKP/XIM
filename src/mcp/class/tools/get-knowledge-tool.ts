@@ -1,9 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { knowledgeService } from "../../../domain/class/knowledge-service.js";
+import { knowledgeService } from "../../../domain/class/knowledge/knowledge-service.js";
 import type { KnowledgeEntry } from "../../../domain/model/knowledge.js";
 import type { KnowledgeRepository } from "../../../domain/repository/knowledge-repository.js";
-import { markdownSectionService } from "../../../domain/class/markdown-section-service.js";
+import { markdownSectionService } from "../../../domain/class/knowledge/markdown-section-service.js";
 import type { McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";
 
