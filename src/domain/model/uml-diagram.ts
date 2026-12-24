@@ -56,6 +56,7 @@ export interface UmlClassNodeSpec {
   readonly id: string;
   readonly name: string;
   readonly stereotype?: UmlClassStereotype;
+  readonly moduleGroup?: string;
   readonly attributes?: readonly string[];
   readonly methods?: readonly string[];
 }
@@ -80,6 +81,7 @@ export interface ScannedUmlClassCandidate {
   readonly id: string;
   readonly name: string;
   readonly stereotype: UmlClassStereotype;
+  readonly moduleGroup?: string;
   readonly isExported: boolean;
   readonly isGoStruct?: boolean;
   readonly relativeFilePath: string;
@@ -187,6 +189,15 @@ export interface RawDrawioDiagramTab {
   readonly name: string;
   readonly innerXml: string;
 }
+
+export const UML_25_DISPLAY_STEREOTYPE: Readonly<Record<UmlClassStereotype, string>> = {
+  class: "",
+  interface: "interface",
+  abstract: "abstract",
+  enum: "enumeration",
+  service: "service",
+  "value-object": "dataType",
+};
 
 export const UML_STEREOTYPE_PALETTE: Readonly<
   Record<UmlClassStereotype, { readonly headerFill: string; readonly stroke: string }>
@@ -321,7 +332,7 @@ export const UML_CLASS_LIBRARY_SAMPLES: ReadonlyArray<{
       name: "OrderService",
       stereotype: "class",
       attributes: ["- repo: OrderRepository"],
-      methods: ["+ placeOrder(dto): Receipt"],
+      methods: ["+ placeOrder(dto: OrderDto): Receipt"],
     },
   },
   {
@@ -330,7 +341,7 @@ export const UML_CLASS_LIBRARY_SAMPLES: ReadonlyArray<{
       id: "iface",
       name: "OrderRepository",
       stereotype: "interface",
-      methods: ["+ save(order): Promise<void>"],
+      methods: ["+ save(order: Order): Promise<void>"],
     },
   },
   {
@@ -340,7 +351,7 @@ export const UML_CLASS_LIBRARY_SAMPLES: ReadonlyArray<{
       name: "BaseEntity",
       stereotype: "abstract",
       attributes: ["# id: string"],
-      methods: ["+ validate(): void"],
+      methods: ["+ validate()"],
     },
   },
 ];
@@ -352,14 +363,14 @@ export const UML_STARTER_CLASS_TEMPLATE: Omit<UmlClassDiagramPageSpec, "id" | "t
       id: "order-port",
       name: "OrderRepository",
       stereotype: "interface",
-      methods: ["+ save(order): Promise<void>"],
+      methods: ["+ save(order: Order): Promise<void>"],
     },
     {
       id: "order-service",
       name: "OrderService",
       stereotype: "service",
       attributes: ["- repo: OrderRepository"],
-      methods: ["+ placeOrder(dto): Promise<Receipt>"],
+      methods: ["+ placeOrder(dto: OrderDto): Promise<Receipt>"],
     },
   ],
   relations: [{ from: "order-service", to: "order-port", kind: "aggregation" }],

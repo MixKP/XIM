@@ -72,8 +72,8 @@ const resolveFaceFractionConfig = (
 };
 
 const resolveLeadSortKey = (
+  edge: PlannedGridEdge,
   isSideEdge: boolean,
-  isAlley: boolean,
   alleyX: number,
   otherCenterX: number,
   otherCenterY: number,
@@ -81,7 +81,13 @@ const resolveLeadSortKey = (
   if (isSideEdge) {
     return otherCenterY;
   }
-  return isAlley ? alleyX : otherCenterX;
+  if (edge.routeKind === "alley-manhattan") {
+    return alleyX;
+  }
+  if (edge.routeKind === "row-bypass") {
+    return otherCenterX + (edge.isGoingRight ? 0.5 : -0.5);
+  }
+  return otherCenterX;
 };
 
 const computePortLeadFractions = (
@@ -108,8 +114,8 @@ const computePortLeadFractions = (
       edgeId: edge.id,
       isSource: true,
       sortKey: resolveLeadSortKey(
+        edge,
         isSideEdge,
-        isAlley,
         alleyX,
         tgt.x + tgt.width / 2,
         tgt.y + tgt.height / 2,
@@ -119,8 +125,8 @@ const computePortLeadFractions = (
       edgeId: edge.id,
       isSource: false,
       sortKey: resolveLeadSortKey(
+        edge,
         isSideEdge,
-        isAlley,
         alleyX,
         src.x + src.width / 2,
         src.y + src.height / 2,
@@ -300,9 +306,39 @@ interface SwapPassState {
   readonly didImprove: boolean;
 }
 
+const evaluateAlleyPairSwap = (
+  swapped: PlannedGridEdge[],
+  state: SwapPassState,
+  corridorTrackCounts: readonly number[],
+  geometry: GridGeometryContext,
+  buildRoutes: RouteBuilder,
+): SwapPassState => {
+  const evaluated = evaluateCandidate(swapped, geometry, buildRoutes);
+  if (evaluated.score < state.score) {
+    return {
+      edges: swapped,
+      routed: evaluated.routed,
+      score: evaluated.score,
+      didImprove: true,
+    };
+  }
+  if (evaluated.score > state.score + 1) {
+    return state;
+  }
+  const joint = runCorridorSwapPass(
+    swapped,
+    evaluated.score,
+    corridorTrackCounts,
+    geometry,
+    buildRoutes,
+  );
+  return joint.score < state.score ? { ...joint, didImprove: true } : state;
+};
+
 const tryAlleyMemberSwaps = (
   members: readonly number[],
   initial: SwapPassState,
+  corridorTrackCounts: readonly number[],
   geometry: GridGeometryContext,
   buildRoutes: RouteBuilder,
 ): SwapPassState => {
@@ -311,18 +347,9 @@ const tryAlleyMemberSwaps = (
     for (let j = i + 1; j < members.length && state.score > 0; j += 1) {
       const idxA = members[i];
       const idxB = members[j];
-      if (idxA === undefined || idxB === undefined) {
-        continue;
-      }
-      const swapped = swapAlleyTrackPair(state.edges, idxA, idxB);
-      const evaluated = evaluateCandidate(swapped, geometry, buildRoutes);
-      if (evaluated.score < state.score) {
-        state = {
-          edges: swapped,
-          routed: evaluated.routed,
-          score: evaluated.score,
-          didImprove: true,
-        };
+      if (idxA !== undefined && idxB !== undefined) {
+        const swapped = swapAlleyTrackPair(state.edges, idxA, idxB);
+        state = evaluateAlleyPairSwap(swapped, state, corridorTrackCounts, geometry, buildRoutes);
       }
     }
   }
@@ -332,6 +359,7 @@ const tryAlleyMemberSwaps = (
 const runAlleySwapPass = (
   currentEdges: PlannedGridEdge[],
   currentScore: number,
+  corridorTrackCounts: readonly number[],
   geometry: GridGeometryContext,
   buildRoutes: RouteBuilder,
 ): SwapPassState => {
@@ -347,7 +375,7 @@ const runAlleySwapPass = (
     if (members.length < 2 || members.length > MAX_TRACK_GROUP_SIZE || state.score === 0) {
       continue;
     }
-    state = tryAlleyMemberSwaps(members, state, geometry, buildRoutes);
+    state = tryAlleyMemberSwaps(members, state, corridorTrackCounts, geometry, buildRoutes);
   }
   return state;
 };
@@ -423,7 +451,13 @@ const optimizeAndRouteEdges = (
   }
 
   for (let pass = 0; pass < MAX_SWAP_PASSES && bestEval.score > 0; pass += 1) {
-    const alleyStep = runAlleySwapPass(bestEdges, bestEval.score, geometry, buildRoutes);
+    const alleyStep = runAlleySwapPass(
+      bestEdges,
+      bestEval.score,
+      plan.corridorTrackCounts,
+      geometry,
+      buildRoutes,
+    );
     bestEdges = alleyStep.edges;
     bestEval = { routed: alleyStep.routed, score: alleyStep.score };
     if (bestEval.score === 0) {

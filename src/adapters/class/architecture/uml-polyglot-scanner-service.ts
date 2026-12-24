@@ -3,6 +3,7 @@ import type {
   ScannedUmlClassCandidate,
   UmlClassStereotype,
 } from "../../../domain/model/uml-diagram.js";
+import { umlSignatureFormatterService } from "./uml-signature-formatter-service.js";
 
 const MAX_MEMBERS_PER_COMPARTMENT = 6;
 const PYTHON_CLASS_PATTERN = /^class\s+([A-Z][A-Za-z0-9_]*)\s*(?:\(([^)]*)\))?\s*:/;
@@ -67,7 +68,14 @@ const parseGoInterfaceLine = (trimmed: string, record: MutableGoTypeRecord): voi
   }
   const methodName = methodMatch[1] ?? "";
   if (!umlClassFilterService.isBoilerplateMethodName(methodName)) {
-    record.methods.push(`+ ${methodName}()`);
+    record.methods.push(
+      umlSignatureFormatterService.formatGoMethodSignature(
+        "+",
+        methodName,
+        methodMatch[2] ?? "",
+        methodMatch[3] ?? "",
+      ),
+    );
     record.publicMethodNames.push(methodName);
   }
   record.methodTypeNames.push(
@@ -125,7 +133,14 @@ const handleGoReceiverMethod = (
     return;
   }
   const isPublic = /^[A-Z]/.test(methodName);
-  owner.methods.push(`${isPublic ? "+" : "-"} ${methodName}()`);
+  owner.methods.push(
+    umlSignatureFormatterService.formatGoMethodSignature(
+      isPublic ? "+" : "-",
+      methodName,
+      receiverMatch[3] ?? "",
+      receiverMatch[4] ?? "",
+    ),
+  );
   if (isPublic) {
     owner.publicMethodNames.push(methodName);
   }

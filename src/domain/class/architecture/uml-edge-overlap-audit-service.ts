@@ -172,6 +172,7 @@ const isUmlVertexStyle = (style: string): boolean => {
   const lowerStyle = style.toLowerCase();
   return (
     lowerStyle.includes("ximuml=") ||
+    lowerStyle.includes("shape=mxgraph.uml25.") ||
     lowerStyle.includes("childlayout=stacklayout") ||
     lowerStyle.includes("shape=umllifeline") ||
     lowerStyle.includes("shape=umlactor") ||

@@ -193,7 +193,7 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string, cspNonce?: string): s
     function sendEditorConfig() {
       const config = {
         enableCustomLibraries: true,
-        defaultLibraries: "xim-system-design;xim-uml;uml;general",
+        defaultLibraries: "xim-system-design;xim-uml;uml;uml25;general",
         libraries: [
           {
             title: { main: "xim System Design" },

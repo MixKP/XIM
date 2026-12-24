@@ -26,6 +26,36 @@ const PRESENTATION_ROLE_NAME_PATTERN = /(Controller|ViewModel|Presenter|Bloc|Com
 const PRESENTATION_PATH_PATTERN =
   /(?:^|\/)(?:presentation|views?|screens?|controllers?|cli\/class\/commands|mcp\/class\/tools)\//i;
 const DOMAIN_CORE_PATH_PATTERN = /(?:^|\/)(?:domain|core|sdk)\//i;
+const SUBDOMAIN_FOLDER_PATTERN = /(?:^|\/)(?:domain|adapters)\/class\/([a-z]+)\//i;
+
+const MODULE_GROUP_MATCHERS: ReadonlyArray<{
+  readonly group: string;
+  readonly pattern: RegExp;
+}> = [
+  { group: "architecture", pattern: /(?:arch|drawio|uml|mermaid|diagram|mx-cell)/i },
+  { group: "git", pattern: /(?:git|commit|merge|worktree|verify|verifier|verification|branch)/i },
+  { group: "scan", pattern: /(?:scan|owasp|sonar|trust|metric|hexagonal-boundary)/i },
+  {
+    group: "knowledge",
+    pattern: /(?:knowledge|playbook|pattern|markdown|frontmatter|stack|config|doctor)/i,
+  },
+  { group: "workspace", pattern: /(?:scaffold|install|init|env|prompt|workspace)/i },
+  { group: "foundation", pattern: /(?:lexer|diagnostic|xml-text|http-json|filesystem-path)/i },
+];
+
+const inferModuleGroup = (cls: ScannedUmlClassCandidate): string => {
+  const folderMatch = SUBDOMAIN_FOLDER_PATTERN.exec(cls.relativeFilePath);
+  if (folderMatch?.[1] !== undefined) {
+    return folderMatch[1].toLowerCase();
+  }
+  const combined = `${cls.relativeFilePath} ${cls.name}`;
+  for (const matcher of MODULE_GROUP_MATCHERS) {
+    if (matcher.pattern.test(combined)) {
+      return matcher.group;
+    }
+  }
+  return "core";
+};
 
 const RELATION_SELECTION_WEIGHT: Readonly<Record<UmlRelationKind, number>> = {
   implements: 42,
@@ -223,6 +253,8 @@ const scoreEndpointPriority = (cls: ScannedUmlClassCandidate | undefined): numbe
   }
   if (cls.stereotype === "interface" || cls.stereotype === "abstract") {
     score += 10;
+  } else if (cls.stereotype === "service") {
+    score += 14;
   } else if (cls.stereotype === "value-object") {
     score -= 20;
   }
@@ -262,7 +294,10 @@ const prioritizeClasses = (
   const withoutCarriers = nonCarriers.length > 0 ? nonCarriers : deduplicated;
   const behavioralOnly = withoutCarriers.filter((cls) => cls.stereotype !== "value-object");
   const withoutDataShapes = behavioralOnly.length >= 6 ? behavioralOnly : withoutCarriers;
-  const filtered = capRepetitivePresentationClasses(withoutDataShapes);
+  const filtered = capRepetitivePresentationClasses(withoutDataShapes).map((cls) => ({
+    ...cls,
+    moduleGroup: cls.moduleGroup ?? inferModuleGroup(cls),
+  }));
 
   if (filtered.length <= maxClasses) {
     return filtered;

@@ -5,10 +5,12 @@ const XML_ENTITY_MAP: Readonly<Record<string, string>> = {
   "&lt;": "<",
   "&gt;": ">",
   "&nbsp;": " ",
+  "&laquo;": "«",
+  "&raquo;": "»",
   "&amp;": "&",
 };
 
-const XML_ENTITY_PATTERN = /&(?:quot|#39|apos|lt|gt|nbsp|amp);/g;
+const XML_ENTITY_PATTERN = /&(?:quot|#39|apos|lt|gt|nbsp|laquo|raquo|amp);/g;
 
 const BLOCK_OR_BREAK_TAGS: ReadonlySet<string> = new Set(["br", "br/", "/div", "/p", "/li", "/tr"]);
 

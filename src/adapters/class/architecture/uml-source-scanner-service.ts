@@ -12,9 +12,10 @@ import type {
 import { directoryTechService } from "./directory-tech-service.js";
 import { filesystemPathService } from "../foundation/filesystem-path-service.js";
 import { umlPolyglotScannerService } from "./uml-polyglot-scanner-service.js";
+import { umlSignatureFormatterService } from "./uml-signature-formatter-service.js";
 
 const MAX_SCAN_FILES = 240;
-const MAX_UML_CLASSES = 28;
+const MAX_UML_CLASSES = 34;
 const MAX_MEMBERS_PER_COMPARTMENT = 6;
 const BRACE_OOP_FILE_PATTERN = /\.(?:ts|tsx|js|jsx|java|kt|cs|rs)$/i;
 const GO_FILE_PATTERN = /\.go$/i;
@@ -154,19 +155,7 @@ const formatCleanFieldType = (
   endIndex: number,
 ): string => {
   const typeEnd = findTypeAnnotationEnd(tokens, startIndex, endIndex);
-  if (typeEnd <= startIndex || (tokens[startIndex]?.value ?? "") === "(") {
-    return "";
-  }
-  return tokens
-    .slice(startIndex, Math.min(typeEnd, startIndex + 8))
-    .map((token) => token.value)
-    .join(" ")
-    .replace(/\s+([,<>():;\]])/g, "$1")
-    .replace(/([(<[])\s+/g, "$1")
-    .replace(/<(?:readonly\s+)?([^<>]+)>/g, "[$1]")
-    .replace(/</g, "[")
-    .replace(/>/g, "]")
-    .trim();
+  return umlSignatureFormatterService.formatTypeTokens(tokens, startIndex, typeEnd);
 };
 
 const findStatementEnd = (
@@ -254,7 +243,13 @@ const parseMethodMember = (
     closeBraceIdx,
   );
   if (!umlClassFilterService.isBoilerplateMethodName(nameValue)) {
-    acc.methods.push(`${visibility} ${nameValue}()`);
+    const signature = umlSignatureFormatterService.formatBraceMethodSignature(
+      visibility,
+      nameValue,
+      tokens,
+      { openParenIdx: parenIdx, closeParenIdx, methodEndIdx: nextAfter },
+    );
+    acc.methods.push(signature);
     if (visibility !== "-") {
       acc.publicMethodNames.push(nameValue);
     }
@@ -514,6 +509,7 @@ const scanWorkspaceUmlPages = async (
     id: cls.id,
     name: cls.name,
     stereotype: cls.stereotype,
+    moduleGroup: cls.moduleGroup,
     attributes: toNonEmptyList(cls.attributes),
     methods: toNonEmptyList(cls.methods),
   }));

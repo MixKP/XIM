@@ -1,10 +1,11 @@
-import type {
-  UmlClassDiagramPageSpec,
-  UmlDiagramPageSpec,
-  UmlRelationKind,
-  UmlSequenceDiagramPageSpec,
-  UmlStateDiagramPageSpec,
-  UmlUseCaseDiagramPageSpec,
+import {
+  UML_25_DISPLAY_STEREOTYPE,
+  type UmlClassDiagramPageSpec,
+  type UmlDiagramPageSpec,
+  type UmlRelationKind,
+  type UmlSequenceDiagramPageSpec,
+  type UmlStateDiagramPageSpec,
+  type UmlUseCaseDiagramPageSpec,
 } from "../../model/uml-diagram.js";
 
 const toMermaidId = (rawId: string, fallbackPrefix: string, index: number): string => {
@@ -44,6 +45,10 @@ const formatClassRelationLine = (
   return `  ${fromId} ${arrow}${cardinalityToken} ${toId}${suffix}`;
 };
 
+const formatMermaidClassMember = (member: string): string => {
+  return member.replace(/</g, "~").replace(/>/g, "~");
+};
+
 const renderClassMermaid = (page: UmlClassDiagramPageSpec): string => {
   const lines: string[] = ["```mermaid", "classDiagram", "  direction LR"];
   const idMap = new Map<string, string>();
@@ -57,13 +62,13 @@ const renderClassMermaid = (page: UmlClassDiagramPageSpec): string => {
     idMap.set(cls.id, mId);
     lines.push(`  class ${mId} {`);
     if (cls.stereotype !== undefined && cls.stereotype !== "class") {
-      lines.push(`    <<${cls.stereotype}>>`);
+      lines.push(`    <<${UML_25_DISPLAY_STEREOTYPE[cls.stereotype]}>>`);
     }
     for (const attr of cls.attributes ?? []) {
-      lines.push(`    ${attr}`);
+      lines.push(`    ${formatMermaidClassMember(attr)}`);
     }
     for (const method of cls.methods ?? []) {
-      lines.push(`    ${method}`);
+      lines.push(`    ${formatMermaidClassMember(method)}`);
     }
     lines.push("  }");
   }

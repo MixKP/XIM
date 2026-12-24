@@ -8,6 +8,7 @@ import type {
   PositionedBoxRect,
 } from "../../model/diagram-layout.js";
 import {
+  UML_25_DISPLAY_STEREOTYPE,
   UML_CLASS_LIBRARY_SAMPLES,
   UML_RELATION_STYLE_LOOKUP,
   UML_SEQUENCE_MSG_STYLE_LOOKUP,
@@ -33,7 +34,7 @@ import { umlClassLayoutService } from "./uml-class-layout-service.js";
 import { xmlTextService } from "../foundation/xml-text-service.js";
 
 const CLASS_COLS = 3;
-const CLASS_WIDTH = 252;
+const CLASS_WIDTH = 316;
 const CLASS_OUTER_PAD_X = 48;
 const CLASS_ALLEY_WIDTH = 104;
 const CLASS_CORRIDOR_HEIGHT = 56;
@@ -88,7 +89,11 @@ const buildClassHeaderHtml = (name: string, stereotype: UmlClassStereotype): str
   if (stereotype === "class") {
     return safeName;
   }
-  const stereoTag = `«${xmlTextService.escapeHtmlFragment(stereotype)}»`;
+  const displayStereo = UML_25_DISPLAY_STEREOTYPE[stereotype];
+  const stereoTag = `«${xmlTextService.escapeHtmlFragment(displayStereo)}»`;
+  if (stereotype === "abstract") {
+    return `<i>${stereoTag}</i><br><i>${safeName}</i>`;
+  }
   return `<i>${stereoTag}</i><br>${safeName}`;
 };
 

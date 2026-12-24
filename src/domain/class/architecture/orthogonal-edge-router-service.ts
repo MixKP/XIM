@@ -52,14 +52,15 @@ const pickBestAlleyIndex = (
   srcCol: number,
   tgtCol: number,
   maxCols: number,
+  maxOccupiedCol: number,
   alleyTrackCounts: readonly number[],
 ): number => {
   if (srcCol === tgtCol) {
     if (srcCol === 0) {
       return 0;
     }
-    if (srcCol === maxCols - 1) {
-      return maxCols;
+    if (srcCol >= maxOccupiedCol) {
+      return Math.min(maxCols, srcCol + 1);
     }
   }
   const ideal = (srcCol + tgtCol + 1) / 2;
@@ -149,6 +150,7 @@ const planGridCorridors = (
 ): GridRoutingPlan => {
   const placementById = new Map(placements.map((item) => [item.id, item]));
   const occupiedByRow = buildOccupiedRowMap(placements);
+  const maxOccupiedCol = placements.reduce((maxCol, item) => Math.max(maxCol, item.col), 0);
 
   const alleyTrackCounts = new Array<number>(maxCols + 1).fill(0);
   const corridorTrackCounts = new Array<number>(totalGlobalRows + 1).fill(0);
@@ -221,7 +223,13 @@ const planGridCorridors = (
       continue;
     }
 
-    const alleyIdx = pickBestAlleyIndex(src.col, tgt.col, maxCols, alleyTrackCounts);
+    const alleyIdx = pickBestAlleyIndex(
+      src.col,
+      tgt.col,
+      maxCols,
+      maxOccupiedCol,
+      alleyTrackCounts,
+    );
     const alleyTrackIdx = alleyTrackCounts[alleyIdx] ?? 0;
     alleyTrackCounts[alleyIdx] = alleyTrackIdx + 1;
 

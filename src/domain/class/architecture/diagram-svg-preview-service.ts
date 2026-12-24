@@ -1,5 +1,6 @@
 import type { ArchitectureDiagramSpec } from "../../model/architecture-diagram.js";
 import {
+  UML_25_DISPLAY_STEREOTYPE,
   UML_STEREOTYPE_PALETTE,
   type UmlClassDiagramPageSpec,
   type UmlDiagramPageSpec,
@@ -92,7 +93,7 @@ const renderOverviewSvg = (spec: ArchitectureDiagramSpec): string => {
 
 const renderUmlClassSvg = (page: UmlClassDiagramPageSpec): string => {
   const { placedClasses, totalRows } = umlClassLayoutService.orderAndPlaceClasses(page, 3);
-  const cardW = 248;
+  const cardW = 304;
   const alleyW = 92;
   const padX = 44;
   const gapY = 36;
@@ -129,14 +130,15 @@ const renderUmlClassSvg = (page: UmlClassDiagramPageSpec): string => {
     const y = rowY[item.globalRow] ?? 64;
     rectById.set(item.cls.id, { x, y, w: cardW, h: dims.totalH, col: item.col });
     const titleY = dims.stereotype === "class" ? y + 20 : y + 32;
+    const displayStereo = UML_25_DISPLAY_STEREOTYPE[dims.stereotype];
     const stereoLine =
-      dims.stereotype === "class"
+      displayStereo.length === 0
         ? ""
-        : `<text x="${x + cardW / 2}" y="${y + 15}" text-anchor="middle" font-family="${SVG_FONT_SANS}" font-size="10" font-style="italic" fill="#334155">«${xmlTextService.escapeXml(dims.stereotype)}»</text>`;
+        : `<text x="${x + cardW / 2}" y="${y + 15}" text-anchor="middle" font-family="${SVG_FONT_SANS}" font-size="10" font-style="italic" fill="#334155">«${xmlTextService.escapeXml(displayStereo)}»</text>`;
     const attrLines = (item.cls.attributes ?? [])
       .map(
         (attr, idx) =>
-          `<text x="${x + 10}" y="${y + dims.headerH + 16 + idx * 17}" font-family="${SVG_FONT_MONO}" font-size="10.5" fill="#0F172A">${xmlTextService.escapeXml(attr.slice(0, 32))}</text>`,
+          `<text x="${x + 10}" y="${y + dims.headerH + 16 + idx * 17}" font-family="${SVG_FONT_MONO}" font-size="10.5" fill="#0F172A">${xmlTextService.escapeXml(attr.slice(0, 42))}</text>`,
       )
       .join("");
     const methodTop = y + dims.headerH + dims.attrH + 8;

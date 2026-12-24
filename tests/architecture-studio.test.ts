@@ -963,7 +963,10 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
       assert.ok(scannedClassPage !== undefined && scannedClassPage.diagramKind === "uml-class");
       assert.ok(
         scannedClassPage.classes.some(
-          (item) => item.name === "PaymentGateway" && item.stereotype === "interface",
+          (item) =>
+            item.name === "PaymentGateway" &&
+            item.stereotype === "interface" &&
+            (item.methods ?? []).includes("+ charge(amount: number): Promise<boolean>"),
         ),
       );
       assert.ok(
@@ -987,6 +990,7 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
       try {
         const html = await (await fetch(`${session.studioUrl}/`)).text();
         assert.match(html, /xim-uml;uml/);
+        assert.match(html, /uml25/);
         assert.match(html, /id="umlSelect"/);
         assert.match(html, /id="addUmlBtn"/);
         assert.equal(html.includes('style="'), false);
@@ -1551,7 +1555,7 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
         ),
         false,
       );
-      assert.ok((vipStrategy.methods ?? []).includes("+ calculate()"));
+      assert.ok((vipStrategy.methods ?? []).includes("+ calculate(order: Order)"));
       assert.equal(
         [...(vipStrategy.attributes ?? []), ...(vipStrategy.methods ?? [])].some(
           (member) =>
@@ -1621,7 +1625,7 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
       );
       const pgStore = goClasses.find((cls) => cls.name === "PostgresOrderStore");
       assert.ok(pgStore !== undefined);
-      assert.ok((pgStore.methods ?? []).includes("+ Save()"));
+      assert.ok((pgStore.methods ?? []).includes("+ Save(order: Order): error"));
       assert.equal(
         (pgStore.methods ?? []).some((method) => method.includes("buildQuery")),
         false,
@@ -1836,5 +1840,80 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
     } finally {
       await rm(tempWorkspace, { recursive: true, force: true });
     }
+  });
+
+  void it("supports Draw.io UML 2.5 native shapes (mxgraph.uml25 / single-cell HTML <hr> classifiers / «enumeration» / italic abstract) and cohesive per-subdomain UML 2.5 tabs with typed signatures", async () => {
+    const nativeUml25Xml = [
+      '<mxfile host="drawio" modified="2026-01-01T00:00:00.000Z" agent="draw.io" version="24.0.0">',
+      '  <diagram id="uml25-custom" name="UML 2.5 Custom">',
+      '    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" page="1" pageScale="1" pageWidth="960" pageHeight="600">',
+      "      <root>",
+      '        <mxCell id="0" />',
+      '        <mxCell id="1" parent="0" />',
+      '        <mxCell id="u1" value="&lt;p&gt;&amp;laquo;interface&amp;raquo;&lt;br&gt;&lt;b&gt;PaymentPort&lt;/b&gt;&lt;/p&gt;&lt;hr/&gt;&lt;p&gt;&lt;/p&gt;&lt;hr/&gt;&lt;p&gt;+ pay(amount: number): boolean&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;" vertex="1" parent="1"><mxGeometry x="40" y="40" width="240" height="120" as="geometry" /></mxCell>',
+      '        <mxCell id="u2" value="&lt;p&gt;&amp;lt;&amp;lt;enumeration&amp;gt;&amp;gt;&lt;br&gt;&lt;b&gt;Currency&lt;/b&gt;&lt;/p&gt;&lt;hr/&gt;&lt;p&gt;+ THB&lt;br&gt;+ USD&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;" vertex="1" parent="1"><mxGeometry x="340" y="40" width="200" height="100" as="geometry" /></mxCell>',
+      '        <mxCell id="u3" value="&lt;i&gt;&lt;b&gt;BaseGateway&lt;/b&gt;&lt;/i&gt;" style="shape=mxgraph.uml25.classifier;html=1;" vertex="1" parent="1"><mxGeometry x="40" y="220" width="220" height="80" as="geometry" /></mxCell>',
+      "      </root>",
+      "    </mxGraphModel>",
+      "  </diagram>",
+      "</mxfile>",
+      "",
+    ].join("\n");
+
+    const parsedUml25 = drawioXmlParserService.parseDrawioXml(nativeUml25Xml);
+    const customTab = parsedUml25.umlPages?.find((page) => page.diagramKind === "uml-class");
+    assert.ok(customTab !== undefined && customTab.diagramKind === "uml-class");
+
+    const paymentPort = customTab.classes.find((cls) => cls.name === "PaymentPort");
+    assert.ok(paymentPort !== undefined);
+    assert.equal(paymentPort.stereotype, "interface");
+    assert.deepEqual(paymentPort.methods, ["+ pay(amount: number): boolean"]);
+
+    const currencyEnum = customTab.classes.find((cls) => cls.name === "Currency");
+    assert.ok(currencyEnum !== undefined);
+    assert.equal(currencyEnum.stereotype, "enum");
+    assert.deepEqual(currencyEnum.attributes, ["+ THB", "+ USD"]);
+
+    const baseGateway = customTab.classes.find((cls) => cls.name === "BaseGateway");
+    assert.ok(baseGateway !== undefined);
+    assert.equal(baseGateway.stereotype, "abstract");
+
+    const packageRoot = path.resolve(import.meta.dirname, "..");
+    const repository = new WorkspaceArchitectureRepository();
+    const selfScanned = await repository.scanWorkspaceArchitecture(packageRoot);
+    const selfClassPages = (selfScanned.umlPages ?? []).filter(
+      (page) => page.diagramKind === "uml-class",
+    );
+    const allMethods = selfClassPages.flatMap((page) =>
+      page.classes.flatMap((cls) => cls.methods ?? []),
+    );
+    assert.equal(
+      allMethods.some((method) => /\([^)]+:\s*[^)]+\):\s*[A-Za-z]/.test(method)),
+      true,
+      "Expected UML 2.5 typed method signatures with parameter types and return types",
+    );
+
+    for (const page of selfClassPages) {
+      const names = new Set(page.classes.map((cls) => cls.name));
+      assert.equal(
+        names.has("ArchitectureRepository") && names.has("GitWorkflowGateway"),
+        false,
+        `Expected cohesive per-subdomain UML tabs without mixing ArchitectureRepository and GitWorkflowGateway in '${page.title}'`,
+      );
+    }
+
+    assert.equal(
+      selfClassPages.some((page) => page.classes.some((cls) => cls.stereotype === "service")),
+      true,
+      "Expected domain <<service>> collaborators in xim UML 2.5 tabs",
+    );
+
+    const selfXml = drawioXmlRendererService.renderDrawioXml(selfScanned);
+    assert.equal(selfXml.includes("«enumeration»"), true);
+    assert.deepEqual(
+      umlEdgeOverlapAuditService.auditDrawioXmlUmlEdges("docs/architecture.drawio", selfXml),
+      [],
+      "Expected zero overlapping or crossing UML 2.5 connector lines across xim self-scanned tabs",
+    );
   });
 });

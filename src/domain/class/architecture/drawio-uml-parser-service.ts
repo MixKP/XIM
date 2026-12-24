@@ -36,21 +36,53 @@ const MESSAGE_KIND_SET: ReadonlySet<string> = new Set(UML_SEQUENCE_MESSAGE_KINDS
 const STATE_KIND_SET: ReadonlySet<string> = new Set(UML_STATE_NODE_KINDS);
 const SEQ_NUMBER_PREFIX_PATTERN = /^\d+:\s*/;
 const BR_SPLIT_PATTERN = /<br\s*\/?>/i;
+const HR_SPLIT_PATTERN = /<hr\b[^>]*\/?>/i;
+const PARAGRAPH_BREAK_PATTERN = /<\/p>\s*<p\b[^>]*>|<\/?p\b[^>]*>/gi;
+const ITALIC_TAG_PATTERN = /<(?:i|em)\b[^>]*>/i;
+
+const UML_25_STEREOTYPE_ALIASES: Readonly<Record<string, UmlClassStereotype>> = {
+  class: "class",
+  interface: "interface",
+  abstract: "abstract",
+  enum: "enum",
+  enumeration: "enum",
+  service: "service",
+  component: "service",
+  "value-object": "value-object",
+  datatype: "value-object",
+  "data-type": "value-object",
+  primitive: "value-object",
+  record: "value-object",
+};
 
 const toNonEmptyList = (items: readonly string[]): readonly string[] | undefined => {
   return items.length > 0 ? items : undefined;
 };
 
 const splitHtmlLines = (rawXmlValue: string): readonly string[] => {
-  const decoded = xmlTextService.unescapeXmlOnce(rawXmlValue);
+  const decoded = xmlTextService
+    .unescapeXmlOnce(rawXmlValue.replace(/&lt;&lt;/g, "«").replace(/&gt;&gt;/g, "»"))
+    .replace(/&lt;&lt;|<</g, "«")
+    .replace(/&gt;&gt;|>>/g, "»");
   return decoded
+    .replace(PARAGRAPH_BREAK_PATTERN, "<br>")
     .split(BR_SPLIT_PATTERN)
     .map((line) => xmlTextService.stripHtmlTagsToText(line).trim())
     .filter((line) => line.length > 0);
 };
 
+const hasItalicClassifierStyle = (style: string, rawHeaderHtml: string): boolean => {
+  const fontStyleRaw = mxCellXmlService.readStyleProperty(style, "fontStyle");
+  const fontStyleBits = fontStyleRaw !== undefined ? Number(fontStyleRaw) : 0;
+  if (Number.isFinite(fontStyleBits) && (fontStyleBits & 2) === 2) {
+    return true;
+  }
+  return ITALIC_TAG_PATTERN.test(xmlTextService.unescapeXmlOnce(rawHeaderHtml));
+};
+
 const parseClassStereotype = (
   style: string,
+  rawHeaderHtml: string,
   headerLines: readonly string[],
 ): { readonly name: string; readonly stereotype: UmlClassStereotype } => {
   const styleStereo = mxCellXmlService.readStyleProperty(style, "ximStereotype");
@@ -65,13 +97,14 @@ const parseClassStereotype = (
   if (isGuillemetStereo || isAngleStereo) {
     const rawInner = isGuillemetStereo ? firstLine.slice(1, -1) : firstLine.slice(2, -2);
     const inner = rawInner.trim().toLowerCase();
-    const matched = UML_CLASS_STEREOTYPES.find((item) => item === inner);
+    const matched = UML_25_STEREOTYPE_ALIASES[inner];
     return {
       name: headerLines[1] ?? firstLine,
       stereotype: validStyleStereo ?? matched ?? "class",
     };
   }
-  return { name: firstLine, stereotype: validStyleStereo ?? "class" };
+  const inferred = hasItalicClassifierStyle(style, rawHeaderHtml) ? "abstract" : "class";
+  return { name: firstLine, stereotype: validStyleStereo ?? inferred };
 };
 
 const inferRelationFromStyle = (lowerStyle: string): UmlRelationKind => {
@@ -123,6 +156,46 @@ const parseClassCompartments = (
   return { attributes, methods };
 };
 
+const isSingleCellHtmlUmlClass = (cell: RawMxCell): boolean => {
+  if (cell.parent !== "1") {
+    return false;
+  }
+  const decoded = xmlTextService.unescapeXmlOnce(cell.rawValue);
+  return HR_SPLIT_PATTERN.test(decoded);
+};
+
+const isUmlClassVertexCell = (cell: RawMxCell): boolean => {
+  const ximUml = mxCellXmlService.readStyleProperty(cell.style, "ximUml");
+  const lowerStyle = cell.style.toLowerCase();
+  return (
+    ximUml === "class" ||
+    lowerStyle.includes("childlayout=stacklayout") ||
+    lowerStyle.includes("shape=mxgraph.uml25.") ||
+    isSingleCellHtmlUmlClass(cell)
+  );
+};
+
+const parseSingleCellHtmlClass = (
+  classCell: RawMxCell,
+): {
+  readonly headerHtml: string;
+  readonly headerLines: readonly string[];
+  readonly attributes: readonly string[];
+  readonly methods: readonly string[];
+} => {
+  const decoded = xmlTextService.unescapeXmlOnce(classCell.rawValue);
+  const sections = decoded.split(HR_SPLIT_PATTERN);
+  const headerHtml = sections[0] ?? "";
+  const attrHtml = sections[1] ?? "";
+  const methodHtml = sections[2] ?? "";
+  return {
+    headerHtml,
+    headerLines: splitHtmlLines(headerHtml),
+    attributes: splitHtmlLines(attrHtml),
+    methods: splitHtmlLines(methodHtml),
+  };
+};
+
 const parseUmlClassTab = (
   tabId: string,
   tabName: string,
@@ -130,15 +203,31 @@ const parseUmlClassTab = (
   edgeCells: readonly RawMxCell[],
   edgeChildLabels: ReadonlyMap<string, string>,
 ): UmlClassDiagramPageSpec => {
-  const classCells = vertexCells.filter((cell) => {
-    const ximUml = mxCellXmlService.readStyleProperty(cell.style, "ximUml");
-    return ximUml === "class" || cell.style.toLowerCase().includes("childlayout=stacklayout");
-  });
+  const classCells = vertexCells.filter(isUmlClassVertexCell);
   const classIdSet = new Set(classCells.map((cell) => cell.id));
   const classes: UmlClassNodeSpec[] = classCells.map((classCell) => {
-    const headerLines = splitHtmlLines(classCell.rawValue);
-    const { name, stereotype } = parseClassStereotype(classCell.style, headerLines);
     const children = vertexCells.filter((cell) => cell.parent === classCell.id);
+    if (children.length === 0 && isSingleCellHtmlUmlClass(classCell)) {
+      const htmlBox = parseSingleCellHtmlClass(classCell);
+      const { name, stereotype } = parseClassStereotype(
+        classCell.style,
+        htmlBox.headerHtml,
+        htmlBox.headerLines,
+      );
+      return {
+        id: classCell.id,
+        name: name.length > 0 ? name : classCell.id,
+        stereotype,
+        attributes: toNonEmptyList(htmlBox.attributes),
+        methods: toNonEmptyList(htmlBox.methods),
+      };
+    }
+    const headerLines = splitHtmlLines(classCell.rawValue);
+    const { name, stereotype } = parseClassStereotype(
+      classCell.style,
+      classCell.rawValue,
+      headerLines,
+    );
     const { attributes, methods } = parseClassCompartments(children);
     const resolvedName = name.length > 0 ? name : classCell.id;
     return {
@@ -377,11 +466,7 @@ const detectUmlTabKind = (
   if (hasState) {
     return "uml-state";
   }
-  const hasClass = vertexCells.some(
-    (cell) =>
-      mxCellXmlService.readStyleProperty(cell.style, "ximUml") === "class" ||
-      cell.style.toLowerCase().includes("childlayout=stacklayout"),
-  );
+  const hasClass = vertexCells.some(isUmlClassVertexCell);
   return hasClass ? "uml-class" : null;
 };
 

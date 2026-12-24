@@ -96,29 +96,36 @@ const extractConnectedComponents = (
 
 const resolveRoleColumn = (
   id: string,
+  classById: ReadonlyMap<string, UmlClassNodeSpec>,
   inheritanceTargets: ReadonlySet<string>,
   inheritanceSources: ReadonlySet<string>,
-  assocSources: ReadonlySet<string>,
   maxCols: number,
 ): number => {
-  if (inheritanceSources.has(id) && !inheritanceTargets.has(id)) {
+  const stereo = classById.get(id)?.stereotype;
+  if (stereo === "service" && !inheritanceTargets.has(id) && !inheritanceSources.has(id)) {
     return Math.min(2, maxCols - 1);
   }
-  if (inheritanceTargets.has(id)) {
-    return Math.min(1, maxCols - 1);
+  if (
+    inheritanceTargets.has(id) ||
+    stereo === "interface" ||
+    stereo === "abstract" ||
+    stereo === "enum" ||
+    stereo === "value-object"
+  ) {
+    return 0;
   }
-  return assocSources.has(id) ? 0 : Math.min(1, maxCols - 1);
+  return Math.min(1, maxCols - 1);
 };
 
 const assignLeftToRightRoleColumns = (
   componentIds: readonly string[],
+  classById: ReadonlyMap<string, UmlClassNodeSpec>,
   relations: readonly UmlClassRelationSpec[],
   maxCols: number,
 ): ReadonlyMap<string, number> => {
   const memberSet = new Set(componentIds);
   const inheritanceTargets = new Set<string>();
   const inheritanceSources = new Set<string>();
-  const assocSources = new Set<string>();
 
   for (const rel of relations) {
     if (!memberSet.has(rel.from) || !memberSet.has(rel.to) || rel.from === rel.to) {
@@ -127,8 +134,6 @@ const assignLeftToRightRoleColumns = (
     if (rel.kind === "extends" || rel.kind === "implements") {
       inheritanceTargets.add(rel.to);
       inheritanceSources.add(rel.from);
-    } else {
-      assocSources.add(rel.from);
     }
   }
 
@@ -136,7 +141,7 @@ const assignLeftToRightRoleColumns = (
   for (const id of componentIds) {
     rawCols.set(
       id,
-      resolveRoleColumn(id, inheritanceTargets, inheritanceSources, assocSources, maxCols),
+      resolveRoleColumn(id, classById, inheritanceTargets, inheritanceSources, maxCols),
     );
   }
 
@@ -149,17 +154,23 @@ const assignLeftToRightRoleColumns = (
   return normalized;
 };
 
+interface ComponentLayoutGraph {
+  readonly classById: ReadonlyMap<string, UmlClassNodeSpec>;
+  readonly relations: readonly UmlClassRelationSpec[];
+  readonly adj: ReadonlyMap<string, ReadonlySet<string>>;
+}
+
 const placeConnectedComponentLeftToRight = (
   componentIds: readonly string[],
-  relations: readonly UmlClassRelationSpec[],
-  adj: ReadonlyMap<string, ReadonlySet<string>>,
+  graph: ComponentLayoutGraph,
   startRow: number,
   maxCols: number,
 ): {
   readonly entries: readonly { readonly id: string; readonly row: number; readonly col: number }[];
   readonly nextRow: number;
 } => {
-  const colById = assignLeftToRightRoleColumns(componentIds, relations, maxCols);
+  const { classById, relations, adj } = graph;
+  const colById = assignLeftToRightRoleColumns(componentIds, classById, relations, maxCols);
   const buckets = new Map<number, string[]>();
   for (const id of componentIds) {
     const col = colById.get(id) ?? 0;
@@ -235,11 +246,11 @@ const orderAndPlaceClasses = (
   const placedClasses: PlacedUmlClass[] = [];
   let currentRow = 0;
 
+  const layoutGraph: ComponentLayoutGraph = { classById, relations, adj };
   for (const componentIds of connected) {
     const result = placeConnectedComponentLeftToRight(
       componentIds,
-      relations,
-      adj,
+      layoutGraph,
       currentRow,
       maxCols,
     );
@@ -270,7 +281,29 @@ const orderAndPlaceClasses = (
 };
 
 const MAX_CLASSES_PER_TAB = 8;
-const MAX_FOCUSED_UML_TABS = 4;
+const MAX_FOCUSED_UML_TABS = 5;
+
+const resolveDominantModuleGroup = (
+  componentIds: readonly string[],
+  classById: ReadonlyMap<string, UmlClassNodeSpec>,
+): string => {
+  const counts = new Map<string, number>();
+  for (const id of componentIds) {
+    const group = classById.get(id)?.moduleGroup;
+    if (group !== undefined && group.length > 0 && group !== "core") {
+      counts.set(group, (counts.get(group) ?? 0) + 1);
+    }
+  }
+  let topGroup = "core";
+  let topCount = 0;
+  for (const [group, count] of counts.entries()) {
+    if (count > topCount) {
+      topCount = count;
+      topGroup = group;
+    }
+  }
+  return topGroup;
+};
 
 const buildClusterTitle = (
   clusterClasses: readonly UmlClassNodeSpec[],
@@ -323,26 +356,38 @@ const partitionClassesIntoFocusedTabs = (
     .filter((comp) => comp.length >= 2)
     .sort((left, right) => right.length - left.length);
 
-  const buckets: string[][] = [];
+  const buckets: { readonly group: string; readonly ids: string[] }[] = [];
   for (const comp of components) {
     const trimmed = comp.slice(0, MAX_CLASSES_PER_TAB);
-    const targetBucket = buckets.find(
-      (bucket) => bucket.length + trimmed.length <= MAX_CLASSES_PER_TAB,
+    const group = resolveDominantModuleGroup(trimmed, classById);
+    const sameGroupBucket = buckets.find(
+      (bucket) =>
+        bucket.group === group && bucket.ids.length + trimmed.length <= MAX_CLASSES_PER_TAB,
     );
-    if (targetBucket !== undefined) {
-      targetBucket.push(...trimmed);
+    if (sameGroupBucket !== undefined) {
+      sameGroupBucket.ids.push(...trimmed);
     } else if (buckets.length < MAX_FOCUSED_UML_TABS) {
-      buckets.push([...trimmed]);
+      buckets.push({ group, ids: [...trimmed] });
+    } else if (group === "core") {
+      const fallbackBucket = buckets.find(
+        (bucket) => bucket.ids.length + trimmed.length <= MAX_CLASSES_PER_TAB,
+      );
+      if (fallbackBucket !== undefined) {
+        fallbackBucket.ids.push(...trimmed);
+      }
     }
   }
 
   if (buckets.length === 0) {
-    buckets.push(classes.slice(0, MAX_CLASSES_PER_TAB).map((cls) => cls.id));
+    buckets.push({
+      group: "core",
+      ids: classes.slice(0, MAX_CLASSES_PER_TAB).map((cls) => cls.id),
+    });
   }
 
-  return buckets.map((bucketIds, idx) => {
-    const idSet = new Set(bucketIds);
-    const tabClasses = bucketIds
+  return buckets.map((bucket, idx) => {
+    const idSet = new Set(bucket.ids);
+    const tabClasses = bucket.ids
       .map((id) => classById.get(id))
       .filter((cls): cls is UmlClassNodeSpec => cls !== undefined);
     const tabRelations = relations.filter((rel) => idSet.has(rel.from) && idSet.has(rel.to));
