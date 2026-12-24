@@ -3,7 +3,7 @@ import { z } from "zod";
 import { COMMIT_TYPES, type CommitType } from "../../../domain/model/git-commit.js";
 import { diagnosticErrorService } from "../../../domain/class/foundation/diagnostic-error-service.js";
 import { gitCommitService } from "../../../domain/class/git/git-commit-service.js";
-import type { GitCommitGateway } from "../../../domain/repository/git-workflow-gateway.js";
+import type { GitWorkflowGateway } from "../../../domain/repository/git-workflow-gateway.js";
 import { changeVerificationService } from "../../../domain/class/scan/change-verification-service.js";
 import type { ChangeVerifier } from "../../../domain/interface/change-verifier.js";
 import type { McpTextResponse } from "../../model/mcp-tool-response.js";
@@ -57,10 +57,10 @@ export class CreateCommitTool implements McpTool {
   public readonly description =
     "Stage and commit changes with Conventional Commits + Commitizen validation in one token-minimal call. Blocks direct commits to main/dev and can create feat/<name> from dev.";
 
-  private readonly gitGateway: GitCommitGateway;
+  private readonly gitGateway: GitWorkflowGateway;
   private readonly changeVerifier?: ChangeVerifier;
 
-  public constructor(gitGateway: GitCommitGateway, changeVerifier?: ChangeVerifier) {
+  public constructor(gitGateway: GitWorkflowGateway, changeVerifier?: ChangeVerifier) {
     this.gitGateway = gitGateway;
     this.changeVerifier = changeVerifier;
   }

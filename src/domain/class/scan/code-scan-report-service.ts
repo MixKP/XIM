@@ -10,6 +10,7 @@ import type {
 } from "../../model/code-scan.js";
 import { owaspRuleService } from "./owasp-rule-service.js";
 import { sonarSmellService } from "./sonar-smell-service.js";
+import { trustworthyAiRuleService } from "./trustworthy-ai-rule-service.js";
 
 const TEST_FILE_PATTERN = /(?:^|\/)(?:tests?|__tests__)\/|\.(?:test|spec)\.[A-Za-z0-9]+$/i;
 
@@ -123,6 +124,9 @@ class CodeScanReportService {
 
       rawFindings.push(...owaspRuleService.analyzeFile(normalizedPath, file.content));
       rawFindings.push(...sonarSmellService.analyzeFile(normalizedPath, file.content, isTestFile));
+      rawFindings.push(
+        ...trustworthyAiRuleService.analyzeFile(normalizedPath, file.content, isTestFile),
+      );
     }
 
     const findings = deduplicateAndSortFindings(rawFindings);
@@ -130,6 +134,7 @@ class CodeScanReportService {
     const bugFindings = findings.filter((item) => item.category === "bug");
     const smellFindings = findings.filter((item) => item.category === "code-smell");
     const archFindings = findings.filter((item) => item.category === "architecture");
+    const trustAssessment = trustworthyAiRuleService.computeTrustAssessment(findings);
 
     const summary: CodeScanSummary = {
       scannedFileCount: files.length,
@@ -144,6 +149,8 @@ class CodeScanReportService {
         [...smellFindings, ...archFindings],
         files.length,
       ),
+      trustScore: trustAssessment.trustScore,
+      trustVerdict: trustAssessment.trustVerdict,
       qualityGate: evaluateQualityGate(findings, shouldFailOnMedium),
     };
 
@@ -170,6 +177,7 @@ class CodeScanReportService {
       `Target: ${report.rootPath}`,
       `Scope: ${summary.scannedFileCount} files, ${summary.totalLinesOfCode} LOC`,
       `Ratings: Security=${summary.securityRating} | Reliability=${summary.reliabilityRating} | Maintainability=${summary.maintainabilityRating}`,
+      `Trustworthy AI: ${summary.trustScore}/100 (${summary.trustVerdict})`,
       `Findings: security=${summary.securityCount}, bugs=${summary.bugCount}, code-smells=${summary.codeSmellCount}, architecture=${summary.architectureCount}`,
     ];
 

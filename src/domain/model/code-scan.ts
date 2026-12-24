@@ -6,6 +6,8 @@ export type SonarRating = "A" | "B" | "C" | "D" | "E";
 
 export type QualityGateStatus = "PASSED" | "FAILED";
 
+export type TrustworthyAiVerdict = "TRUSTED" | "REVIEW_REQUIRED" | "UNTRUSTED";
+
 export type CodeScanFailureCode =
   | "root-not-found"
   | "root-not-directory"
@@ -49,6 +51,8 @@ export interface CodeScanSummary {
   readonly securityRating: SonarRating;
   readonly reliabilityRating: SonarRating;
   readonly maintainabilityRating: SonarRating;
+  readonly trustScore: number;
+  readonly trustVerdict: TrustworthyAiVerdict;
   readonly qualityGate: QualityGateStatus;
 }
 

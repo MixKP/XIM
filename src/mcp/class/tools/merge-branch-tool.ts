@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { diagnosticErrorService } from "../../../domain/class/foundation/diagnostic-error-service.js";
 import { gitCommitService } from "../../../domain/class/git/git-commit-service.js";
-import type { GitMergeGateway } from "../../../domain/repository/git-workflow-gateway.js";
+import type { GitWorkflowGateway } from "../../../domain/repository/git-workflow-gateway.js";
 import type { McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";
 
@@ -36,9 +36,9 @@ export class MergeBranchTool implements McpTool {
   public readonly description =
     "Rebase a feature/fix branch onto dev and fast-forward merge it into dev in one token-minimal call. Worktree-safe for parallel subagents; never merges into main.";
 
-  private readonly gitGateway: GitMergeGateway;
+  private readonly gitGateway: GitWorkflowGateway;
 
-  public constructor(gitGateway: GitMergeGateway) {
+  public constructor(gitGateway: GitWorkflowGateway) {
     this.gitGateway = gitGateway;
   }
 

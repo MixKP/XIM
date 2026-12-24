@@ -253,6 +253,109 @@ const scanPythonSourceFile = (
   return found;
 };
 
+const TS_CONST_TUPLE_PATTERN = /const\s+([A-Z][A-Z0-9_]*)\s*=\s*\[([^\]]{1,600})\]\s*as\s+const/g;
+const TS_TYPEOF_INDEX_PATTERN = /^\(\s*typeof\s+([A-Z][A-Z0-9_]*)\s*\)\s*\[\s*number\s*\]$/;
+const QUOTED_STRING_LITERAL_PATTERN = /^["']([^"'\r\n]{1,48})["']$/;
+
+const extractQuotedLiterals = (rawList: string): readonly string[] => {
+  const values: string[] = [];
+  for (const part of rawList.split(",")) {
+    const match = QUOTED_STRING_LITERAL_PATTERN.exec(part.trim());
+    if (match?.[1] !== undefined) {
+      values.push(match[1]);
+    }
+  }
+  return values;
+};
+
+const collectConstTupleLiterals = (rawSource: string): ReadonlyMap<string, readonly string[]> => {
+  const tuples = new Map<string, readonly string[]>();
+  TS_CONST_TUPLE_PATTERN.lastIndex = 0;
+  let match: RegExpExecArray | null = TS_CONST_TUPLE_PATTERN.exec(rawSource);
+  while (match !== null) {
+    const constName = match[1] ?? "";
+    const values = extractQuotedLiterals(match[2] ?? "");
+    if (constName.length > 0 && values.length >= 2) {
+      tuples.set(constName, values);
+    }
+    match = TS_CONST_TUPLE_PATTERN.exec(rawSource);
+  }
+  return tuples;
+};
+
+const parseStringUnionValues = (
+  rhs: string,
+  constTuples: ReadonlyMap<string, readonly string[]>,
+): readonly string[] => {
+  const trimmed = rhs.trim();
+  const typeofMatch = TS_TYPEOF_INDEX_PATTERN.exec(trimmed);
+  if (typeofMatch?.[1] !== undefined) {
+    return constTuples.get(typeofMatch[1]) ?? [];
+  }
+  const parts = trimmed
+    .split("|")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+  if (parts.length < 2) {
+    return [];
+  }
+  const literals: string[] = [];
+  for (const part of parts) {
+    const match = QUOTED_STRING_LITERAL_PATTERN.exec(part);
+    if (match?.[1] === undefined) {
+      return [];
+    }
+    literals.push(match[1]);
+  }
+  return literals;
+};
+
+const scanTypeScriptUnionEnums = (
+  rawSource: string,
+  relativeFilePath: string,
+): readonly ScannedUmlClassCandidate[] => {
+  const constTuples = collectConstTupleLiterals(rawSource);
+  const found: ScannedUmlClassCandidate[] = [];
+  const prefix = "export type ";
+  let cursor = rawSource.indexOf(prefix);
+
+  while (cursor !== -1) {
+    const semiIdx = rawSource.indexOf(";", cursor + prefix.length);
+    if (semiIdx === -1 || semiIdx - cursor > 420) {
+      cursor = rawSource.indexOf(prefix, cursor + prefix.length);
+      continue;
+    }
+    const stmt = rawSource.slice(cursor + prefix.length, semiIdx);
+    const eqIdx = stmt.indexOf("=");
+    if (eqIdx !== -1) {
+      const typeName = stmt.slice(0, eqIdx).trim();
+      if (/^[A-Z][A-Za-z0-9_]*$/.test(typeName)) {
+        const values = parseStringUnionValues(stmt.slice(eqIdx + 1), constTuples);
+        if (values.length >= 2) {
+          found.push({
+            id: toClassId(typeName),
+            name: typeName,
+            stereotype: "enum",
+            isExported: true,
+            relativeFilePath,
+            attributes: values.slice(0, MAX_MEMBERS_PER_COMPARTMENT).map((val) => `+ ${val}`),
+            methods: [],
+            publicMethodNames: [],
+            compositionNames: [],
+            extendsNames: [],
+            implementsNames: [],
+            fieldTypeNames: [],
+            methodTypeNames: [],
+          });
+        }
+      }
+    }
+    cursor = rawSource.indexOf(prefix, semiIdx + 1);
+  }
+
+  return found;
+};
+
 class UmlPolyglotScannerService {
   public scanGoSourceFile(
     rawSource: string,
@@ -266,6 +369,13 @@ class UmlPolyglotScannerService {
     relativeFilePath: string,
   ): readonly ScannedUmlClassCandidate[] {
     return scanPythonSourceFile(rawSource, relativeFilePath);
+  }
+
+  public scanTypeScriptUnionEnums(
+    rawSource: string,
+    relativeFilePath: string,
+  ): readonly ScannedUmlClassCandidate[] {
+    return scanTypeScriptUnionEnums(rawSource, relativeFilePath);
   }
 }
 

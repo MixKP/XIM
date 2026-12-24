@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { diagnosticErrorService } from "../../../domain/class/foundation/diagnostic-error-service.js";
 import { gitCommitService } from "../../../domain/class/git/git-commit-service.js";
-import type { GitWorktreeGateway } from "../../../domain/repository/git-workflow-gateway.js";
+import type { GitWorkflowGateway } from "../../../domain/repository/git-workflow-gateway.js";
 import type { McpTextResponse } from "../../model/mcp-tool-response.js";
 import type { McpTool } from "../../interface/mcp-tool.js";
 
@@ -34,9 +34,9 @@ export class PrepareWorktreeTool implements McpTool {
   public readonly description =
     "Create or reuse an isolated Git worktree branched from dev for parallel sub-agent work in one token-minimal call. Enforces valid <prefix>/<kebab-name> branches and blocks protected main/dev.";
 
-  private readonly gitGateway: GitWorktreeGateway;
+  private readonly gitGateway: GitWorkflowGateway;
 
-  public constructor(gitGateway: GitWorktreeGateway) {
+  public constructor(gitGateway: GitWorkflowGateway) {
     this.gitGateway = gitGateway;
   }
 

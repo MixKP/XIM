@@ -281,16 +281,31 @@ const prioritizeClasses = (
     return rightScore - leftScore;
   });
 
+  const maxSelectedEnums = 4;
+  let selectedEnumCount = 0;
   const selectedIds = new Set<string>();
   const selected: ScannedUmlClassCandidate[] = [];
+  const canSelectCandidate = (id: string): boolean => {
+    if (selectedIds.has(id)) {
+      return true;
+    }
+    const cls = classById.get(id);
+    if (cls === undefined) {
+      return false;
+    }
+    return cls.stereotype !== "enum" || selectedEnumCount < maxSelectedEnums;
+  };
   const trySelect = (id: string): void => {
     if (selectedIds.has(id) || selected.length >= maxClasses) {
       return;
     }
     const cls = classById.get(id);
-    if (cls !== undefined) {
+    if (cls !== undefined && (cls.stereotype !== "enum" || selectedEnumCount < maxSelectedEnums)) {
       selectedIds.add(id);
       selected.push(cls);
+      if (cls.stereotype === "enum") {
+        selectedEnumCount += 1;
+      }
     }
   };
 
@@ -299,7 +314,11 @@ const prioritizeClasses = (
       break;
     }
     const needed = countUnselectedEndpoints(selectedIds, rel.from, rel.to);
-    if (selected.length + needed <= maxClasses) {
+    if (
+      selected.length + needed <= maxClasses &&
+      canSelectCandidate(rel.from) &&
+      canSelectCandidate(rel.to)
+    ) {
       trySelect(rel.to);
       trySelect(rel.from);
     }

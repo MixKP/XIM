@@ -1659,6 +1659,9 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
       await writeFile(
         path.join(tempWorkspace, "src", "domain", "model", "order-record.ts"),
         [
+          'export const ORDER_STATUSES = ["draft", "paid", "shipped"] as const;',
+          "export type OrderStatus = (typeof ORDER_STATUSES)[number];",
+          'export type PaymentTier = "standard" | "vip";',
           "export interface OrderSummaryRecord {",
           "  readonly id: string;",
           "}",
@@ -1671,9 +1674,13 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
       );
       await writeFile(
         path.join(tempWorkspace, "src", "domain", "repository", "order-repository.ts"),
-        ["export interface OrderRepository {", "  save(id: string): Promise<void>;", "}", ""].join(
-          "\n",
-        ),
+        [
+          'import type { OrderStatus, PaymentTier } from "../model/order-record.js";',
+          "export interface OrderRepository {",
+          "  save(id: string, status: OrderStatus, tier: PaymentTier): Promise<void>;",
+          "}",
+          "",
+        ].join("\n"),
         "utf8",
       );
       await writeFile(
@@ -1758,6 +1765,22 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
       if (summaryRecord !== undefined) {
         assert.equal(summaryRecord.stereotype, "value-object");
       }
+      assert.ok(
+        scannedClasses.some(
+          (cls) =>
+            cls.name === "OrderStatus" &&
+            cls.stereotype === "enum" &&
+            (cls.attributes ?? []).includes("+ paid"),
+        ),
+      );
+      assert.ok(
+        scannedClasses.some(
+          (cls) =>
+            cls.name === "PaymentTier" &&
+            cls.stereotype === "enum" &&
+            (cls.attributes ?? []).includes("+ vip"),
+        ),
+      );
 
       const packageRoot = path.resolve(import.meta.dirname, "..");
       const selfScanned = await repository.scanWorkspaceArchitecture(packageRoot);
@@ -1771,6 +1794,21 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
         selfRelations.some((rel) => rel.kind === "implements"),
         true,
         "Expected concrete adapters implementing behavioral ports in xim self-scan",
+      );
+      assert.equal(
+        selfClasses.some((cls) => cls.stereotype === "enum"),
+        true,
+        "Expected TypeScript union/as-const enum types in xim UML Class Diagrams",
+      );
+      assert.equal(
+        selfClasses.some(
+          (cls) =>
+            cls.name === "GitCommitGateway" ||
+            cls.name === "GitMergeGateway" ||
+            cls.name === "GitWorktreeGateway",
+        ),
+        false,
+        "Expected consolidated GitWorkflowGateway without redundant sub-interfaces",
       );
       const concreteCount = selfClasses.filter(
         (cls) => cls.stereotype !== "interface" && cls.stereotype !== "value-object",

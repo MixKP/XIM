@@ -12,11 +12,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 76 catalog/language/framework/owasp/workflow guides, and all 469 classified rules", async () => {
+  void it("loads all 8 core playbooks, 77 catalog/language/framework/owasp/workflow guides, and all 477 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 84);
+    assert.equal(allSummaries.length, 85);
     assert.ok(
       allSummaries.every((summary) => summary.tags.length > 0),
       "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
@@ -39,7 +39,7 @@ void describe("MarkdownKnowledgeRepository", () => {
     assert.ok(antiSlopSummaries.some((summary) => summary.slug === "technical-debt-management"));
 
     const principleSummaries = await repository.findSummaries({ category: "principle" });
-    assert.equal(principleSummaries.length, 8);
+    assert.equal(principleSummaries.length, 9);
 
     const architectureSummaries = await repository.findSummaries({ category: "architecture" });
     assert.equal(architectureSummaries.length, 9);
@@ -128,6 +128,11 @@ void describe("MarkdownKnowledgeRepository", () => {
         slug: "design-system-context-engine",
         expectedCount: 8,
         expectedClassification: "AI Design System & Context Engine Principle",
+      },
+      {
+        slug: "trustworthy-and-responsible-ai",
+        expectedCount: 8,
+        expectedClassification: "Trustworthy & Responsible AI Principle",
       },
       {
         slug: "oop-and-functional-principles",
@@ -510,7 +515,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 469);
+    assert.equal(totalPatternCount, 477);
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("howto"),
       "ui-components-and-howto-recipes",
@@ -695,6 +700,39 @@ void describe("MarkdownKnowledgeRepository", () => {
       knowledgeService.resolvePlaybookSlugAlias("modeling"),
       "software-design-and-modeling",
     );
+    for (const trustworthyAlias of [
+      "trustworthy-ai",
+      "responsible-ai",
+      "ai-trust",
+      "trust-score",
+      "explainability",
+      "veracity",
+      "controllability",
+      "ai-governance",
+      "ai-safety",
+      "ai-fairness",
+    ]) {
+      assert.equal(
+        knowledgeService.resolvePlaybookSlugAlias(trustworthyAlias),
+        "trustworthy-and-responsible-ai",
+      );
+    }
+    const trustworthyGuide = await repository.findBySlug("trustworthy-and-responsible-ai");
+    const trustworthyContent = trustworthyGuide?.content ?? "";
+    for (const marker of [
+      "Transparency",
+      "Explainability",
+      "Controllability",
+      "Veracity",
+      "Fairness",
+      "Privacy",
+    ]) {
+      assert.equal(
+        trustworthyContent.includes(marker),
+        true,
+        `Expected ${marker} in Trustworthy & Responsible AI playbook`,
+      );
+    }
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("dfd"), "software-design-and-modeling");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("uml"), "software-design-and-modeling");
     for (const umlClassAlias of [
@@ -1440,7 +1478,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 85);
+      assert.equal(summaries.length, 86);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });

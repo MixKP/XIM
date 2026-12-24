@@ -1650,4 +1650,23 @@ void describe("xim MCP tools", () => {
     assert.equal(classDiagramResponse.isError, undefined);
     assert.match(classDiagramResponse.content[0]?.text ?? "", /Enterprise UML Class Diagram/);
   });
+
+  void it("recommends AWS Trustworthy & Responsible AI rules across veracity, explainability, controllability, privacy, and trust scoring", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository, new ManifestProjectStackDetector());
+    const getTool = new GetKnowledgeTool(repository);
+
+    const veracityResponse = await tool.execute({
+      taskOrSmell:
+        "llm hallucination unverified ai output veracity robustness grounding schema validation",
+    });
+    assert.match(veracityResponse.content[0]?.text ?? "", /`trustworthy-and-responsible-ai`/);
+
+    const sectionsResponse = await getTool.execute({
+      slug: "trustworthy-ai",
+      sections: ["Controllability", "Explainability"],
+    });
+    assert.equal(sectionsResponse.isError, undefined);
+    assert.match(sectionsResponse.content[0]?.text ?? "", /Explainability/);
+  });
 });

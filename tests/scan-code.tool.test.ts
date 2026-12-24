@@ -740,4 +740,79 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
       await rm(tempDir, { recursive: true, force: true });
     }
   });
+
+  void it("computes Trustworthy AI score (0-100) and detects phantom empty interfaces, prompt secret/PII leaks, unverified LLM output sinks, and opaque catch errors", async () => {
+    const cleanDir = await mkdtemp(path.join(os.tmpdir(), "xim-trust-clean-"));
+    const riskyDir = await mkdtemp(path.join(os.tmpdir(), "xim-trust-risky-"));
+    try {
+      await mkdir(path.join(cleanDir, "src"), { recursive: true });
+      await writeFile(
+        path.join(cleanDir, "src", "clean-ai.ts"),
+        [
+          "export const formatSafePrompt = (topic: string): string => {",
+          "  return `Summarize engineering topic: ${topic}`;",
+          "};",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const scanner = new FilesystemCodeScanner();
+      const cleanOutcome = await scanner.scan({ rootPath: cleanDir, shouldFailOnMedium: true });
+      assert.equal(cleanOutcome.status, "completed");
+      if (cleanOutcome.status !== "completed") {
+        return;
+      }
+      assert.equal(cleanOutcome.report.summary.trustScore, 100);
+      assert.equal(cleanOutcome.report.summary.trustVerdict, "TRUSTED");
+      const cleanTool = new ScanCodeTool(scanner);
+      const cleanToolResp = await cleanTool.execute({ cwd: cleanDir });
+      assert.match(cleanToolResp.content[0]?.text ?? "", /Trustworthy AI: 100\/100 \(TRUSTED\)/);
+
+      await mkdir(path.join(riskyDir, "src"), { recursive: true });
+      await writeFile(
+        path.join(riskyDir, "src", "risky-ai.ts"),
+        [
+          "export interface BaseA { run(): void; }",
+          "export interface BaseB { stop(): void; }",
+          "export interface EmptyCompositeGateway extends BaseA, BaseB {}",
+          "export const buildPrompt = (apiKey: string, ssn: string): string => {",
+          "  const systemPrompt = `Key=${apiKey} SSN=${ssn}`;",
+          "  return systemPrompt;",
+          "};",
+          "export const runAgent = (execSync: (cmd: string) => void, llmOutput: string): void => {",
+          "  execSync(llmOutput);",
+          "};",
+          "export const askModel = (fn: () => string): string => {",
+          "  try {",
+          "    return fn();",
+          "  } catch (err) {",
+          '    return "Something went wrong";',
+          "  }",
+          "};",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const riskyOutcome = await scanner.scan({ rootPath: riskyDir, shouldFailOnMedium: true });
+      assert.equal(riskyOutcome.status, "completed");
+      if (riskyOutcome.status !== "completed") {
+        return;
+      }
+      const ruleIds = new Set(riskyOutcome.report.findings.map((finding) => finding.ruleId));
+      assert.equal(ruleIds.has("trustworthy-ai-phantom-empty-interface"), true);
+      assert.equal(ruleIds.has("trustworthy-ai-prompt-secret-or-pii-leak"), true);
+      assert.equal(ruleIds.has("trustworthy-ai-unverified-model-output-sink"), true);
+      assert.equal(ruleIds.has("trustworthy-ai-opaque-error-swallow"), true);
+      assert.ok(riskyOutcome.report.summary.trustScore < 65);
+      assert.equal(riskyOutcome.report.summary.trustVerdict, "UNTRUSTED");
+
+      const riskyToolResp = await cleanTool.execute({ cwd: riskyDir });
+      assert.match(riskyToolResp.content[0]?.text ?? "", /Trustworthy AI: \d+\/100 \(UNTRUSTED\)/);
+    } finally {
+      await rm(cleanDir, { recursive: true, force: true });
+      await rm(riskyDir, { recursive: true, force: true });
+    }
+  });
 });

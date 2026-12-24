@@ -42,12 +42,8 @@ export type {
   SemverImpact,
 } from "./domain/model/git-commit.js";
 export type {
-  GitCommitGateway,
-  GitCommitGatewayFactory,
-  GitMergeGateway,
   GitWorkflowGateway,
   GitWorkflowGatewayFactory,
-  GitWorktreeGateway,
 } from "./domain/repository/git-workflow-gateway.js";
 export { knowledgeService } from "./domain/class/knowledge/knowledge-service.js";
 export { KNOWLEDGE_CATEGORIES } from "./domain/model/knowledge.js";
@@ -156,6 +152,7 @@ export type {
   ScanIssueSeverity,
   ScannableFile,
   SonarRating,
+  TrustworthyAiVerdict,
 } from "./domain/model/code-scan.js";
 export { markdownRuleService } from "./domain/class/knowledge/markdown-rule-service.js";
 export { DEFAULT_MARKDOWN_LINT_CONFIG } from "./domain/model/markdown-lint-config.js";

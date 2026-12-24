@@ -1,7 +1,7 @@
 import { COMMIT_TYPES } from "../../../domain/model/git-commit.js";
 import { diagnosticErrorService } from "../../../domain/class/foundation/diagnostic-error-service.js";
 import { gitCommitService } from "../../../domain/class/git/git-commit-service.js";
-import type { GitCommitGatewayFactory } from "../../../domain/repository/git-workflow-gateway.js";
+import type { GitWorkflowGatewayFactory } from "../../../domain/repository/git-workflow-gateway.js";
 import type { ConfigLoader } from "../../../domain/repository/config-loader.js";
 import type { CliCommand } from "../../interface/cli-command.js";
 import { CommitOptions } from "../options/commit-options.js";
@@ -33,9 +33,9 @@ export class CommitCommand implements CliCommand {
   ] as const;
 
   private readonly configLoader: ConfigLoader;
-  private readonly createGitGateway: GitCommitGatewayFactory;
+  private readonly createGitGateway: GitWorkflowGatewayFactory;
 
-  public constructor(configLoader: ConfigLoader, createGitGateway: GitCommitGatewayFactory) {
+  public constructor(configLoader: ConfigLoader, createGitGateway: GitWorkflowGatewayFactory) {
     this.configLoader = configLoader;
     this.createGitGateway = createGitGateway;
   }

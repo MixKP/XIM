@@ -476,6 +476,12 @@ const scanSingleSourceFile = (
   content: string,
   rel: string,
 ): readonly ScannedUmlClassCandidate[] => {
+  if (/\.(?:ts|tsx)$/i.test(filePath)) {
+    return [
+      ...scanBraceSourceFile(content, rel),
+      ...umlPolyglotScannerService.scanTypeScriptUnionEnums(content, rel),
+    ];
+  }
   if (BRACE_OOP_FILE_PATTERN.test(filePath)) {
     return scanBraceSourceFile(content, rel);
   }
