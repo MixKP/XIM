@@ -691,7 +691,7 @@ void describe("Architectural & role-folder conformance (Hexagonal + model/reposi
       knowledge: new Set(["foundation"]),
       workspace: new Set(["foundation"]),
       git: new Set(["foundation", "knowledge"]),
-      scan: new Set(["foundation", "git"]),
+      scan: new Set(["foundation", "git", "architecture"]),
     };
     const siblingImportPattern = /from\s+["']\.\.\/([a-z]+)\//g;
 

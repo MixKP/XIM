@@ -8,6 +8,7 @@ import type {
   ScannableFile,
   SonarRating,
 } from "../../model/code-scan.js";
+import { umlEdgeOverlapAuditService } from "../architecture/uml-edge-overlap-audit-service.js";
 import { owaspRuleService } from "./owasp-rule-service.js";
 import { sonarSmellService } from "./sonar-smell-service.js";
 import { trustworthyAiRuleService } from "./trustworthy-ai-rule-service.js";
@@ -121,6 +122,13 @@ class CodeScanReportService {
       const normalizedPath = file.relativePath.replace(/\\/g, "/");
       const isTestFile = TEST_FILE_PATTERN.test(normalizedPath);
       totalLinesOfCode += file.content.length === 0 ? 0 : file.content.split(/\r?\n/).length;
+
+      if (normalizedPath.toLowerCase().endsWith(".drawio")) {
+        rawFindings.push(
+          ...umlEdgeOverlapAuditService.auditDrawioXmlUmlEdges(normalizedPath, file.content),
+        );
+        continue;
+      }
 
       rawFindings.push(...owaspRuleService.analyzeFile(normalizedPath, file.content));
       rawFindings.push(...sonarSmellService.analyzeFile(normalizedPath, file.content, isTestFile));

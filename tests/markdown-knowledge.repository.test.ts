@@ -12,7 +12,7 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 77 catalog/language/framework/owasp/workflow guides, and all 477 classified rules", async () => {
+  void it("loads all 8 core playbooks, 77 catalog/language/framework/owasp/workflow guides, and all 478 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
@@ -331,7 +331,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       },
       {
         slug: "software-design-and-modeling",
-        expectedCount: 8,
+        expectedCount: 9,
         expectedClassification: "Software Design & Modeling",
       },
       {
@@ -515,7 +515,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 477);
+    assert.equal(totalPatternCount, 478);
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("howto"),
       "ui-components-and-howto-recipes",

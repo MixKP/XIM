@@ -8,6 +8,7 @@ import { ManifestProjectStackDetector } from "../src/adapters/class/knowledge/ma
 import { MarkdownKnowledgeRepository } from "../src/adapters/repository/markdown-knowledge-repository.js";
 import { ScanCommand } from "../src/cli/class/commands/scan-command.js";
 import { ScanOptions } from "../src/cli/class/options/scan-options.js";
+import { drawioXmlRendererService } from "../src/domain/class/architecture/drawio-xml-renderer-service.js";
 import { RecommendPatternTool } from "../src/mcp/class/tools/recommend-pattern-tool.js";
 import { ScanCodeTool } from "../src/mcp/class/tools/scan-code-tool.js";
 
@@ -813,6 +814,108 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
     } finally {
       await rm(cleanDir, { recursive: true, force: true });
       await rm(riskyDir, { recursive: true, force: true });
+    }
+  });
+
+  void it("detects overlapping and crossing UML connector edges in .drawio files via uml-overlapping-edges while passing clean orthogonal UML diagrams", async () => {
+    const badDir = await mkdtemp(path.join(os.tmpdir(), "xim-uml-overlap-bad-"));
+    const cleanDir = await mkdtemp(path.join(os.tmpdir(), "xim-uml-overlap-clean-"));
+    try {
+      await mkdir(path.join(badDir, "docs"), { recursive: true });
+      const badDrawioXml = [
+        '<mxfile host="xim" modified="2026-01-01T00:00:00.000Z" agent="xim" version="24.0.0">',
+        '  <diagram id="uml-bad" name="UML Class: Bad">',
+        '    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" page="1" pageScale="1" pageWidth="960" pageHeight="600">',
+        "      <root>",
+        '        <mxCell id="0" />',
+        '        <mxCell id="1" parent="0" />',
+        '        <mxCell id="cls-a" value="Alpha" style="swimlane;fillColor=#FDE68A;ximUml=class;" vertex="1" parent="1"><mxGeometry x="20" y="70" width="80" height="60" as="geometry" /></mxCell>',
+        '        <mxCell id="cls-b" value="Beta" style="swimlane;fillColor=#BAE6FD;ximUml=class;" vertex="1" parent="1"><mxGeometry x="400" y="70" width="80" height="60" as="geometry" /></mxCell>',
+        '        <mxCell id="cls-c" value="Gamma" style="swimlane;fillColor=#A7F3D0;ximUml=class;" vertex="1" parent="1"><mxGeometry x="210" y="0" width="80" height="40" as="geometry" /></mxCell>',
+        '        <mxCell id="cls-d" value="Delta" style="swimlane;fillColor=#DDD6FE;ximUml=class;" vertex="1" parent="1"><mxGeometry x="210" y="220" width="80" height="40" as="geometry" /></mxCell>',
+        '        <mxCell id="edge-cross-h" value="" style="edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="cls-a" target="cls-b"><mxGeometry relative="1" as="geometry" /></mxCell>',
+        '        <mxCell id="edge-cross-v" value="" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="cls-c" target="cls-d"><mxGeometry relative="1" as="geometry" /></mxCell>',
+        '        <mxCell id="edge-col-1" value="" style="edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="cls-a" target="cls-b"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="100" y="260" /><mxPoint x="360" y="260" /></Array></mxGeometry></mxCell>',
+        '        <mxCell id="edge-col-2" value="" style="edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="cls-a" target="cls-b"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="180" y="260" /><mxPoint x="420" y="260" /></Array></mxGeometry></mxCell>',
+        "      </root>",
+        "    </mxGraphModel>",
+        "  </diagram>",
+        "</mxfile>",
+        "",
+      ].join("\n");
+      await writeFile(path.join(badDir, "docs", "architecture.drawio"), badDrawioXml, "utf8");
+
+      const scanner = new FilesystemCodeScanner();
+      const badOutcome = await scanner.scan({ rootPath: badDir, shouldFailOnMedium: true });
+      assert.equal(badOutcome.status, "completed");
+      if (badOutcome.status !== "completed") {
+        return;
+      }
+      assert.equal(badOutcome.report.summary.qualityGate, "FAILED");
+      assert.ok(badOutcome.report.summary.architectureCount >= 2);
+      assert.ok(badOutcome.report.summary.trustScore < 100);
+      assert.equal(
+        badOutcome.report.findings.every(
+          (finding) =>
+            finding.ruleId === "uml-overlapping-edges" &&
+            finding.category === "architecture" &&
+            finding.severity === "medium",
+        ),
+        true,
+        "Expected only uml-overlapping-edges architecture findings on .drawio XML without false-positive UI/code smells",
+      );
+
+      await mkdir(path.join(cleanDir, "docs"), { recursive: true });
+      const cleanDrawioXml = drawioXmlRendererService.renderDrawioXml({
+        title: "Clean UML Workspace",
+        layers: [{ id: "domain", label: "Domain", kind: "domain" }],
+        nodes: [{ id: "core", label: "Order Core", layerId: "domain", kind: "domain" }],
+        edges: [],
+        umlPages: [
+          {
+            diagramKind: "uml-class",
+            id: "clean-uml",
+            title: "UML Class: Clean",
+            classes: [
+              {
+                id: "repo",
+                name: "OrderRepository",
+                stereotype: "interface",
+                methods: ["+ save(id: string): Promise<void>"],
+              },
+              {
+                id: "pg-repo",
+                name: "PostgresOrderRepository",
+                stereotype: "class",
+                methods: ["+ save(id: string): Promise<void>"],
+              },
+              {
+                id: "svc",
+                name: "OrderService",
+                stereotype: "service",
+                methods: ["+ create(): Promise<void>"],
+              },
+            ],
+            relations: [
+              { from: "pg-repo", to: "repo", kind: "implements" },
+              { from: "svc", to: "repo", kind: "dependency" },
+            ],
+          },
+        ],
+      });
+      await writeFile(path.join(cleanDir, "docs", "architecture.drawio"), cleanDrawioXml, "utf8");
+
+      const cleanOutcome = await scanner.scan({ rootPath: cleanDir, shouldFailOnMedium: true });
+      assert.equal(cleanOutcome.status, "completed");
+      if (cleanOutcome.status !== "completed") {
+        return;
+      }
+      assert.equal(cleanOutcome.report.summary.qualityGate, "PASSED");
+      assert.equal(cleanOutcome.report.findings.length, 0);
+      assert.equal(cleanOutcome.report.summary.trustScore, 100);
+    } finally {
+      await rm(badDir, { recursive: true, force: true });
+      await rm(cleanDir, { recursive: true, force: true });
     }
   });
 });

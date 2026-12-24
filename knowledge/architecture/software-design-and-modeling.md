@@ -123,6 +123,16 @@ patterns:
       ]
     whenToUse: "Match diagram direction to lifecycle phase: use **Forward Engineering** (lightweight Draw.io / Mermaid / whiteboard sketches of the **Core Engine** only) before coding to spot Circular Dependencies, God Classes, and excessive Coupling early; use **Automated Reverse Engineering** (`xim arch import`, IDE UML generators, AST/lexer scanners) on fast-moving or legacy codebases to generate always-accurate, focused sub-domain Class Diagrams for onboarding and compliance audits."
     stopRule: "Never mandate manually maintained project-wide Class Diagrams as static documentation gates that rot immediately after the next sprint."
+  - patternName: "Non-Overlapping & Non-Crossing UML Orthogonal Connector Layout"
+    classification: Software Design & Modeling
+    problemSignals:
+      [
+        "uml diagram arrows overlapping colinearly or crossing over each other",
+        "tangled orthogonal connectors sharing the same port or alley track in draw.io",
+        "unreadable class use-case or state diagram spaghetti lines",
+      ]
+    whenToUse: "Route every UML Class, Use Case, State, and Sequence connector on dedicated non-overlapping orthogonal tracks: spread multi-edge box ports across distinct face fractions, route same-column vertical bypasses through outer margin alleys rather than cutting across inner inter-column alleys, order alley/corridor tracks monotonically so horizontal entry/exit stubs never pierce sibling vertical trunks, and enforce zero colinear or crossing UML segments via 'xim scan --strict' ('uml-overlapping-edges')."
+    stopRule: "Never stack multiple UML relationships on identical exit/entry coordinates or let two orthogonal UML connectors share a colinear track segment where an engineer cannot tell which source connects to which target."
 ---
 
 # Software Design Process, FOD vs OOD, DFD, UML Modeling & UI/CLI Golden Rules
@@ -233,3 +243,11 @@ Modern engineering teams rarely draw manual project-wide Class Diagrams that imm
 - **Enterprise Anti-Clutter Iron Rules:**
   1. **Strip Boilerplate:** Omit getters/setters, trivial constructors, pass-through JSON DTOs, and generic helpers.
   2. **Focus on Relationships Over Boxes:** Emphasize **Dependency**, **Composition vs. Aggregation** ownership, and **Interface boundaries** to evaluate blast radius before modifying a class.
+
+### 5. Non-Overlapping Orthogonal Connector Rule
+
+Every UML Class, Use Case, State, and Sequence diagram must keep relationship connectors visually separable with **zero colinear overlapping segments and zero interior line crossings**:
+
+1. **Distinct Port Fractions:** Spread multiple connections entering or leaving the same box face across distinct `exitX`/`exitY`/`entryX`/`entryY` fractions, and offset upper-row `bottom` ports from lower-row `top` ports so vertical stubs never coincide.
+2. **Outer-Alley Same-Column Bypasses:** Route vertical same-column connections along the nearest outer margin alley rather than cutting across inner inter-column alleys used by horizontal step connectors.
+3. **Monotonic Alley & Corridor Track Ordering:** Assign dedicated tracks in each alley and horizontal corridor so entry/exit stubs never pierce sibling vertical trunks—enforced automatically by `xim scan --strict` (`uml-overlapping-edges`) and `xim arch show`.

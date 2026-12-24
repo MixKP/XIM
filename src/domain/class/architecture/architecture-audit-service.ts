@@ -5,6 +5,7 @@ import type {
   ArchitectureNodeKind,
   ArchitectureNodeSpec,
 } from "../../model/architecture-diagram.js";
+import { umlEdgeOverlapAuditService } from "./uml-edge-overlap-audit-service.js";
 import { umlMermaidService } from "./uml-mermaid-service.js";
 
 const OUTER_LAYER_KINDS: ReadonlySet<ArchitectureNodeKind> = new Set([
@@ -284,8 +285,20 @@ class ArchitectureAuditService {
   public formatArchitectureSummary(
     spec: ArchitectureDiagramSpec,
     diagramFilePath?: string,
+    rawXml?: string,
   ): string {
-    const warnings = this.auditArchitectureBoundaries(spec);
+    const umlOverlapWarnings: readonly ArchitectureBoundaryWarning[] =
+      rawXml !== undefined
+        ? umlEdgeOverlapAuditService
+            .auditDrawioXmlUmlEdges(diagramFilePath ?? "architecture.drawio", rawXml)
+            .map((finding) => ({
+              severity: "warning" as const,
+              fromLabel: "UML Diagram",
+              toLabel: "Connector",
+              message: finding.message,
+            }))
+        : [];
+    const warnings = [...this.auditArchitectureBoundaries(spec), ...umlOverlapWarnings];
     const nodeMap = new Map(spec.nodes.map((node) => [node.id, node]));
     const lines: string[] = [`# Architecture: ${spec.title}`];
 

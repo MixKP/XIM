@@ -123,7 +123,7 @@ export class ArchCommand implements CliCommand {
         }
         const parsed = drawioXmlParserService.parseDrawioXml(rawXml);
         process.stdout.write(
-          `${architectureAuditService.formatArchitectureSummary(parsed, diagramFilePath)}\n`,
+          `${architectureAuditService.formatArchitectureSummary(parsed, diagramFilePath, rawXml)}\n`,
         );
         return 0;
       }
@@ -161,7 +161,7 @@ export class ArchCommand implements CliCommand {
       if (finalXml !== null) {
         const parsed = drawioXmlParserService.parseDrawioXml(finalXml);
         process.stdout.write(
-          `\n${architectureAuditService.formatArchitectureSummary(parsed, diagramFilePath)}\n`,
+          `\n${architectureAuditService.formatArchitectureSummary(parsed, diagramFilePath, finalXml)}\n`,
         );
       }
 

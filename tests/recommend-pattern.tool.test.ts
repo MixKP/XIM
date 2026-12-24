@@ -1643,6 +1643,15 @@ void describe("xim MCP tools", () => {
       /## Forward Core-Engine Sketching vs Automated Reverse-Engineered Class Diagrams \[Software Design & Modeling\]/,
     );
 
+    const nonOverlapResponse = await tool.execute({
+      taskOrSmell:
+        "uml diagram arrows overlapping colinearly or crossing over each other orthogonal connectors",
+    });
+    assert.match(
+      nonOverlapResponse.content[0]?.text ?? "",
+      /## Non-Overlapping & Non-Crossing UML Orthogonal Connector Layout \[Software Design & Modeling\]/,
+    );
+
     const classDiagramResponse = await getTool.execute({
       slug: "class-diagram",
       sections: ["Class Diagram"],

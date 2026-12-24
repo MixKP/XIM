@@ -12,20 +12,11 @@ import type {
   PositionedBoxRect,
   RoutedGridEdge,
 } from "../../model/diagram-layout.js";
+import { orthogonalTrackOrderService } from "./orthogonal-track-order-service.js";
 import { umlClassLayoutService } from "./uml-class-layout-service.js";
 
 type BoxFace = "top" | "bottom" | "left" | "right";
 
-interface PortLeadEntry {
-  readonly edgeId: string;
-  readonly isSource: boolean;
-  readonly sortKey: number;
-}
-
-const PORT_MIN_FRACTION = 0.18;
-const PORT_SPAN_FRACTION = 0.64;
-const HORIZONTAL_MIN_FRACTION = 0.35;
-const HORIZONTAL_SPAN_FRACTION = 0.3;
 const TRACK_EDGE_INSET = 10;
 const ROW_BYPASS_STEP = 8;
 
@@ -63,6 +54,14 @@ const pickBestAlleyIndex = (
   maxCols: number,
   alleyTrackCounts: readonly number[],
 ): number => {
+  if (srcCol === tgtCol) {
+    if (srcCol === 0) {
+      return 0;
+    }
+    if (srcCol === maxCols - 1) {
+      return maxCols;
+    }
+  }
   const ideal = (srcCol + tgtCol + 1) / 2;
   let bestAlley = Math.min(maxCols, Math.max(0, Math.round(ideal)));
   let bestScore = Number.POSITIVE_INFINITY;
@@ -304,44 +303,6 @@ const computeAlleyTrackX = (
   return computeTrackPosition(alley.leftX, alley.rightX, edge.alleyTrackIndex, count);
 };
 
-const registerFaceLead = (
-  faceGroups: Map<string, PortLeadEntry[]>,
-  nodeId: string,
-  face: BoxFace,
-  entry: PortLeadEntry,
-): void => {
-  const key = `${nodeId}:${face}`;
-  let bucket = faceGroups.get(key);
-  if (bucket === undefined) {
-    bucket = [];
-    faceGroups.set(key, bucket);
-  }
-  bucket.push(entry);
-};
-
-const assignSpreadFractions = (
-  faceGroups: ReadonlyMap<string, PortLeadEntry[]>,
-): ReadonlyMap<string, number> => {
-  const fractions = new Map<string, number>();
-  for (const [groupKey, leads] of faceGroups.entries()) {
-    const isHorizontalFace = groupKey.endsWith(":left") || groupKey.endsWith(":right");
-    const minFrac = isHorizontalFace ? HORIZONTAL_MIN_FRACTION : PORT_MIN_FRACTION;
-    const spanFrac = isHorizontalFace ? HORIZONTAL_SPAN_FRACTION : PORT_SPAN_FRACTION;
-    leads.sort((a, b) => a.sortKey - b.sortKey);
-    const total = leads.length;
-    for (let idx = 0; idx < total; idx += 1) {
-      const lead = leads[idx];
-      if (lead === undefined) {
-        continue;
-      }
-      const frac = total === 1 ? 0.5 : round4(minFrac + (idx / (total - 1)) * spanFrac);
-      const leadKey = `${lead.edgeId}:${lead.isSource ? "src" : "tgt"}`;
-      fractions.set(leadKey, frac);
-    }
-  }
-  return fractions;
-};
-
 const buildDirectHorizontalRoute = (
   edge: PlannedGridEdge,
   src: PositionedBoxRect,
@@ -499,62 +460,16 @@ const buildSingleRoutedEdge = (
   };
 };
 
-const resolveLeadSortKey = (
-  isSideEdge: boolean,
-  isAlley: boolean,
-  alleyX: number,
-  otherCenterX: number,
-  otherCenterY: number,
-): number => {
-  if (isSideEdge) {
-    return otherCenterY;
-  }
-  return isAlley ? alleyX : otherCenterX;
-};
-
-const routeGridEdges = (
+const buildRoutedEdgesForPlan = (
   plan: GridRoutingPlan,
   geometry: GridGeometryContext,
 ): readonly RoutedGridEdge[] => {
-  const faceGroups = new Map<string, PortLeadEntry[]>();
-
-  for (const edge of plan.plannedEdges) {
-    const src = geometry.boxesById.get(edge.from);
-    const tgt = geometry.boxesById.get(edge.to);
-    if (src === undefined || tgt === undefined) {
-      continue;
-    }
-    const { exitFace, entryFace } = resolveEdgeFaces(edge);
-    const isSideEdge =
-      edge.routeKind === "direct-horizontal" || edge.routeKind === "adjacent-column-step";
-    const isAlley = edge.routeKind === "alley-manhattan";
-    const alleyX = isAlley ? computeAlleyTrackX(edge, plan, geometry) : tgt.x + tgt.width / 2;
-
-    registerFaceLead(faceGroups, edge.from, exitFace, {
-      edgeId: edge.id,
-      isSource: true,
-      sortKey: resolveLeadSortKey(
-        isSideEdge,
-        isAlley,
-        alleyX,
-        tgt.x + tgt.width / 2,
-        tgt.y + tgt.height / 2,
-      ),
-    });
-    registerFaceLead(faceGroups, edge.to, entryFace, {
-      edgeId: edge.id,
-      isSource: false,
-      sortKey: resolveLeadSortKey(
-        isSideEdge,
-        isAlley,
-        alleyX,
-        src.x + src.width / 2,
-        src.y + src.height / 2,
-      ),
-    });
-  }
-
-  const fractions = assignSpreadFractions(faceGroups);
+  const fractions = orthogonalTrackOrderService.computePortLeadFractions(
+    plan,
+    geometry,
+    resolveEdgeFaces,
+    computeAlleyTrackX,
+  );
   const routed: RoutedGridEdge[] = [];
   for (const edge of plan.plannedEdges) {
     const built = buildSingleRoutedEdge(edge, plan, geometry, fractions);
@@ -563,6 +478,15 @@ const routeGridEdges = (
     }
   }
   return routed;
+};
+
+const routeGridEdges = (
+  plan: GridRoutingPlan,
+  geometry: GridGeometryContext,
+): readonly RoutedGridEdge[] => {
+  return orthogonalTrackOrderService.optimizeAndRouteEdges(plan, geometry, (candidateEdges) =>
+    buildRoutedEdgesForPlan({ ...plan, plannedEdges: candidateEdges }, geometry),
+  );
 };
 
 const buildPortStyleSuffix = (edge: RoutedGridEdge): string => {

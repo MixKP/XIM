@@ -9,7 +9,6 @@ import type {
 } from "../../model/diagram-layout.js";
 import {
   UML_CLASS_LIBRARY_SAMPLES,
-  UML_DEFAULT_USE_CASE_EDGE_PORTS,
   UML_RELATION_STYLE_LOOKUP,
   UML_SEQUENCE_MSG_STYLE_LOOKUP,
   UML_SIMPLE_LIBRARY_SPECS,
@@ -19,7 +18,6 @@ import {
   UML_STARTER_USE_CASE_TEMPLATE,
   UML_STATE_NODE_STYLE_LOOKUP,
   UML_STEREOTYPE_PALETTE,
-  UML_USE_CASE_EDGE_PORTS,
   type UmlClassDiagramPageSpec,
   type UmlClassNodeSpec,
   type UmlClassRelationSpec,
@@ -28,9 +26,8 @@ import {
   type UmlDiagramPageSpec,
   type UmlSequenceDiagramPageSpec,
   type UmlStateDiagramPageSpec,
-  type UmlUseCaseDiagramPageSpec,
-  type UmlUseCaseLinkKind,
 } from "../../model/uml-diagram.js";
+import { drawioUmlUseCaseRendererService } from "./drawio-uml-use-case-renderer-service.js";
 import { orthogonalEdgeRouterService } from "./orthogonal-edge-router-service.js";
 import { umlClassLayoutService } from "./uml-class-layout-service.js";
 import { xmlTextService } from "../foundation/xml-text-service.js";
@@ -328,109 +325,6 @@ const renderUmlSequencePage = (page: UmlSequenceDiagramPageSpec, tabIndex: numbe
   );
 };
 
-const renderUseCaseLinkStyle = (
-  kind: UmlUseCaseLinkKind,
-  fromSide: "left" | "right" | "inside",
-  toSide: "left" | "right" | "inside",
-): string => {
-  const base =
-    kind === "include"
-      ? `${UML_RELATION_STYLE_LOOKUP.include}ximRel=include;`
-      : kind === "extend"
-        ? `${UML_RELATION_STYLE_LOOKUP.extend}ximRel=extend;`
-        : "edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#475569;strokeWidth=1.4;endArrow=none;labelBackgroundColor=#FFFFFF;ximRel=association;";
-  const portSuffix =
-    UML_USE_CASE_EDGE_PORTS[`${fromSide}->${toSide}`] ?? UML_DEFAULT_USE_CASE_EDGE_PORTS;
-  return `${base}${portSuffix}`;
-};
-
-const renderUmlUseCasePage = (page: UmlUseCaseDiagramPageSpec, tabIndex: number): string => {
-  const lines: string[] = [];
-  const idMap = new Map<string, string>();
-  const sideMap = new Map<string, "left" | "right" | "inside">();
-  const ucRows = Math.max(1, Math.ceil(page.useCases.length / 2));
-  const boundaryHeight = Math.max(280, 60 + ucRows * 104 + 34);
-
-  lines.push(
-    `        <mxCell id="uml-sys-boundary" value="${xmlTextService.escapeXml(page.systemName)}" style="swimlane;startSize=34;rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F1F5F9;swimlaneFillColor=#F8FAFC;strokeColor=#334155;strokeWidth=1.5;fontColor=#0F172A;fontStyle=1;fontSize=13;ximUml=system-boundary;" vertex="1" parent="1">`,
-    `          <mxGeometry x="210" y="40" width="540" height="${boundaryHeight}" as="geometry" />`,
-    "        </mxCell>",
-  );
-
-  let leftCount = 0;
-  let rightCount = 0;
-  for (const actor of page.actors) {
-    const isRight = actor.side === "right";
-    const x = isRight ? 830 : 80;
-    const y = 84 + (isRight ? rightCount : leftCount) * 124;
-    if (isRight) {
-      rightCount += 1;
-    } else {
-      leftCount += 1;
-    }
-    const cellId = toSafeId("uml-actor", actor.id);
-    idMap.set(actor.id, cellId);
-    const side = isRight ? "right" : "left";
-    sideMap.set(actor.id, side);
-    const fill = isRight ? "#FEF3C7" : "#EFF6FF";
-    const stroke = isRight ? "#92400E" : "#1E3A8A";
-    lines.push(
-      `        <mxCell id="${xmlTextService.escapeXml(cellId)}" value="${xmlTextService.escapeXml(actor.label)}" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=${fill};strokeColor=${stroke};fontColor=#0F172A;fontSize=12;ximUml=actor;ximSide=${side};" vertex="1" parent="1">`,
-      `          <mxGeometry x="${x}" y="${y}" width="40" height="72" as="geometry" />`,
-      "        </mxCell>",
-    );
-  }
-
-  for (let index = 0; index < page.useCases.length; index += 1) {
-    const uc = page.useCases[index];
-    if (uc === undefined) {
-      continue;
-    }
-    const cellId = toSafeId("uml-uc", uc.id);
-    idMap.set(uc.id, cellId);
-    sideMap.set(uc.id, "inside");
-    lines.push(
-      `        <mxCell id="${xmlTextService.escapeXml(cellId)}" value="${xmlTextService.escapeXml(uc.label)}" style="ellipse;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=1.5;fontColor=#1E3A8A;fontSize=12;ximUml=use-case;" vertex="1" parent="uml-sys-boundary">`,
-      `          <mxGeometry x="${40 + (index % 2) * 256}" y="${60 + Math.floor(index / 2) * 104}" width="204" height="64" as="geometry" />`,
-      "        </mxCell>",
-    );
-  }
-
-  const links = page.links ?? [];
-  for (let index = 0; index < links.length; index += 1) {
-    const link = links[index];
-    if (link === undefined) {
-      continue;
-    }
-    const sourceId = idMap.get(link.from);
-    const targetId = idMap.get(link.to);
-    if (sourceId === undefined || targetId === undefined) {
-      continue;
-    }
-    const kind = link.kind ?? "association";
-    const fallback = kind === "include" ? "<<include>>" : kind === "extend" ? "<<extend>>" : "";
-    const labelText = link.label !== undefined ? link.label.trim() : fallback;
-    const style = renderUseCaseLinkStyle(
-      kind,
-      sideMap.get(link.from) ?? "inside",
-      sideMap.get(link.to) ?? "inside",
-    );
-    lines.push(
-      `        <mxCell id="uml-uc-link-${index + 1}" value="${xmlTextService.escapeXml(labelText)}" style="${style}" edge="1" parent="1" source="${xmlTextService.escapeXml(sourceId)}" target="${xmlTextService.escapeXml(targetId)}">`,
-      '          <mxGeometry relative="1" as="geometry" />',
-      "        </mxCell>",
-    );
-  }
-
-  return wrapDiagramTag(
-    toSafeId(`xim-uml-uc-${tabIndex}`, page.id),
-    page.title,
-    980,
-    Math.max(520, 100 + boundaryHeight),
-    lines,
-  );
-};
-
 const renderUmlStatePage = (page: UmlStateDiagramPageSpec, tabIndex: number): string => {
   const totalRows = Math.max(1, Math.ceil(page.states.length / STATE_COLS));
   const placements: GridNodePlacement[] = page.states.map((state, index) => {
@@ -620,7 +514,7 @@ class DrawioUmlRendererService {
       return renderUmlSequencePage(page, tabIndex);
     }
     if (page.diagramKind === "uml-use-case") {
-      return renderUmlUseCasePage(page, tabIndex);
+      return drawioUmlUseCaseRendererService.renderUmlUseCasePage(page, tabIndex);
     }
     return renderUmlStatePage(page, tabIndex);
   }

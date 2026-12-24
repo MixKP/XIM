@@ -100,7 +100,11 @@ export class ReadArchitectureTool implements McpTool {
         content: [
           {
             type: "text",
-            text: architectureAuditService.formatArchitectureSummary(parsed, diagramFilePath),
+            text: architectureAuditService.formatArchitectureSummary(
+              parsed,
+              diagramFilePath,
+              rawXml,
+            ),
           },
         ],
       };

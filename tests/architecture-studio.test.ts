@@ -14,6 +14,7 @@ import { architectureAuditService } from "../src/domain/class/architecture/archi
 import type { ArchitectureDiagramSpec } from "../src/domain/model/architecture-diagram.js";
 import { drawioXmlParserService } from "../src/domain/class/architecture/drawio-xml-parser-service.js";
 import { drawioXmlRendererService } from "../src/domain/class/architecture/drawio-xml-renderer-service.js";
+import { umlEdgeOverlapAuditService } from "../src/domain/class/architecture/uml-edge-overlap-audit-service.js";
 import { DesignArchitectureTool } from "../src/mcp/class/tools/design-architecture-tool.js";
 import { ReadArchitectureTool } from "../src/mcp/class/tools/read-architecture-tool.js";
 
@@ -858,6 +859,10 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
     assert.match(xml, /shape=startState/);
     assert.match(xml, /shape=endState/);
     assert.equal(xml.includes("image=data:image/svg+xml;base64"), false);
+    assert.deepEqual(
+      umlEdgeOverlapAuditService.auditDrawioXmlUmlEdges("docs/architecture.drawio", xml),
+      [],
+    );
 
     const parsed = drawioXmlParserService.parseDrawioXml(xml);
     assert.equal(parsed.title, "Steakhouse Platform");
@@ -1821,6 +1826,12 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
         selfClasses.some((cls) => cls.name === "AlleyBounds" || cls.name === "CorridorBounds"),
         false,
         "Expected internal layout data shapes to not hijack xim UML Class Diagrams",
+      );
+      const selfXml = drawioXmlRendererService.renderDrawioXml(selfScanned);
+      assert.deepEqual(
+        umlEdgeOverlapAuditService.auditDrawioXmlUmlEdges("docs/architecture.drawio", selfXml),
+        [],
+        "Expected zero overlapping or crossing UML connector lines across xim self-scanned UML tabs",
       );
     } finally {
       await rm(tempWorkspace, { recursive: true, force: true });
