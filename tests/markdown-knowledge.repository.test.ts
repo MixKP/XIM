@@ -12,7 +12,7 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 76 catalog/language/framework/owasp/workflow guides, and all 466 classified rules", async () => {
+  void it("loads all 8 core playbooks, 76 catalog/language/framework/owasp/workflow guides, and all 469 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
@@ -326,7 +326,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       },
       {
         slug: "software-design-and-modeling",
-        expectedCount: 5,
+        expectedCount: 8,
         expectedClassification: "Software Design & Modeling",
       },
       {
@@ -510,7 +510,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 466);
+    assert.equal(totalPatternCount, 469);
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("howto"),
       "ui-components-and-howto-recipes",
@@ -697,6 +697,36 @@ void describe("MarkdownKnowledgeRepository", () => {
     );
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("dfd"), "software-design-and-modeling");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("uml"), "software-design-and-modeling");
+    for (const umlClassAlias of [
+      "class-diagram",
+      "class-diagrams",
+      "uml-class",
+      "erd",
+      "er-diagram",
+      "domain-model",
+      "reverse-uml",
+    ]) {
+      assert.equal(
+        knowledgeService.resolvePlaybookSlugAlias(umlClassAlias),
+        "software-design-and-modeling",
+      );
+    }
+    const designGuide = await repository.findBySlug("software-design-and-modeling");
+    const designContent = designGuide?.content ?? "";
+    for (const marker of [
+      "Conceptual",
+      "Specification",
+      "ER Diagram",
+      "Forward Engineering",
+      "Reverse Engineering",
+      "Composition",
+    ]) {
+      assert.equal(
+        designContent.includes(marker),
+        true,
+        `Expected ${marker} in Software Design & Modeling playbook`,
+      );
+    }
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("mvc"), "mvc-and-presentation-patterns");
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("mvp"), "mvc-and-presentation-patterns");
     assert.equal(

@@ -1458,4 +1458,194 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
       await rm(tempWorkspace, { recursive: true, force: true });
     }
   });
+
+  void it("applies enterprise UML Class Diagram pragmatism: Go struct composition/implicit interfaces, boilerplate stripping, return-type literal safety, and presentation template capping", async () => {
+    const tsWorkspace = await mkdtemp(path.join(os.tmpdir(), "xim-uml-enterprise-ts-"));
+    const goWorkspace = await mkdtemp(path.join(os.tmpdir(), "xim-uml-enterprise-go-"));
+    try {
+      await mkdir(path.join(tsWorkspace, "src", "domain"), { recursive: true });
+      await mkdir(path.join(tsWorkspace, "src", "adapters"), { recursive: true });
+      await mkdir(path.join(tsWorkspace, "src", "presentation"), { recursive: true });
+      await writeFile(
+        path.join(tsWorkspace, "src", "domain", "order.ts"),
+        [
+          "export interface PricingStrategy {",
+          "  calculate(order: Order): Promise<{ readonly isOk: true; readonly total: number } | { readonly isOk: false }>;",
+          "}",
+          "export class Order {",
+          "  private readonly items: string[] = [];",
+          "  public getItems(): readonly string[] {",
+          "    return this.items;",
+          "  }",
+          "  public setDiscount(code: string): void {",
+          "    void code;",
+          "  }",
+          "  public confirm(): void {",
+          "    this.recalculateInternal();",
+          "  }",
+          "  private recalculateInternal(): void {}",
+          "}",
+          "export class OrderPayloadDto {",
+          '  public readonly rawId: string = "";',
+          "}",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      await writeFile(
+        path.join(tsWorkspace, "src", "adapters", "vip-pricing.ts"),
+        [
+          'import { Order, type PricingStrategy } from "../domain/order.js";',
+          "export class VipPricingStrategy implements PricingStrategy {",
+          '  public readonly mode = "vip" as const;',
+          "  public async calculate(order: Order): Promise<{ readonly isOk: true; readonly total: number } | { readonly isOk: false }> {",
+          "    order.confirm();",
+          "    return { isOk: true, total: 100 };",
+          "  }",
+          "  private logDebug(): void {}",
+          "}",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      await writeFile(
+        path.join(tsWorkspace, "src", "presentation", "screens.ts"),
+        [
+          "export class LoginViewModel { public submit(): void {} }",
+          "export class SignupViewModel { public submit(): void {} }",
+          "export class ProfileViewModel { public submit(): void {} }",
+          "export class SettingsViewModel { public submit(): void {} }",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const repository = new WorkspaceArchitectureRepository();
+      const tsScanned = await repository.scanWorkspaceArchitecture(tsWorkspace);
+      const tsClasses = (tsScanned.umlPages ?? [])
+        .filter((page) => page.diagramKind === "uml-class")
+        .flatMap((page) => page.classes);
+
+      const orderClass = tsClasses.find((cls) => cls.name === "Order");
+      const pricingInterface = tsClasses.find((cls) => cls.name === "PricingStrategy");
+      const vipStrategy = tsClasses.find((cls) => cls.name === "VipPricingStrategy");
+      assert.ok(orderClass !== undefined);
+      assert.ok(pricingInterface !== undefined);
+      assert.ok(vipStrategy !== undefined);
+      assert.equal(
+        tsClasses.some((cls) => cls.name === "OrderPayloadDto"),
+        false,
+      );
+      assert.ok((orderClass.methods ?? []).includes("+ confirm()"));
+      assert.equal(
+        (orderClass.methods ?? []).some(
+          (method) =>
+            method.includes("getItems") ||
+            method.includes("setDiscount") ||
+            method.includes("recalculateInternal"),
+        ),
+        false,
+      );
+      assert.ok((vipStrategy.methods ?? []).includes("+ calculate()"));
+      assert.equal(
+        [...(vipStrategy.attributes ?? []), ...(vipStrategy.methods ?? [])].some(
+          (member) =>
+            member.includes("isOk") || member.includes("as const") || member.includes("logDebug"),
+        ),
+        false,
+      );
+      const viewModelCount = tsClasses.filter((cls) => cls.name.endsWith("ViewModel")).length;
+      assert.equal(viewModelCount, 1);
+
+      await mkdir(path.join(goWorkspace, "internal", "domain"), { recursive: true });
+      await mkdir(path.join(goWorkspace, "internal", "adapters"), { recursive: true });
+      await writeFile(
+        path.join(goWorkspace, "internal", "domain", "order.go"),
+        [
+          "package domain",
+          "",
+          "type AuditMeta struct {",
+          "  CreatedBy string",
+          "}",
+          "",
+          "type OrderItem struct {",
+          "  SKU string",
+          "}",
+          "",
+          "type Order struct {",
+          "  AuditMeta",
+          "  Items []OrderItem",
+          "}",
+          "",
+          "type OrderRepository interface {",
+          "  Save(order Order) error",
+          "}",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      await writeFile(
+        path.join(goWorkspace, "internal", "adapters", "postgres_store.go"),
+        [
+          "package adapters",
+          "",
+          "type PostgresOrderStore struct {}",
+          "",
+          "func (s *PostgresOrderStore) Save(order Order) error {",
+          "  return nil",
+          "}",
+          "",
+          "func (s *PostgresOrderStore) buildQuery() string {",
+          '  return ""',
+          "}",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const goScanned = await repository.scanWorkspaceArchitecture(goWorkspace);
+      const goPages = (goScanned.umlPages ?? []).filter((page) => page.diagramKind === "uml-class");
+      const goClasses = goPages.flatMap((page) => page.classes);
+      const goRelations = goPages.flatMap((page) => page.relations ?? []);
+
+      assert.ok(goClasses.some((cls) => cls.name === "Order"));
+      assert.ok(goClasses.some((cls) => cls.name === "AuditMeta"));
+      assert.ok(goClasses.some((cls) => cls.name === "OrderItem"));
+      assert.ok(
+        goClasses.some((cls) => cls.name === "OrderRepository" && cls.stereotype === "interface"),
+      );
+      const pgStore = goClasses.find((cls) => cls.name === "PostgresOrderStore");
+      assert.ok(pgStore !== undefined);
+      assert.ok((pgStore.methods ?? []).includes("+ Save()"));
+      assert.equal(
+        (pgStore.methods ?? []).some((method) => method.includes("buildQuery")),
+        false,
+      );
+      assert.ok(
+        goRelations.some(
+          (rel) => rel.from === "order" && rel.to === "audit-meta" && rel.kind === "composition",
+        ),
+      );
+      assert.ok(
+        goRelations.some(
+          (rel) =>
+            rel.from === "order" &&
+            rel.to === "order-item" &&
+            rel.kind === "aggregation" &&
+            rel.multiplicity === "1..*",
+        ),
+      );
+      assert.ok(
+        goRelations.some(
+          (rel) =>
+            rel.from === "postgres-order-store" &&
+            rel.to === "order-repository" &&
+            rel.kind === "implements",
+        ),
+      );
+    } finally {
+      await rm(tsWorkspace, { recursive: true, force: true });
+      await rm(goWorkspace, { recursive: true, force: true });
+    }
+  });
 });

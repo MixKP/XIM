@@ -76,6 +76,23 @@ export interface UmlClassDiagramPageSpec {
   readonly relations?: readonly UmlClassRelationSpec[];
 }
 
+export interface ScannedUmlClassCandidate {
+  readonly id: string;
+  readonly name: string;
+  readonly stereotype: UmlClassStereotype;
+  readonly isExported: boolean;
+  readonly isGoStruct?: boolean;
+  readonly relativeFilePath: string;
+  readonly attributes: readonly string[];
+  readonly methods: readonly string[];
+  readonly publicMethodNames: readonly string[];
+  readonly compositionNames: readonly string[];
+  readonly extendsNames: readonly string[];
+  readonly implementsNames: readonly string[];
+  readonly fieldTypeNames: readonly string[];
+  readonly methodTypeNames: readonly string[];
+}
+
 export interface UmlSequenceParticipantSpec {
   readonly id: string;
   readonly label: string;

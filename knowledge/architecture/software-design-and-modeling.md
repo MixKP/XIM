@@ -18,6 +18,11 @@ tags:
     state-machine,
     ui-design,
     cli-ux,
+    class-diagram,
+    erd,
+    er-diagram,
+    domain-model,
+    reverse-engineering,
   ]
 summary: Translate SRS requirements into verified Architectural and Detailed Designs using FOD vs OOD selection, Structure Chart Fan-In/Fan-Out bounds, DFD Level 0/1 balancing, UML Structural + Behavioral diagrams, and Mandel/Shneiderman UI & CLI Golden Rules.
 isCore: false
@@ -88,6 +93,36 @@ patterns:
       ]
     whenToUse: Design every Web UI and human-facing CLI around Theo Mandel's 3 Golden Rules and Shneiderman's 8 Rules—(1) Place the User in Control (reversible actions, --dry-run previews, non-destructive defaults), (2) Reduce Short-Term Memory Load (recognition over recall, interactive prompts, sensible defaults, progressive help), and (3) Maintain Consistency (uniform verbs, predictable exit codes, actionable feedback).
     stopRule: Never hide deterministic non-interactive flags needed by CI pipelines and AI agents when adding human-friendly interactive prompts—support both seamlessly.
+  - patternName: "Enterprise UML Class Diagram Selection by Language Paradigm & Layer ROI"
+    classification: Software Design & Modeling
+    problemSignals:
+      [
+        "when to draw uml class diagram oop java csharp kotlin swift vs react typescript go",
+        "drawing class diagram for every layer presentation screens or database orm tables",
+        "go golang struct composition implicit interface vs react component tree orm erd",
+      ]
+    whenToUse: "Select UML Class Diagrams by paradigm and architectural layer ROI: use full Class Diagrams in OOP ecosystems (Java, C#, Kotlin, Swift, Dart) and for **Domain / DDD Aggregates** and **Core SDK / Port Interfaces** (`Strategy`, `Factory`, `Adapter`); in React/TypeScript use **Component Trees** + **Interface/Type contracts** instead of UI class hierarchies; in Go model **`struct` Composition + implicit `interface` contracts**; draw at most **1 Reference Architecture template** for repetitive Presentation screens (`View -> ViewModel -> UseCase`), and use **ER Diagrams (`erDiagram`)** for Persistence/ORM tables."
+    stopRule: "Never draw repetitive per-screen Class Diagrams across dozens of Controllers/ViewModels/BLoCs or dump raw ORM table columns as UML classes when an ERD expresses Primary/Foreign Keys far more clearly."
+  - patternName: "Conceptual Domain Model vs Specification Design Level & Anti-Boilerplate Rules"
+    classification: Software Design & Modeling
+    problemSignals:
+      [
+        "cluttered uml class diagram stuffed with getters setters constructors and json dtos",
+        "conceptual domain model for business sa vs specification design class diagram for developers",
+        "focusing on class boxes instead of dependency composition aggregation and interface arrows",
+      ]
+    whenToUse: "Separate Class Diagrams into two abstraction levels: (1) **Conceptual / Domain Model** (Business & SA alignment) showing only Entity names and relationship/multiplicity lines without primitive types, `+/-` visibility, or getters/setters; and (2) **Specification / Design Level** (Tech Lead -> parallel multi-dev coding) highlighting polymorphic `<<interface>>` seams, key method contracts, and dependency direction while stripping boilerplate getters/setters, trivial constructors, pass-through DTOs, and private helpers so **Relationships** (Dependency, Composition vs. Aggregation ownership, Interface boundaries) reveal change blast radius."
+    stopRule: "Never transcribe every line, getter/setter, private helper, or plain JSON DTO from source code into a Class Diagram—a diagram with every detail communicates nothing."
+  - patternName: "Forward Core-Engine Sketching vs Automated Reverse-Engineered Class Diagrams"
+    classification: Software Design & Modeling
+    problemSignals:
+      [
+        "project-wide manual uml class diagram rotting out of sync with fast-changing code",
+        "forward engineering whiteboard mermaid core engine vs reverse engineering legacy code uml",
+        "detecting circular dependencies god classes and coupling before coding or during audit",
+      ]
+    whenToUse: "Match diagram direction to lifecycle phase: use **Forward Engineering** (lightweight Draw.io / Mermaid / whiteboard sketches of the **Core Engine** only) before coding to spot Circular Dependencies, God Classes, and excessive Coupling early; use **Automated Reverse Engineering** (`xim arch import`, IDE UML generators, AST/lexer scanners) on fast-moving or legacy codebases to generate always-accurate, focused sub-domain Class Diagrams for onboarding and compliance audits."
+    stopRule: "Never mandate manually maintained project-wide Class Diagrams as static documentation gates that rot immediately after the next sprint."
 ---
 
 # Software Design Process, FOD vs OOD, DFD, UML Modeling & UI/CLI Golden Rules
@@ -165,3 +200,36 @@ Apply **Theo Mandel's 3 Golden Rules** and **Ben Shneiderman's 8 Rules** to ever
 1. **Place the User in Control:** Support reversible actions, `--dry-run` / preview modes before destructive writes, safe non-destructive defaults, and clear cancellation paths.
 2. **Reduce Short-Term Memory Load:** Favor recognition over recall—provide progressive `help`, interactive prompts/menus when flags are omitted, clear defaults, and concise summaries instead of forcing users to memorize arcane flags.
 3. **Make the Interface Consistent:** Keep verbs, option names, error formats, and exit codes uniform across every command and screen, while providing immediate, informative feedback and preserving deterministic non-interactive flags for CI and AI agents.
+
+## 6. Enterprise UML Class Diagram Pragmatism (Paradigm, Layer ROI, Abstraction & Anti-Boilerplate)
+
+Modern engineering teams rarely draw manual project-wide Class Diagrams that immediately rot out of sync with code. Instead, decide **whether** and **how detailed** to draw a Class Diagram using four enterprise dimensions:
+
+### 1. Language & Paradigm Fit
+
+- **Strong OOP (`Java`, `C#`, `Kotlin`, `Swift`, `Dart`):** Class Diagrams map directly to `class`, `<<interface>>`, `<<abstract>>`, inheritance, and DI boundaries.
+- **Functional / Multi-Paradigm (`TypeScript/React`, `Go`, `Python`, `Node.js`):**
+  - In **React / TypeScript**, Function Components and Custom Hooks rarely use `class`—model UI with a **Component Tree** and data boundaries with **Interface / Type contracts**.
+  - In **Go (`Golang`)**, there is no `class` or inheritance—adapt UML boxes to model **`struct` Composition** (embedded structs and typed fields) and **implicit `interface` contracts**.
+
+### 2. Architectural Layer ROI
+
+| Architectural Layer                               | Draw Class Diagram?           | Primary Focus & Alternative                                                                      |
+| :------------------------------------------------ | :---------------------------- | :----------------------------------------------------------------------------------------------- |
+| **Domain / Business Logic Layer (DDD)**           | **Yes — Highest ROI**         | Model complex Domain Aggregates (`Order`, `Invoice`, `Payment`, `PromotionRule`) & ownership     |
+| **Core Framework / Shared SDK**                   | **Yes — High ROI**            | Document shared `<<interface>>` / `<<abstract>>` seams (`Strategy`, `Factory`, `Adapter`)        |
+| **Presentation Layer (`Controller`/`VM`/`BLoC`)** | **1 Reference Template Only** | Show one canonical slice (`LoginView -> LoginViewModel -> LoginUseCase`), never 100 screens      |
+| **Data / Persistence Layer (ORM / SQL)**          | **Use ER Diagram Instead**    | `erDiagram` communicates Primary Keys, Foreign Keys, and join tables far better than ORM classes |
+
+### 3. Two Levels of Abstraction
+
+- **Conceptual / Domain Model (Business & SA Alignment):** Show only Entity names and relationship/multiplicity lines (`1` to `1..*`, Composition); omit primitive types, `+/-` visibility symbols, and getters/setters.
+- **Specification / Design Level (Tech Lead -> Parallel Multi-Dev Implementation):** Focus strictly on polymorphic seams (`<<interface>>`, key method contracts with types, and dependency direction) so multiple engineers can implement collaborating classes independently without breaking integration.
+
+### 4. Forward vs. Reverse Engineering & Two Anti-Clutter Iron Rules
+
+- **Forward Engineering (Before Coding):** Sketch only the **Core Engine** (Draw.io, Mermaid, whiteboard) to detect Circular Dependencies, God Classes, and excessive Coupling before writing code.
+- **Reverse Engineering (From Code):** Auto-generate always-accurate Class Diagrams from real source (`xim arch import`, IDE UML designers) for legacy onboarding, refactoring, and compliance audits.
+- **Enterprise Anti-Clutter Iron Rules:**
+  1. **Strip Boilerplate:** Omit getters/setters, trivial constructors, pass-through JSON DTOs, and generic helpers.
+  2. **Focus on Relationships Over Boxes:** Emphasize **Dependency**, **Composition vs. Aggregation** ownership, and **Interface boundaries** to evaluate blast radius before modifying a class.

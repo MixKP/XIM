@@ -1610,4 +1610,44 @@ void describe("xim MCP tools", () => {
     const stylingText = stylingResponse.content[0]?.text ?? "";
     assert.match(stylingText, /`design-system-context-engine`/);
   });
+
+  void it("recommends enterprise UML Class Diagram pragmatism rules across paradigm, layer ROI, abstraction level, and reverse engineering", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository, new ManifestProjectStackDetector());
+    const getTool = new GetKnowledgeTool(repository);
+
+    const paradigmResponse = await tool.execute({
+      taskOrSmell:
+        "when to draw uml class diagram oop java csharp vs react component tree go struct composition orm erd",
+    });
+    assert.match(
+      paradigmResponse.content[0]?.text ?? "",
+      /## Enterprise UML Class Diagram Selection by Language Paradigm & Layer ROI \[Software Design & Modeling\]/,
+    );
+
+    const abstractionResponse = await tool.execute({
+      taskOrSmell:
+        "cluttered uml class diagram stuffed with getters setters constructors json dtos conceptual vs specification",
+    });
+    assert.match(
+      abstractionResponse.content[0]?.text ?? "",
+      /## Conceptual Domain Model vs Specification Design Level & Anti-Boilerplate Rules \[Software Design & Modeling\]/,
+    );
+
+    const directionResponse = await tool.execute({
+      taskOrSmell:
+        "project-wide manual uml class diagram rotting out of sync forward engineering core engine vs reverse engineering",
+    });
+    assert.match(
+      directionResponse.content[0]?.text ?? "",
+      /## Forward Core-Engine Sketching vs Automated Reverse-Engineered Class Diagrams \[Software Design & Modeling\]/,
+    );
+
+    const classDiagramResponse = await getTool.execute({
+      slug: "class-diagram",
+      sections: ["Class Diagram"],
+    });
+    assert.equal(classDiagramResponse.isError, undefined);
+    assert.match(classDiagramResponse.content[0]?.text ?? "", /Enterprise UML Class Diagram/);
+  });
 });
