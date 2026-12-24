@@ -1,7 +1,7 @@
 import type { CliArgScanner } from "../cli-arg-scanner.js";
 import { BaseCliOptions } from "./base-cli-options.js";
 
-export type ArchMode = "open" | "show" | "import";
+export type ArchMode = "open" | "show" | "import" | "mermaid";
 
 const MIN_PORT = 0;
 const MAX_PORT = 65535;
@@ -13,6 +13,8 @@ export class ArchOptions extends BaseCliOptions {
   private port: number | undefined;
   private shouldOpenBrowser = true;
   private shouldForceImport = false;
+  private shouldExportMermaid = false;
+  private markdownPath: string | undefined;
 
   public constructor(args: readonly string[] = []) {
     super();
@@ -74,9 +76,37 @@ export class ArchOptions extends BaseCliOptions {
     this.shouldForceImport = shouldForceImport;
   }
 
+  public getShouldExportMermaid(): boolean {
+    return this.shouldExportMermaid;
+  }
+
+  public setShouldExportMermaid(shouldExportMermaid: boolean): void {
+    this.shouldExportMermaid = shouldExportMermaid;
+  }
+
+  public getMarkdownPath(): string | undefined {
+    return this.markdownPath;
+  }
+
+  public setMarkdownPath(markdownPath: string | undefined): void {
+    this.markdownPath = markdownPath;
+  }
+
   protected override applyToken(token: string, scanner: CliArgScanner): void {
     if (token === "show" || token === "--show" || token === "--summary") {
       this.setMode("show");
+      return;
+    }
+    if (token === "mermaid" || token === "--mermaid") {
+      this.setShouldExportMermaid(true);
+      if (token === "mermaid") {
+        this.setMode("mermaid");
+      }
+      return;
+    }
+    if (token === "--markdown") {
+      this.setMarkdownPath(scanner.readRequiredValue("--markdown"));
+      this.setShouldExportMermaid(true);
       return;
     }
     if (token === "import" || token === "--import" || token === "--scan") {

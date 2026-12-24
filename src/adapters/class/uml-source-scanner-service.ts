@@ -1,5 +1,6 @@
 import path from "node:path";
 import { codeLexerService } from "../../domain/class/code-lexer-service.js";
+import { umlClassLayoutService } from "../../domain/class/uml-class-layout-service.js";
 import type { LexicalToken } from "../../domain/model/code-scan.js";
 import type {
   UmlClassDiagramPageSpec,
@@ -200,6 +201,9 @@ const parseMethodMember = (
   return nextAfter;
 };
 
+const COLLECTION_TYPE_PATTERN =
+  /\[\s*\]|\b(?:Array|ReadonlyArray|Set|ReadonlySet|Map|ReadonlyMap|List)\s*</;
+
 const parseFieldMember = (
   tokens: readonly LexicalToken[],
   cursor: number,
@@ -215,7 +219,10 @@ const parseFieldMember = (
   if (acc.attributes.length < MAX_MEMBERS_PER_COMPARTMENT && typeSnippet.length > 0) {
     acc.attributes.push(`${visibility} ${nameValue}: ${typeSnippet}`);
   }
-  acc.fieldTypeNames.push(...collectTypeIdentifiers(tokens, colonIdx, nextAfter));
+  const isCollection = COLLECTION_TYPE_PATTERN.test(typeSnippet);
+  for (const typeName of collectTypeIdentifiers(tokens, colonIdx, nextAfter)) {
+    acc.fieldTypeNames.push(isCollection ? `${typeName}|1..*` : `${typeName}|1`);
+  }
   return nextAfter;
 };
 
@@ -390,8 +397,9 @@ const addRelationsForNames = (
   nameToId: ReadonlyMap<string, string>,
   collector: { readonly relations: UmlClassRelationSpec[]; readonly seenKeys: Set<string> },
 ): void => {
-  for (const targetName of targetNames) {
-    const targetId = nameToId.get(targetName);
+  for (const rawTarget of targetNames) {
+    const [targetName, multiplicity] = rawTarget.split("|");
+    const targetId = targetName !== undefined ? nameToId.get(targetName) : undefined;
     if (targetId === undefined || targetId === fromId) {
       continue;
     }
@@ -401,7 +409,13 @@ const addRelationsForNames = (
     const key = `${fromId}->${targetId}:${kind}`;
     if (!collector.seenKeys.has(key)) {
       collector.seenKeys.add(key);
-      collector.relations.push({ from: fromId, to: targetId, kind });
+      collector.relations.push({
+        from: fromId,
+        to: targetId,
+        kind,
+        multiplicity:
+          multiplicity !== undefined && multiplicity.length > 0 ? multiplicity : undefined,
+      });
     }
   }
 };
@@ -542,13 +556,13 @@ const collectCandidateSourceRoots = async (workspaceRoot: string): Promise<reado
   return roots;
 };
 
-const scanWorkspaceUmlClassPage = async (
+const scanWorkspaceUmlPages = async (
   workspaceRoot: string,
   projectName: string,
-): Promise<UmlClassDiagramPageSpec | null> => {
+): Promise<readonly UmlClassDiagramPageSpec[]> => {
   const roots = await collectCandidateSourceRoots(workspaceRoot);
   if (roots.length === 0) {
-    return null;
+    return [];
   }
 
   const allFiles: string[] = [];
@@ -577,7 +591,7 @@ const scanWorkspaceUmlClassPage = async (
 
   const selected = prioritizeClasses(scanned);
   if (selected.length === 0) {
-    return null;
+    return [];
   }
 
   const classes: UmlClassNodeSpec[] = selected.map((cls) => ({
@@ -588,21 +602,27 @@ const scanWorkspaceUmlClassPage = async (
     methods: toNonEmptyList(cls.methods),
   }));
 
-  return {
-    diagramKind: "uml-class",
-    id: "uml-class-auto",
-    title: `${projectName} UML Class Diagram`,
+  return umlClassLayoutService.partitionClassesIntoFocusedTabs(
     classes,
-    relations: buildUmlRelations(selected),
-  };
+    buildUmlRelations(selected),
+    projectName,
+  );
 };
 
 class UmlSourceScannerService {
-  public scanWorkspaceUmlClassPage(
+  public scanWorkspaceUmlPages(
+    workspaceRoot: string,
+    projectName: string,
+  ): Promise<readonly UmlClassDiagramPageSpec[]> {
+    return scanWorkspaceUmlPages(workspaceRoot, projectName);
+  }
+
+  public async scanWorkspaceUmlClassPage(
     workspaceRoot: string,
     projectName: string,
   ): Promise<UmlClassDiagramPageSpec | null> {
-    return scanWorkspaceUmlClassPage(workspaceRoot, projectName);
+    const pages = await scanWorkspaceUmlPages(workspaceRoot, projectName);
+    return pages[0] ?? null;
   }
 }
 

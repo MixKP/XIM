@@ -29,8 +29,23 @@ const CLASS_ARROW_BY_RELATION: Readonly<Record<UmlRelationKind, string>> = {
   extend: "..>",
 };
 
+const formatClassRelationLine = (
+  fromId: string,
+  toId: string,
+  kind: UmlRelationKind,
+  multiplicity?: string,
+  label?: string,
+): string => {
+  const arrow = CLASS_ARROW_BY_RELATION[kind];
+  const cardinality = multiplicity?.trim();
+  const cardinalityToken =
+    cardinality !== undefined && cardinality.length > 0 ? ` "${escapeQuoted(cardinality)}"` : "";
+  const suffix = label !== undefined && label.length > 0 ? ` : ${label}` : "";
+  return `  ${fromId} ${arrow}${cardinalityToken} ${toId}${suffix}`;
+};
+
 const renderClassMermaid = (page: UmlClassDiagramPageSpec): string => {
-  const lines: string[] = ["```mermaid", "classDiagram"];
+  const lines: string[] = ["```mermaid", "classDiagram", "  direction LR"];
   const idMap = new Map<string, string>();
 
   for (let index = 0; index < page.classes.length; index += 1) {
@@ -56,12 +71,9 @@ const renderClassMermaid = (page: UmlClassDiagramPageSpec): string => {
   for (const rel of page.relations ?? []) {
     const fromId = idMap.get(rel.from);
     const toId = idMap.get(rel.to);
-    if (fromId === undefined || toId === undefined) {
-      continue;
+    if (fromId !== undefined && toId !== undefined) {
+      lines.push(formatClassRelationLine(fromId, toId, rel.kind, rel.multiplicity, rel.label));
     }
-    const arrow = CLASS_ARROW_BY_RELATION[rel.kind];
-    const suffix = rel.label !== undefined && rel.label.length > 0 ? ` : ${rel.label}` : "";
-    lines.push(`  ${fromId} ${arrow} ${toId}${suffix}`);
   }
 
   lines.push("```");

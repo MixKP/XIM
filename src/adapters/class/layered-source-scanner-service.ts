@@ -365,6 +365,76 @@ const orderScannedLayersTopologically = (
     .filter((layer): layer is ArchitectureLayerSpec => layer !== undefined);
 };
 
+const PASSIVE_MODEL_NODE_PATTERN = /-(?:model|models)$/i;
+
+const indexLayerEdges = (
+  nodes: readonly ArchitectureNodeSpec[],
+  edges: readonly ArchitectureEdgeSpec[],
+): {
+  readonly layerByNodeId: ReadonlyMap<string, string>;
+  readonly intraAdj: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly activeCrossTargets: ReadonlyMap<string, ReadonlySet<string>>;
+} => {
+  const layerByNodeId = new Map(nodes.map((node) => [node.id, node.layerId ?? ""]));
+  const intraAdj = new Map<string, Set<string>>();
+  const activeCrossTargets = new Map<string, Set<string>>();
+  for (const edge of edges) {
+    const fromLayer = layerByNodeId.get(edge.from) ?? "";
+    const toLayer = layerByNodeId.get(edge.to) ?? "";
+    if (fromLayer.length > 0 && fromLayer === toLayer) {
+      const neighbors = intraAdj.get(edge.from) ?? new Set<string>();
+      neighbors.add(edge.to);
+      intraAdj.set(edge.from, neighbors);
+    } else if (
+      fromLayer.length > 0 &&
+      toLayer.length > 0 &&
+      !PASSIVE_MODEL_NODE_PATTERN.test(edge.to)
+    ) {
+      const key = `${edge.from}->${toLayer}`;
+      const targets = activeCrossTargets.get(key) ?? new Set<string>();
+      targets.add(edge.to);
+      activeCrossTargets.set(key, targets);
+    }
+  }
+  return { layerByNodeId, intraAdj, activeCrossTargets };
+};
+
+const hasIntraTwoHopPath = (
+  fromId: string,
+  toId: string,
+  intraAdj: ReadonlyMap<string, ReadonlySet<string>>,
+): boolean => {
+  const directNeighbors = intraAdj.get(fromId);
+  if (directNeighbors === undefined) {
+    return false;
+  }
+  for (const mid of directNeighbors) {
+    if (mid !== toId && intraAdj.get(mid)?.has(toId) === true) {
+      return true;
+    }
+  }
+  return false;
+};
+
+const pruneRedundantRoleFolderEdges = (
+  nodes: readonly ArchitectureNodeSpec[],
+  edges: readonly ArchitectureEdgeSpec[],
+): readonly ArchitectureEdgeSpec[] => {
+  const { layerByNodeId, intraAdj, activeCrossTargets } = indexLayerEdges(nodes, edges);
+  return edges.filter((edge) => {
+    const fromLayer = layerByNodeId.get(edge.from) ?? "";
+    const toLayer = layerByNodeId.get(edge.to) ?? "";
+    if (fromLayer.length > 0 && fromLayer === toLayer) {
+      return !hasIntraTwoHopPath(edge.from, edge.to, intraAdj);
+    }
+    const isRedundantPassiveModel =
+      fromLayer !== "domain" &&
+      PASSIVE_MODEL_NODE_PATTERN.test(edge.to) &&
+      (activeCrossTargets.get(`${edge.from}->${toLayer}`)?.size ?? 0) > 0;
+    return !isRedundantPassiveModel;
+  });
+};
+
 const scanLayeredSrcWorkspace = async (
   workspaceRoot: string,
   projectName: string,
@@ -407,12 +477,13 @@ const scanLayeredSrcWorkspace = async (
     seenEdges: new Set<string>(),
   };
   await scanAllLayeredFileEdges(acc.nodeFilesMap, scanContext);
+  const cleanEdges = pruneRedundantRoleFolderEdges(acc.nodes, edges);
 
   return {
     title: `${projectName} Architecture`,
-    layers: orderScannedLayersTopologically(acc.layers, acc.nodes, edges),
+    layers: orderScannedLayersTopologically(acc.layers, acc.nodes, cleanEdges),
     nodes: acc.nodes,
-    edges,
+    edges: cleanEdges,
   };
 };
 

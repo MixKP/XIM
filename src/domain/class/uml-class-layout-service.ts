@@ -1,4 +1,12 @@
 import type {
+  AlleyBounds,
+  CorridorBounds,
+  GridColumnLayoutOptions,
+  GridColumnLayoutResult,
+  GridRowLayoutOptions,
+  GridRowLayoutResult,
+} from "../model/diagram-layout.js";
+import type {
   UmlClassDiagramPageSpec,
   UmlClassNodeSpec,
   UmlClassRelationSpec,
@@ -7,6 +15,12 @@ import type {
 
 const CLASS_LINE_HEIGHT = 18;
 const CLASS_DIVIDER_HEIGHT = 8;
+
+interface PlacedUmlClass {
+  readonly cls: UmlClassNodeSpec;
+  readonly globalRow: number;
+  readonly col: number;
+}
 
 const computeClassDimensions = (
   cls: UmlClassNodeSpec,
@@ -18,9 +32,9 @@ const computeClassDimensions = (
   readonly totalH: number;
 } => {
   const stereotype = cls.stereotype ?? "class";
-  const headerH = stereotype === "class" ? 30 : 42;
-  const attrH = Math.max(22, (cls.attributes?.length ?? 0) * CLASS_LINE_HEIGHT + 8);
-  const methodH = Math.max(22, (cls.methods?.length ?? 0) * CLASS_LINE_HEIGHT + 8);
+  const headerH = stereotype === "class" ? 32 : 44;
+  const attrH = Math.max(24, (cls.attributes?.length ?? 0) * CLASS_LINE_HEIGHT + 10);
+  const methodH = Math.max(24, (cls.methods?.length ?? 0) * CLASS_LINE_HEIGHT + 10);
   return {
     stereotype,
     headerH,
@@ -29,12 +43,6 @@ const computeClassDimensions = (
     totalH: headerH + attrH + CLASS_DIVIDER_HEIGHT + methodH,
   };
 };
-
-interface PlacedUmlClass {
-  readonly cls: UmlClassNodeSpec;
-  readonly globalRow: number;
-  readonly col: number;
-}
 
 const buildUndirectedAdjacency = (
   classes: readonly UmlClassNodeSpec[],
@@ -61,7 +69,6 @@ const extractConnectedComponents = (
 ): readonly (readonly string[])[] => {
   const visited = new Set<string>();
   const components: string[][] = [];
-
   for (const cls of classes) {
     if (visited.has(cls.id)) {
       continue;
@@ -87,100 +94,62 @@ const extractConnectedComponents = (
   return components;
 };
 
-const partitionComponentRelations = (
-  memberSet: ReadonlySet<string>,
+const resolveRoleColumn = (
+  id: string,
+  inheritanceTargets: ReadonlySet<string>,
+  inheritanceSources: ReadonlySet<string>,
+  assocSources: ReadonlySet<string>,
+  maxCols: number,
+): number => {
+  if (inheritanceSources.has(id) && !inheritanceTargets.has(id)) {
+    return Math.min(2, maxCols - 1);
+  }
+  if (inheritanceTargets.has(id)) {
+    return Math.min(1, maxCols - 1);
+  }
+  return assocSources.has(id) ? 0 : Math.min(1, maxCols - 1);
+};
+
+const assignLeftToRightRoleColumns = (
+  componentIds: readonly string[],
   relations: readonly UmlClassRelationSpec[],
-): {
-  readonly inheritancePairs: readonly { readonly parent: string; readonly child: string }[];
-  readonly otherPairs: readonly { readonly from: string; readonly to: string }[];
-} => {
-  const inheritancePairs: { readonly parent: string; readonly child: string }[] = [];
-  const otherPairs: { readonly from: string; readonly to: string }[] = [];
+  maxCols: number,
+): ReadonlyMap<string, number> => {
+  const memberSet = new Set(componentIds);
+  const inheritanceTargets = new Set<string>();
+  const inheritanceSources = new Set<string>();
+  const assocSources = new Set<string>();
+
   for (const rel of relations) {
     if (!memberSet.has(rel.from) || !memberSet.has(rel.to) || rel.from === rel.to) {
       continue;
     }
     if (rel.kind === "extends" || rel.kind === "implements") {
-      inheritancePairs.push({ parent: rel.to, child: rel.from });
+      inheritanceTargets.add(rel.to);
+      inheritanceSources.add(rel.from);
     } else {
-      otherPairs.push({ from: rel.from, to: rel.to });
+      assocSources.add(rel.from);
     }
   }
-  return { inheritancePairs, otherPairs };
-};
 
-const relaxInheritanceTiers = (
-  tiers: Map<string, number>,
-  inheritancePairs: readonly { readonly parent: string; readonly child: string }[],
-  maxPasses: number,
-): void => {
-  for (let pass = 0; pass < maxPasses; pass += 1) {
-    let didChange = false;
-    for (const pair of inheritancePairs) {
-      const parentTier = tiers.get(pair.parent) ?? 0;
-      const childTier = tiers.get(pair.child) ?? 0;
-      if (childTier <= parentTier) {
-        tiers.set(pair.child, parentTier + 1);
-        didChange = true;
-      }
-    }
-    if (!didChange) {
-      break;
-    }
-  }
-};
-
-const computeComponentTiers = (
-  componentIds: readonly string[],
-  relations: readonly UmlClassRelationSpec[],
-): ReadonlyMap<string, number> => {
-  const memberSet = new Set(componentIds);
-  const tiers = new Map<string, number>();
+  const rawCols = new Map<string, number>();
   for (const id of componentIds) {
-    tiers.set(id, 0);
+    rawCols.set(
+      id,
+      resolveRoleColumn(id, inheritanceTargets, inheritanceSources, assocSources, maxCols),
+    );
   }
 
-  const { inheritancePairs, otherPairs } = partitionComponentRelations(memberSet, relations);
-  relaxInheritanceTiers(tiers, inheritancePairs, Math.max(1, componentIds.length));
-
-  const inheritanceLocked = new Set<string>();
-  for (const pair of inheritancePairs) {
-    inheritanceLocked.add(pair.parent);
-    inheritanceLocked.add(pair.child);
+  const distinctCols = [...new Set(rawCols.values())].sort((a, b) => a - b);
+  const normalized = new Map<string, number>();
+  for (const [id, col] of rawCols.entries()) {
+    const compactIdx = distinctCols.indexOf(col);
+    normalized.set(id, compactIdx >= 0 ? Math.min(compactIdx, maxCols - 1) : 0);
   }
-
-  for (const pair of otherPairs) {
-    if (inheritanceLocked.has(pair.to)) {
-      continue;
-    }
-    const fromTier = tiers.get(pair.from) ?? 0;
-    const toTier = tiers.get(pair.to) ?? 0;
-    if (toTier <= fromTier) {
-      tiers.set(pair.to, fromTier + 1);
-    }
-  }
-
-  return tiers;
+  return normalized;
 };
 
-const computeNeighborColumnAverage = (
-  nodeId: string,
-  adj: ReadonlyMap<string, ReadonlySet<string>>,
-  placedColById: ReadonlyMap<string, number>,
-): number => {
-  let sum = 0;
-  let count = 0;
-  for (const neighbor of adj.get(nodeId) ?? []) {
-    const col = placedColById.get(neighbor);
-    if (col !== undefined) {
-      sum += col;
-      count += 1;
-    }
-  }
-  return count > 0 ? sum / count : Number.POSITIVE_INFINITY;
-};
-
-const placeConnectedComponent = (
+const placeConnectedComponentLeftToRight = (
   componentIds: readonly string[],
   relations: readonly UmlClassRelationSpec[],
   adj: ReadonlyMap<string, ReadonlySet<string>>,
@@ -190,52 +159,61 @@ const placeConnectedComponent = (
   readonly entries: readonly { readonly id: string; readonly row: number; readonly col: number }[];
   readonly nextRow: number;
 } => {
-  const tiers = computeComponentTiers(componentIds, relations);
-  const byTier = new Map<number, string[]>();
+  const colById = assignLeftToRightRoleColumns(componentIds, relations, maxCols);
+  const buckets = new Map<number, string[]>();
   for (const id of componentIds) {
-    const tier = tiers.get(id) ?? 0;
-    let list = byTier.get(tier);
+    const col = colById.get(id) ?? 0;
+    let list = buckets.get(col);
     if (list === undefined) {
       list = [];
-      byTier.set(tier, list);
+      buckets.set(col, list);
     }
     list.push(id);
   }
 
-  const sortedTiers = [...byTier.keys()].sort((a, b) => a - b);
-  const placedColById = new Map<string, number>();
+  const sortedCols = [...buckets.keys()].sort((a, b) => a - b);
+  const placedRowById = new Map<string, number>();
   const entries: { readonly id: string; readonly row: number; readonly col: number }[] = [];
-  let currentRow = startRow;
+  let maxRowUsed = startRow;
 
-  for (const tier of sortedTiers) {
-    const ids = byTier.get(tier) ?? [];
+  const avgNeighborRow = (nodeId: string): number => {
+    let sum = 0;
+    let count = 0;
+    for (const neighbor of adj.get(nodeId) ?? []) {
+      const r = placedRowById.get(neighbor);
+      if (r !== undefined) {
+        sum += r;
+        count += 1;
+      }
+    }
+    return count > 0 ? sum / count : Number.POSITIVE_INFINITY;
+  };
+
+  for (const col of sortedCols) {
+    const ids = buckets.get(col) ?? [];
     ids.sort((left, right) => {
-      const leftAvg = computeNeighborColumnAverage(left, adj, placedColById);
-      const rightAvg = computeNeighborColumnAverage(right, adj, placedColById);
+      const leftAvg = avgNeighborRow(left);
+      const rightAvg = avgNeighborRow(right);
       if (leftAvg !== rightAvg) {
         return leftAvg - rightAvg;
       }
-      const leftDeg = adj.get(left)?.size ?? 0;
-      const rightDeg = adj.get(right)?.size ?? 0;
-      return rightDeg - leftDeg;
+      return (adj.get(right)?.size ?? 0) - (adj.get(left)?.size ?? 0);
     });
-
     for (let idx = 0; idx < ids.length; idx += 1) {
       const id = ids[idx];
       if (id === undefined) {
         continue;
       }
-      const col = idx % maxCols;
-      if (col === 0 && idx > 0) {
-        currentRow += 1;
+      const row = startRow + idx;
+      placedRowById.set(id, row);
+      entries.push({ id, row, col });
+      if (row > maxRowUsed) {
+        maxRowUsed = row;
       }
-      placedColById.set(id, col);
-      entries.push({ id, row: currentRow, col });
     }
-    currentRow += 1;
   }
 
-  return { entries, nextRow: currentRow };
+  return { entries, nextRow: maxRowUsed + 1 };
 };
 
 const orderAndPlaceClasses = (
@@ -258,7 +236,13 @@ const orderAndPlaceClasses = (
   let currentRow = 0;
 
   for (const componentIds of connected) {
-    const result = placeConnectedComponent(componentIds, relations, adj, currentRow, maxCols);
+    const result = placeConnectedComponentLeftToRight(
+      componentIds,
+      relations,
+      adj,
+      currentRow,
+      maxCols,
+    );
     for (const entry of result.entries) {
       const cls = classById.get(entry.id);
       if (cls !== undefined) {
@@ -285,7 +269,167 @@ const orderAndPlaceClasses = (
   return { placedClasses, totalRows };
 };
 
+const MAX_CLASSES_PER_TAB = 8;
+const MAX_FOCUSED_UML_TABS = 4;
+
+const buildClusterTitle = (
+  clusterClasses: readonly UmlClassNodeSpec[],
+  clusterRelations: readonly UmlClassRelationSpec[],
+  tabNumber: number,
+): string => {
+  const inDegree = new Map<string, number>();
+  for (const rel of clusterRelations) {
+    if (rel.kind === "implements" || rel.kind === "extends") {
+      inDegree.set(rel.to, (inDegree.get(rel.to) ?? 0) + 3);
+    } else {
+      inDegree.set(rel.to, (inDegree.get(rel.to) ?? 0) + 1);
+    }
+  }
+  let topCls = clusterClasses[0];
+  let bestScore = -1;
+  for (const cls of clusterClasses) {
+    const score = (inDegree.get(cls.id) ?? 0) + (cls.stereotype === "interface" ? 2 : 0);
+    if (score > bestScore) {
+      bestScore = score;
+      topCls = cls;
+    }
+  }
+  return topCls !== undefined ? `UML: ${topCls.name}` : `UML Domain ${tabNumber}`;
+};
+
+const partitionClassesIntoFocusedTabs = (
+  classes: readonly UmlClassNodeSpec[],
+  relations: readonly UmlClassRelationSpec[],
+  projectName: string,
+): readonly UmlClassDiagramPageSpec[] => {
+  if (classes.length === 0) {
+    return [];
+  }
+  if (classes.length <= MAX_CLASSES_PER_TAB) {
+    return [
+      {
+        diagramKind: "uml-class",
+        id: "uml-class-auto",
+        title: `${projectName} UML Class Diagram`,
+        classes,
+        relations,
+      },
+    ];
+  }
+
+  const classById = new Map(classes.map((cls) => [cls.id, cls]));
+  const adj = buildUndirectedAdjacency(classes, relations);
+  const components = extractConnectedComponents(classes, adj)
+    .filter((comp) => comp.length >= 2)
+    .sort((left, right) => right.length - left.length);
+
+  const buckets: string[][] = [];
+  for (const comp of components) {
+    const trimmed = comp.slice(0, MAX_CLASSES_PER_TAB);
+    const targetBucket = buckets.find(
+      (bucket) => bucket.length + trimmed.length <= MAX_CLASSES_PER_TAB,
+    );
+    if (targetBucket !== undefined) {
+      targetBucket.push(...trimmed);
+    } else if (buckets.length < MAX_FOCUSED_UML_TABS) {
+      buckets.push([...trimmed]);
+    }
+  }
+
+  if (buckets.length === 0) {
+    buckets.push(classes.slice(0, MAX_CLASSES_PER_TAB).map((cls) => cls.id));
+  }
+
+  return buckets.map((bucketIds, idx) => {
+    const idSet = new Set(bucketIds);
+    const tabClasses = bucketIds
+      .map((id) => classById.get(id))
+      .filter((cls): cls is UmlClassNodeSpec => cls !== undefined);
+    const tabRelations = relations.filter((rel) => idSet.has(rel.from) && idSet.has(rel.to));
+    return {
+      diagramKind: "uml-class",
+      id: `uml-class-domain-${idx + 1}`,
+      title: buildClusterTitle(tabClasses, tabRelations, idx + 1),
+      classes: tabClasses,
+      relations: tabRelations,
+    };
+  });
+};
+
+const computeGridColumns = (
+  options: GridColumnLayoutOptions,
+  alleyTrackCounts: readonly number[],
+): GridColumnLayoutResult => {
+  const colRelX: number[] = [];
+  const alleyBounds: AlleyBounds[] = [];
+  let cursorRelX = 0;
+
+  for (let col = 0; col < options.maxCols; col += 1) {
+    const base = col === 0 ? options.outerPad : options.baseAlley;
+    const width = Math.max(base, 24 + (alleyTrackCounts[col] ?? 0) * 8);
+    alleyBounds.push({
+      leftX: options.originX + cursorRelX,
+      rightX: options.originX + cursorRelX + width,
+    });
+    cursorRelX += width;
+    colRelX.push(cursorRelX);
+    cursorRelX += options.cellWidth;
+  }
+
+  const rightPad = Math.max(options.outerPad, 24 + (alleyTrackCounts[options.maxCols] ?? 0) * 8);
+  alleyBounds.push({
+    leftX: options.originX + cursorRelX,
+    rightX: options.originX + cursorRelX + rightPad,
+  });
+  return { colRelX, alleyBounds, totalWidth: cursorRelX + rightPad };
+};
+
+const computeGridRows = (
+  options: GridRowLayoutOptions,
+  corridorTrackCounts: readonly number[],
+  rowBypassTrackCounts: readonly number[],
+): GridRowLayoutResult => {
+  const rowY: number[] = [];
+  const corridors: CorridorBounds[] = new Array<CorridorBounds>(options.totalRows + 1);
+  const rowBypassTops: number[] = new Array<number>(options.totalRows).fill(0);
+  corridors[0] = { topY: Math.max(8, options.originY - 28), bottomY: options.originY - 4 };
+  let cursorY = options.originY;
+
+  for (let row = 0; row < options.totalRows; row += 1) {
+    rowY.push(cursorY);
+    const rowBottom = cursorY + (options.rowHeights[row] ?? 100);
+    rowBypassTops[row] = rowBottom;
+    const bypassCount = rowBypassTrackCounts[row] ?? 0;
+    const bypassExtra = bypassCount > 0 ? 16 + bypassCount * 8 : 0;
+    const corridorGap = Math.max(
+      options.baseCorridor,
+      28 + (corridorTrackCounts[row + 1] ?? 0) * 9,
+    );
+    corridors[row + 1] = {
+      topY: rowBottom + bypassExtra + 4,
+      bottomY: rowBottom + bypassExtra + corridorGap - 4,
+    };
+    cursorY = rowBottom + bypassExtra + corridorGap;
+  }
+
+  return { rowY, corridors, rowBypassTops, totalHeight: cursorY + 40 };
+};
+
 class UmlClassLayoutService {
+  public computeGridColumns(
+    options: GridColumnLayoutOptions,
+    alleyTrackCounts: readonly number[],
+  ): GridColumnLayoutResult {
+    return computeGridColumns(options, alleyTrackCounts);
+  }
+
+  public computeGridRows(
+    options: GridRowLayoutOptions,
+    corridorTrackCounts: readonly number[],
+    rowBypassTrackCounts: readonly number[],
+  ): GridRowLayoutResult {
+    return computeGridRows(options, corridorTrackCounts, rowBypassTrackCounts);
+  }
   public computeClassDimensions(cls: UmlClassNodeSpec): {
     readonly stereotype: UmlClassStereotype;
     readonly headerH: number;
@@ -301,6 +445,14 @@ class UmlClassLayoutService {
     maxCols: number,
   ): { readonly placedClasses: readonly PlacedUmlClass[]; readonly totalRows: number } {
     return orderAndPlaceClasses(page, maxCols);
+  }
+
+  public partitionClassesIntoFocusedTabs(
+    classes: readonly UmlClassNodeSpec[],
+    relations: readonly UmlClassRelationSpec[],
+    projectName: string,
+  ): readonly UmlClassDiagramPageSpec[] {
+    return partitionClassesIntoFocusedTabs(classes, relations, projectName);
   }
 }
 

@@ -35,11 +35,11 @@ import { orthogonalEdgeRouterService } from "./orthogonal-edge-router-service.js
 import { umlClassLayoutService } from "./uml-class-layout-service.js";
 import { xmlTextService } from "./xml-text-service.js";
 
-const CLASS_COLS = 4;
-const CLASS_WIDTH = 244;
-const CLASS_OUTER_PAD_X = 44;
-const CLASS_ALLEY_WIDTH = 76;
-const CLASS_CORRIDOR_HEIGHT = 68;
+const CLASS_COLS = 3;
+const CLASS_WIDTH = 252;
+const CLASS_OUTER_PAD_X = 48;
+const CLASS_ALLEY_WIDTH = 104;
+const CLASS_CORRIDOR_HEIGHT = 56;
 const CLASS_ORIGIN_Y = 44;
 const DIVIDER_HEIGHT = 8;
 
@@ -109,10 +109,10 @@ const renderSingleClassCells = (
   const palette = UML_STEREOTYPE_PALETTE[stereotype];
   const cellId = toSafeId("uml-cls", cls.id);
   const escId = xmlTextService.escapeXml(cellId);
-  const parentStyle = `swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=${headerH};horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;fillColor=${palette.headerFill};swimlaneFillColor=#FFFFFF;strokeColor=${palette.stroke};strokeWidth=1.5;fontColor=#0F172A;fontSize=12;ximUml=class;ximStereotype=${stereotype};`;
+  const parentStyle = `swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=${headerH};horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=${palette.headerFill};swimlaneFillColor=#FFFFFF;strokeColor=${palette.stroke};strokeWidth=1.8;fontColor=#0F172A;fontSize=12;ximUml=class;ximStereotype=${stereotype};`;
   const textStyle =
-    "text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontSize=11;";
-  const dividerStyle = `line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=${palette.stroke};ximCompartment=divider;`;
+    "text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=11;fontColor=#0F172A;";
+  const dividerStyle = `line;strokeWidth=1.3;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=${palette.stroke};ximCompartment=divider;`;
 
   const lines = [
     `        <mxCell id="${escId}" value="${xmlTextService.escapeXml(buildClassHeaderHtml(cls.name, stereotype))}" style="${parentStyle}" vertex="1" parent="1">`,
@@ -163,6 +163,7 @@ const renderUmlClassPage = (page: UmlClassDiagramPageSpec, tabIndex: number): st
     edgeInputs,
     CLASS_COLS,
     totalRows,
+    true,
   );
   const {
     colRelX: colX,

@@ -2,7 +2,9 @@ import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import path from "node:path";
 import { architectureAuditService } from "../../domain/class/architecture-audit-service.js";
+import { architectureMarkdownService } from "../../domain/class/architecture-markdown-service.js";
 import { architectureTechService } from "../../domain/class/architecture-tech-service.js";
+import { diagramSvgPreviewService } from "../../domain/class/diagram-svg-preview-service.js";
 import type { ArchitectureRepository } from "../../domain/repository/architecture-repository.js";
 import type { ArchitectureStudioLauncher } from "../../domain/interface/architecture-studio-launcher.js";
 import type {
@@ -19,9 +21,16 @@ import { architectureStudioPageService } from "./architecture-studio-page-servic
 
 const LOOPBACK_HOST = "127.0.0.1";
 const ALLOWED_FETCH_SITES: ReadonlySet<string> = new Set(["same-origin", "none"]);
+const JSON_MUTATION_ROUTES: ReadonlySet<string> = new Set([
+  "PUT /api/diagram",
+  "POST /api/nodes",
+  "POST /api/uml-pages",
+  "POST /api/export-markdown",
+]);
 
 interface StudioRequestContext {
   readonly diagramFilePath: string;
+  readonly workspaceRoot: string;
   readonly displayLabel: string;
   readonly expectedHost: string;
   readonly studioUrl: string;
@@ -93,11 +102,7 @@ const validateStudioRequestSecurity = (
   }
 
   const requestUrl = request.url ?? "/";
-  const isJsonMutationEndpoint =
-    (method === "PUT" && requestUrl === "/api/diagram") ||
-    (method === "POST" && requestUrl === "/api/nodes") ||
-    (method === "POST" && requestUrl === "/api/uml-pages");
-  if (isJsonMutationEndpoint) {
+  if (JSON_MUTATION_ROUTES.has(`${method} ${requestUrl}`)) {
     const contentType = request.headers["content-type"] ?? "";
     if (!contentType.toLowerCase().startsWith("application/json")) {
       return {
@@ -176,6 +181,7 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
     httpServer = createServer((req, res) => {
       void this.handleRequest(req, res, {
         diagramFilePath,
+        workspaceRoot: path.resolve(request.workspaceRoot),
         displayLabel,
         expectedHost,
         studioUrl,
@@ -233,26 +239,36 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
     const method = request.method ?? "GET";
 
     if (method === "GET" && (requestUrl === "/" || requestUrl.startsWith("/?"))) {
-      const cspNonce = randomBytes(16).toString("base64");
-      const htmlPage = architectureStudioPageService.buildStudioHtmlPage(
-        context.displayLabel,
-        cspNonce,
-      );
-      response.writeHead(200, {
-        "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "no-store",
-        "Content-Security-Policy": buildStudioCspHeader(cspNonce),
-        "X-Content-Type-Options": "nosniff",
-        "X-Frame-Options": "DENY",
-        "Referrer-Policy": "no-referrer",
-        "Cross-Origin-Opener-Policy": "same-origin",
-        "Cross-Origin-Resource-Policy": "same-origin",
-      });
-      response.end(htmlPage);
+      this.serveStudioHtml(response, context.displayLabel);
       return;
     }
 
-    if (method === "GET" && requestUrl === "/api/library.xml") {
+    await this.dispatchApiRoute(`${method} ${requestUrl}`, request, response, context);
+  }
+
+  private serveStudioHtml(response: ServerResponse, displayLabel: string): void {
+    const cspNonce = randomBytes(16).toString("base64");
+    const htmlPage = architectureStudioPageService.buildStudioHtmlPage(displayLabel, cspNonce);
+    response.writeHead(200, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Content-Security-Policy": buildStudioCspHeader(cspNonce),
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "no-referrer",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Cross-Origin-Resource-Policy": "same-origin",
+    });
+    response.end(htmlPage);
+  }
+
+  private async dispatchApiRoute(
+    routeKey: string,
+    request: IncomingMessage,
+    response: ServerResponse,
+    context: StudioRequestContext,
+  ): Promise<void> {
+    if (routeKey === "GET /api/library.xml") {
       response.writeHead(200, {
         "Content-Type": "application/xml; charset=utf-8",
         "Cache-Control": "no-store",
@@ -265,7 +281,7 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
       return;
     }
 
-    if (method === "GET" && requestUrl === "/api/diagram") {
+    if (routeKey === "GET /api/diagram") {
       const xml = (await this.repository.readDiagramXml(context.diagramFilePath)) ?? "";
       httpJsonService.sendJsonResponse(response, 200, {
         xml,
@@ -275,22 +291,32 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
       return;
     }
 
-    if (method === "PUT" && requestUrl === "/api/diagram") {
+    if (routeKey === "PUT /api/diagram") {
       await this.handleSaveDiagram(request, response, context.diagramFilePath);
       return;
     }
 
-    if (method === "POST" && requestUrl === "/api/nodes") {
+    if (routeKey === "POST /api/nodes") {
       await this.handleAppendNode(request, response, context.diagramFilePath);
       return;
     }
 
-    if (method === "POST" && requestUrl === "/api/uml-pages") {
+    if (routeKey === "POST /api/uml-pages") {
       await this.handleAppendUmlPage(request, response, context.diagramFilePath);
       return;
     }
 
-    if (method === "POST" && requestUrl === "/api/close") {
+    if (routeKey === "GET /api/mermaid") {
+      await this.handleGetMermaid(response, context);
+      return;
+    }
+
+    if (routeKey === "POST /api/export-markdown") {
+      await this.handleExportMarkdown(response, context);
+      return;
+    }
+
+    if (routeKey === "POST /api/close") {
       httpJsonService.sendJsonResponse(response, 200, { ok: true });
       setImmediate(() => {
         void context.closeServer();
@@ -474,6 +500,75 @@ export class HttpArchitectureStudioLauncher implements ArchitectureStudioLaunche
     } catch {
       httpJsonService.sendJsonResponse(response, 500, {
         error: "Failed to append UML diagram tab.",
+      });
+    }
+  }
+
+  private async handleGetMermaid(
+    response: ServerResponse,
+    context: StudioRequestContext,
+  ): Promise<void> {
+    try {
+      const currentXml = await this.repository.readDiagramXml(context.diagramFilePath);
+      if (currentXml === null) {
+        httpJsonService.sendJsonResponse(response, 404, { error: "Diagram file not found." });
+        return;
+      }
+      const spec = drawioXmlParserService.parseDrawioXml(currentXml);
+      const markdown = architectureMarkdownService.renderArchitectureMarkdown(spec);
+      const tabs = architectureMarkdownService.buildMermaidTabItems(spec).map((tab) => ({
+        id: tab.id,
+        title: tab.title,
+        kind: tab.kind,
+        mermaidCode: tab.mermaidCode,
+        svgDataUri: diagramSvgPreviewService.renderTabSvgDataUri(spec, tab.id),
+      }));
+      const mdFilePath = path.join(path.dirname(context.diagramFilePath), "ARCHITECTURE.md");
+      const relMd = path.relative(context.workspaceRoot, mdFilePath).replace(/\\/g, "/");
+      const displayMarkdownPath =
+        relMd.length > 0 && !relMd.startsWith("..") ? relMd : "ARCHITECTURE.md";
+      httpJsonService.sendJsonResponse(response, 200, {
+        title: spec.title,
+        displayMarkdownPath,
+        markdown,
+        tabs,
+      });
+    } catch {
+      httpJsonService.sendJsonResponse(response, 500, {
+        error: "Failed to render Mermaid architecture view.",
+      });
+    }
+  }
+
+  private async handleExportMarkdown(
+    response: ServerResponse,
+    context: StudioRequestContext,
+  ): Promise<void> {
+    try {
+      const currentXml = await this.repository.readDiagramXml(context.diagramFilePath);
+      if (currentXml === null) {
+        httpJsonService.sendJsonResponse(response, 404, { error: "Diagram file not found." });
+        return;
+      }
+      const spec = drawioXmlParserService.parseDrawioXml(currentXml);
+      const markdown = architectureMarkdownService.renderArchitectureMarkdown(spec);
+      const mdFilePath = path.join(path.dirname(context.diagramFilePath), "ARCHITECTURE.md");
+      if (this.repository.saveMarkdownDoc !== undefined) {
+        await this.repository.saveMarkdownDoc(mdFilePath, markdown);
+      } else {
+        await this.repository.saveDiagramXml(mdFilePath, markdown);
+      }
+      const relMd = path.relative(context.workspaceRoot, mdFilePath).replace(/\\/g, "/");
+      const displayPath = relMd.length > 0 && !relMd.startsWith("..") ? relMd : "ARCHITECTURE.md";
+      const tabCount = architectureMarkdownService.buildMermaidTabItems(spec).length;
+      httpJsonService.sendJsonResponse(response, 200, {
+        ok: true,
+        displayPath,
+        tabCount,
+      });
+    } catch {
+      httpJsonService.sendJsonResponse(response, 500, {
+        error: "Failed to export ARCHITECTURE.md.",
       });
     }
   }

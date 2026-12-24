@@ -73,6 +73,11 @@ export class WorkspaceArchitectureRepository implements ArchitectureRepository {
     await writeFile(filePath, xml, "utf8");
   }
 
+  public async saveMarkdownDoc(filePath: string, markdown: string): Promise<void> {
+    await mkdir(path.dirname(filePath), { recursive: true });
+    await writeFile(filePath, markdown, "utf8");
+  }
+
   public async readDiagramXml(filePath: string): Promise<string | null> {
     if (!(await filesystemPathService.pathExists(filePath))) {
       return null;
@@ -100,11 +105,8 @@ export class WorkspaceArchitectureRepository implements ArchitectureRepository {
       projectName,
       baseSpec,
     );
-    const umlClassPage = await umlSourceScannerService.scanWorkspaceUmlClassPage(
-      resolvedRoot,
-      projectName,
-    );
-    if (umlClassPage === null) {
+    const umlPages = await umlSourceScannerService.scanWorkspaceUmlPages(resolvedRoot, projectName);
+    if (umlPages.length === 0) {
       return withInfra;
     }
     return {
@@ -112,7 +114,7 @@ export class WorkspaceArchitectureRepository implements ArchitectureRepository {
       layers: withInfra.layers,
       nodes: withInfra.nodes,
       edges: withInfra.edges,
-      umlPages: [umlClassPage],
+      umlPages,
     };
   }
 }

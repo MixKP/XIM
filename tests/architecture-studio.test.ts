@@ -1291,7 +1291,10 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
       tabs.push(tabMatch[1] ?? "");
       tabMatch = tabPattern.exec(selfXml);
     }
-    assert.equal(tabs.length, 2);
+    assert.ok(
+      tabs.length >= 3,
+      `Expected Architecture tab + multiple focused UML sub-domain tabs, got ${tabs.length}`,
+    );
 
     const archTabResult = assertZeroBoxIntersections(
       tabs[0] ?? "",
@@ -1309,26 +1312,150 @@ void describe("Native draw.io architecture engine, xim arch popup studio & MCP t
       }
     }
 
-    const umlClassPage = selfScanned.umlPages?.find((page) => page.diagramKind === "uml-class");
-    assert.ok(umlClassPage !== undefined && umlClassPage.diagramKind === "uml-class");
+    const umlClassPages = (selfScanned.umlPages ?? []).filter(
+      (page) => page.diagramKind === "uml-class",
+    );
     assert.ok(
-      (umlClassPage.relations?.length ?? 0) >= 10,
-      `Expected >= 10 connected UML relations, got ${umlClassPage.relations?.length ?? 0}`,
+      umlClassPages.length >= 2,
+      `Expected >= 2 focused UML tabs, got ${umlClassPages.length}`,
+    );
+    let totalUmlRelations = 0;
+    for (const page of umlClassPages) {
+      assert.ok(
+        page.classes.length <= 8,
+        `Expected <= 8 classes in focused tab '${page.title}', got ${page.classes.length}`,
+      );
+      totalUmlRelations += page.relations?.length ?? 0;
+    }
+    assert.ok(
+      totalUmlRelations >= 12,
+      `Expected >= 12 total connected UML relations across tabs, got ${totalUmlRelations}`,
     );
 
-    const umlTabResult = assertZeroBoxIntersections(tabs[1] ?? "", (box) =>
-      box.style.includes("ximUml=class"),
-    );
-    for (const edge of umlTabResult.edges) {
-      if (edge.style.includes("ximRel=extends") || edge.style.includes("ximRel=implements")) {
-        const srcBox = umlTabResult.boxesById.get(edge.source);
-        const tgtBox = umlTabResult.boxesById.get(edge.target);
-        assert.ok(srcBox !== undefined && tgtBox !== undefined);
-        assert.ok(
-          tgtBox.y <= srcBox.y,
-          `Expected base/interface ${edge.target} above or level with ${edge.source}`,
-        );
+    let hasHorizontalSidePort = false;
+    for (let tabIdx = 1; tabIdx < tabs.length; tabIdx += 1) {
+      const umlXml = tabs[tabIdx] ?? "";
+      assert.match(umlXml, /rounded=1;arcSize=8;/);
+      assert.match(umlXml, /fontFamily=Courier New;/);
+      assert.match(umlXml, /strokeColor=#1E293B;/);
+      const umlTabResult = assertZeroBoxIntersections(umlXml, (box) =>
+        box.style.includes("ximUml=class"),
+      );
+      for (const edge of umlTabResult.edges) {
+        const exitX = readStyleNumber(edge.style, "exitX");
+        const entryX = readStyleNumber(edge.style, "entryX");
+        if ((exitX === 0 || exitX === 1) && (entryX === 0 || entryX === 1)) {
+          hasHorizontalSidePort = true;
+        }
       }
+    }
+    assert.equal(hasHorizontalSidePort, true, "Expected left-to-right side-port step connectors");
+  });
+
+  void it("supports hybrid Mermaid direction-LR ARCHITECTURE.md export in CLI and dual-view xim arch studio", async () => {
+    const tempWorkspace = await mkdtemp(path.join(os.tmpdir(), "xim-hybrid-arch-"));
+    try {
+      await mkdir(path.join(tempWorkspace, "src", "domain"), { recursive: true });
+      await mkdir(path.join(tempWorkspace, "src", "adapters"), { recursive: true });
+      await writeFile(
+        path.join(tempWorkspace, "src", "domain", "account.ts"),
+        [
+          "export interface AccountRepository {",
+          "  save(account: Account): Promise<void>;",
+          "}",
+          "export class Account {",
+          "  public readonly id: string = '';",
+          "}",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempWorkspace, "src", "adapters", "sql-account-repo.ts"),
+        [
+          'import { Account, type AccountRepository } from "../domain/account.js";',
+          "export class SqlAccountRepository implements AccountRepository {",
+          "  private readonly accounts: Account[] = [];",
+          "  public async save(account: Account): Promise<void> {",
+          "    this.accounts.push(account);",
+          "  }",
+          "}",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const repository = new WorkspaceArchitectureRepository();
+      const studioLauncher = new HttpArchitectureStudioLauncher(repository);
+      const archCommand = new ArchCommand(repository, studioLauncher);
+
+      const exitCode = await archCommand.execute(["mermaid", "--cwd", tempWorkspace]);
+      assert.equal(exitCode, 0);
+
+      const markdownPath = path.join(tempWorkspace, "docs", "ARCHITECTURE.md");
+      const exportedMd = await readFile(markdownPath, "utf8");
+      assert.match(exportedMd, /## System Layer Overview/);
+      assert.match(exportedMd, /```mermaid\nflowchart TB/);
+      assert.match(exportedMd, /```mermaid\nclassDiagram\n {2}direction LR/);
+
+      const diagramPath = path.join(tempWorkspace, "docs", "architecture.drawio");
+      const session = await studioLauncher.launchStudio({
+        diagramFilePath: diagramPath,
+        workspaceRoot: tempWorkspace,
+        shouldOpenBrowser: false,
+        shouldWaitUntilClosed: false,
+      });
+
+      try {
+        const html = await (await fetch(`${session.studioUrl}/`)).text();
+        assert.match(html, /id="drawioViewBtn"/);
+        assert.match(html, /id="mermaidViewBtn"/);
+        assert.match(html, /id="exportMdBtn"/);
+        assert.match(html, /id="mermaidPanel"/);
+        assert.equal(html.includes('style="'), false);
+
+        const mermaidResp = await fetch(`${session.studioUrl}/api/mermaid`);
+        assert.equal(mermaidResp.status, 200);
+        const mermaidPayload: unknown = await mermaidResp.json();
+        assert.ok(filesystemPathService.isPlainRecord(mermaidPayload));
+        assert.equal(mermaidPayload["filePath"], undefined);
+        assert.equal(typeof mermaidPayload["markdown"], "string");
+        assert.match(String(mermaidPayload["markdown"]), /direction LR/);
+        const payloadTabs = mermaidPayload["tabs"];
+        assert.ok(Array.isArray(payloadTabs) && payloadTabs.length >= 2);
+        const firstTab: unknown = payloadTabs[0];
+        assert.ok(filesystemPathService.isPlainRecord(firstTab));
+        assert.match(String(firstTab["svgDataUri"]), /^data:image\/svg\+xml/);
+
+        const crossOriginExport = await fetch(`${session.studioUrl}/api/export-markdown`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Origin: "https://evil.example",
+          },
+          body: "{}",
+        });
+        assert.equal(crossOriginExport.status, 403);
+
+        const exportResp = await fetch(`${session.studioUrl}/api/export-markdown`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Origin: session.studioUrl,
+          },
+          body: "{}",
+        });
+        assert.equal(exportResp.status, 200);
+        const exportPayload: unknown = await exportResp.json();
+        assert.ok(filesystemPathService.isPlainRecord(exportPayload));
+        assert.equal(exportPayload["ok"], true);
+        assert.equal(exportPayload["filePath"], undefined);
+        assert.equal(exportPayload["displayPath"], "docs/ARCHITECTURE.md");
+      } finally {
+        await session.closeServer();
+      }
+    } finally {
+      await rm(tempWorkspace, { recursive: true, force: true });
     }
   });
 });

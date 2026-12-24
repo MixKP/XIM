@@ -174,31 +174,31 @@ export interface RawDrawioDiagramTab {
 export const UML_STEREOTYPE_PALETTE: Readonly<
   Record<UmlClassStereotype, { readonly headerFill: string; readonly stroke: string }>
 > = {
-  class: { headerFill: "#F1F5F9", stroke: "#334155" },
-  interface: { headerFill: "#DBEAFE", stroke: "#2563EB" },
-  abstract: { headerFill: "#F3E8FF", stroke: "#9333EA" },
-  enum: { headerFill: "#FEF3C7", stroke: "#D97706" },
-  service: { headerFill: "#D1FAE5", stroke: "#059669" },
-  "value-object": { headerFill: "#E0F2FE", stroke: "#0284C7" },
+  class: { headerFill: "#FDE68A", stroke: "#1E293B" },
+  interface: { headerFill: "#BAE6FD", stroke: "#1E293B" },
+  abstract: { headerFill: "#E9D5FF", stroke: "#1E293B" },
+  enum: { headerFill: "#FED7AA", stroke: "#1E293B" },
+  service: { headerFill: "#A7F3D0", stroke: "#1E293B" },
+  "value-object": { headerFill: "#DDD6FE", stroke: "#1E293B" },
 };
 
 export const UML_RELATION_STYLE_LOOKUP: Readonly<Record<UmlRelationKind, string>> = {
   extends:
-    "edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=0;endSize=12;labelBackgroundColor=#FFFFFF;",
+    "edgeStyle=orthogonalEdgeStyle;rounded=1;arcSize=14;html=1;strokeColor=#1E293B;strokeWidth=1.6;endArrow=block;endFill=0;endSize=12;labelBackgroundColor=#FFFFFF;",
   implements:
-    "edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#2563EB;strokeWidth=1.5;dashed=1;endArrow=block;endFill=0;endSize=12;labelBackgroundColor=#FFFFFF;",
+    "edgeStyle=orthogonalEdgeStyle;rounded=1;arcSize=14;html=1;strokeColor=#1E293B;strokeWidth=1.5;dashed=1;endArrow=block;endFill=0;endSize=12;labelBackgroundColor=#FFFFFF;",
   composition:
-    "edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0F172A;strokeWidth=1.5;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endFill=0;labelBackgroundColor=#FFFFFF;",
+    "edgeStyle=orthogonalEdgeStyle;rounded=1;arcSize=14;html=1;strokeColor=#1E293B;strokeWidth=1.6;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endFill=0;labelBackgroundColor=#FFFFFF;",
   aggregation:
-    "edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#334155;strokeWidth=1.5;startArrow=diamondThin;startFill=0;startSize=14;endArrow=open;endFill=0;labelBackgroundColor=#FFFFFF;",
+    "edgeStyle=orthogonalEdgeStyle;rounded=1;arcSize=14;html=1;strokeColor=#1E293B;strokeWidth=1.5;startArrow=diamondThin;startFill=0;startSize=14;endArrow=open;endFill=0;labelBackgroundColor=#FFFFFF;",
   dependency:
-    "edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#64748B;strokeWidth=1.3;dashed=1;endArrow=open;endFill=0;endSize=10;labelBackgroundColor=#FFFFFF;",
+    "edgeStyle=orthogonalEdgeStyle;rounded=1;arcSize=14;html=1;strokeColor=#475569;strokeWidth=1.3;dashed=1;endArrow=open;endFill=0;endSize=10;labelBackgroundColor=#FFFFFF;",
   association:
-    "edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#475569;strokeWidth=1.4;endArrow=open;endFill=0;endSize=10;labelBackgroundColor=#FFFFFF;",
+    "edgeStyle=orthogonalEdgeStyle;rounded=1;arcSize=14;html=1;strokeColor=#1E293B;strokeWidth=1.4;endArrow=open;endFill=0;endSize=10;labelBackgroundColor=#FFFFFF;",
   include:
-    "edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#2563EB;strokeWidth=1.3;dashed=1;endArrow=open;endFill=0;endSize=10;labelBackgroundColor=#FFFFFF;",
+    "edgeStyle=orthogonalEdgeStyle;rounded=1;arcSize=14;html=1;strokeColor=#2563EB;strokeWidth=1.3;dashed=1;endArrow=open;endFill=0;endSize=10;labelBackgroundColor=#FFFFFF;",
   extend:
-    "edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#7C3AED;strokeWidth=1.3;dashed=1;endArrow=open;endFill=0;endSize=10;labelBackgroundColor=#FFFFFF;",
+    "edgeStyle=orthogonalEdgeStyle;rounded=1;arcSize=14;html=1;strokeColor=#7C3AED;strokeWidth=1.3;dashed=1;endArrow=open;endFill=0;endSize=10;labelBackgroundColor=#FFFFFF;",
 };
 
 export const UML_SEQUENCE_MSG_STYLE_LOOKUP: Readonly<Record<UmlSequenceMessageKind, string>> = {

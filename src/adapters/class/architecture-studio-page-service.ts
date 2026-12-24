@@ -61,8 +61,21 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string, cspNonce?: string): s
     button.primary:hover { background: #1d4ed8; }
     button.accent { background: #0284c7; border-color: #38bdf8; }
     button.accent:hover { background: #0369a1; }
+    button.active { background: #0f766e; border-color: #14b8a6; }
+    .is-hidden { display: none !important; }
+    .view-switch { display: inline-flex; border: 1px solid #475569; border-radius: 6px; overflow: hidden; }
+    .view-switch button { border: 0; border-radius: 0; }
     #offlineHint { display: none; background: #78350f; color: #fef3c7; padding: 8px 16px; font-size: 13px; border-bottom: 1px solid #b45309; align-items: center; justify-content: space-between; gap: 12px; }
     #diagramFrame { width: 100%; height: calc(100vh - 52px); border: 0; display: block; background: #ffffff; }
+    #mermaidPanel { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.65fr); height: calc(100vh - 52px); background: #0f172a; }
+    .mermaid-left { display: flex; flex-direction: column; overflow: hidden; border-right: 1px solid #334155; background: #f8fafc; }
+    .mermaid-tabs { display: flex; gap: 6px; padding: 10px 14px; background: #1e293b; border-bottom: 1px solid #334155; overflow-x: auto; }
+    .mermaid-tab-btn { font-size: 12px; padding: 5px 10px; }
+    .mermaid-preview-wrap { flex: 1; overflow: auto; padding: 18px; display: flex; align-items: flex-start; justify-content: center; }
+    #mermaidPreviewImg { max-width: 100%; height: auto; border: 1px solid #cbd5e1; border-radius: 10px; background: #ffffff; }
+    .mermaid-right { display: flex; flex-direction: column; overflow: hidden; }
+    .mermaid-code-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: #1e293b; border-bottom: 1px solid #334155; font-size: 12px; color: #cbd5e1; }
+    .mermaid-pre { flex: 1; overflow: auto; padding: 14px; font-family: ui-monospace, SFMono-Regular, "Courier New", monospace; font-size: 12px; line-height: 1.5; color: #e2e8f0; white-space: pre; }
     #doneBanner { display: none; height: calc(100vh - 52px); align-items: center; justify-content: center; flex-direction: column; gap: 12px; text-align: center; padding: 24px; }
     .done-copy { color: #94a3b8; max-width: 520px; line-height: 1.5; }
     #fileInput { display: none; }
@@ -79,6 +92,10 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string, cspNonce?: string): s
       <span id="statusBadge" class="badge" role="status" aria-live="polite">Loading draw.io...</span>
     </div>
     <div class="actions">
+      <div class="view-switch" role="group" aria-label="Switch diagram view">
+        <button id="drawioViewBtn" class="active" type="button">Draw.io Canvas</button>
+        <button id="mermaidViewBtn" type="button">Mermaid &amp; Preview</button>
+      </div>
       <select id="techSelect" aria-label="Select technology stack logo">${techOptionsHtml}</select>
       <button id="addTechBtn" class="accent" type="button">+ Add Tech</button>
       <select id="umlSelect" aria-label="Select UML diagram tab type">
@@ -88,6 +105,7 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string, cspNonce?: string): s
         <option value="uml-state">UML State</option>
       </select>
       <button id="addUmlBtn" class="accent" type="button">+ Add UML</button>
+      <button id="exportMdBtn" type="button">Export ARCHITECTURE.md</button>
       <a class="btn" href="/api/library.xml" download="xim-system-design-library.xml">Icons .xml</a>
       <input id="fileInput" type="file" accept=".drawio,.xml" />
       <button id="importBtn" type="button">Import .drawio</button>
@@ -96,10 +114,25 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string, cspNonce?: string): s
     </div>
   </header>
   <div id="offlineHint" role="alert">
-    <span>Unable to reach <code>embed.diagrams.net</code>. Your diagram at <code>${safeLabel}</code> already embeds self-contained SVG tech icons and can be opened offline in draw.io Desktop or the VS Code Draw.io extension.</span>
+    <span>Unable to reach <code>embed.diagrams.net</code>. Switch to <strong>Mermaid &amp; Preview</strong> for offline viewing, or open <code>${safeLabel}</code> in draw.io Desktop / VS Code.</span>
     <button id="retryLoadBtn" type="button">Retry</button>
   </div>
   <iframe id="diagramFrame" title="draw.io Architecture Diagram Editor" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-downloads allow-popups allow-modals allow-forms" src="${DRAWIO_EMBED_URL}"></iframe>
+  <section id="mermaidPanel" class="is-hidden" aria-label="Mermaid and SVG preview">
+    <div class="mermaid-left">
+      <div id="mermaidTabs" class="mermaid-tabs" role="tablist"></div>
+      <div class="mermaid-preview-wrap">
+        <img id="mermaidPreviewImg" alt="Architecture and UML diagram SVG preview" />
+      </div>
+    </div>
+    <div class="mermaid-right">
+      <div class="mermaid-code-bar">
+        <span id="mermaidTabTitle">Mermaid Source</span>
+        <button id="copyMermaidBtn" type="button">Copy Mermaid</button>
+      </div>
+      <pre class="mermaid-pre"><code id="mermaidCodeBox"></code></pre>
+    </div>
+  </section>
   <div id="doneBanner">
     <h2>Architecture Saved</h2>
     <p class="done-copy">Your changes were synced to <code>${safeLabel}</code>. You can close this tab and return to your terminal or AI assistant.</p>
@@ -118,9 +151,20 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string, cspNonce?: string): s
     const reloadBtn = document.getElementById("reloadBtn");
     const finishBtn = document.getElementById("finishBtn");
     const retryLoadBtn = document.getElementById("retryLoadBtn");
+    const drawioViewBtn = document.getElementById("drawioViewBtn");
+    const mermaidViewBtn = document.getElementById("mermaidViewBtn");
+    const exportMdBtn = document.getElementById("exportMdBtn");
+    const mermaidPanel = document.getElementById("mermaidPanel");
+    const mermaidTabs = document.getElementById("mermaidTabs");
+    const mermaidPreviewImg = document.getElementById("mermaidPreviewImg");
+    const mermaidCodeBox = document.getElementById("mermaidCodeBox");
+    const mermaidTabTitle = document.getElementById("mermaidTabTitle");
+    const copyMermaidBtn = document.getElementById("copyMermaidBtn");
     const ximLibraryItems = ${libraryEntriesJson};
     const ximUmlLibraryItems = ${umlLibraryEntriesJson};
     let currentXml = "";
+    let cachedMermaidTabs = [];
+    let activeMermaidTabId = "";
     let isClosed = false;
     let isEditorReady = false;
 
@@ -366,29 +410,77 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string, cspNonce?: string): s
       }
     });
 
-    addUmlBtn.addEventListener("click", async () => {
-      const selectedKind = umlSelect.value;
-      if (!selectedKind) return;
+    function renderMermaidTabSelection(tabId) {
+      const selected = cachedMermaidTabs.find((item) => item.id === tabId) || cachedMermaidTabs[0];
+      if (!selected) return;
+      activeMermaidTabId = selected.id;
+      mermaidTabTitle.textContent = selected.title;
+      mermaidCodeBox.textContent = selected.mermaidCode;
+      mermaidPreviewImg.src = selected.svgDataUri;
+      mermaidTabs.querySelectorAll("button").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tabId === selected.id);
+      });
+    }
+
+    async function loadMermaidView() {
+      setStatus("Loading Mermaid...", "saving");
+      const response = await fetch("/api/mermaid");
+      if (!response.ok) {
+        setStatus("Mermaid load failed", "error");
+        return;
+      }
+      const data = await response.json();
+      cachedMermaidTabs = Array.isArray(data.tabs) ? data.tabs : [];
+      mermaidTabs.textContent = "";
+      for (const tab of cachedMermaidTabs) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "mermaid-tab-btn";
+        btn.dataset.tabId = tab.id;
+        btn.textContent = tab.title;
+        btn.addEventListener("click", () => renderMermaidTabSelection(tab.id));
+        mermaidTabs.appendChild(btn);
+      }
+      renderMermaidTabSelection(activeMermaidTabId);
+      setStatus("Mermaid ready (" + cachedMermaidTabs.length + " view(s))", "");
+    }
+
+    drawioViewBtn.addEventListener("click", () => {
+      drawioViewBtn.classList.add("active");
+      mermaidViewBtn.classList.remove("active");
+      mermaidPanel.classList.add("is-hidden");
+      frame.classList.remove("is-hidden");
+    });
+
+    mermaidViewBtn.addEventListener("click", () => {
+      mermaidViewBtn.classList.add("active");
+      drawioViewBtn.classList.remove("active");
+      frame.classList.add("is-hidden");
+      mermaidPanel.classList.remove("is-hidden");
+      void loadMermaidView();
+    });
+
+    copyMermaidBtn.addEventListener("click", async () => {
+      if (!navigator.clipboard) return;
+      await navigator.clipboard.writeText(mermaidCodeBox.textContent || "");
+      setStatus("Copied Mermaid code", "");
+    });
+
+    exportMdBtn.addEventListener("click", async () => {
       setControlsBusy(true);
-      setStatus("Adding " + selectedKind + " tab...", "saving");
+      setStatus("Exporting ARCHITECTURE.md...", "saving");
       try {
-        const response = await fetch("/api/uml-pages", {
+        const response = await fetch("/api/export-markdown", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kind: selectedKind })
+          body: "{}"
         });
         if (!response.ok) {
-          setStatus("Add UML failed", "error");
+          setStatus("Export failed", "error");
           return;
         }
         const data = await response.json();
-        currentXml = data.xml || currentXml;
-        frame.contentWindow.postMessage(JSON.stringify({
-          action: "load",
-          autosave: 1,
-          xml: currentXml
-        }), "${DRAWIO_EMBED_ORIGIN}");
-        setStatus("Added UML tab (" + data.umlTabCount + " UML tab(s))", "");
+        setStatus("Exported " + (data.displayPath || "ARCHITECTURE.md"), "");
       } finally {
         setControlsBusy(false);
       }

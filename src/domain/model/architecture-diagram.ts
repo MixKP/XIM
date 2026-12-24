@@ -167,3 +167,5 @@ export const DEFAULT_LAYER_BY_KIND: Readonly<
   external: { id: "external-layer", label: "External Services" },
   module: { id: "components-layer", label: "Components" },
 };
+
+export const DEFAULT_ARCHITECTURE_MARKDOWN_FILE = "docs/ARCHITECTURE.md";

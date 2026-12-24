@@ -1,5 +1,9 @@
 export type GridEdgeRouteKind =
-  "direct-horizontal" | "row-bypass" | "adjacent-corridor" | "alley-manhattan";
+  | "direct-horizontal"
+  | "adjacent-column-step"
+  | "row-bypass"
+  | "adjacent-corridor"
+  | "alley-manhattan";
 
 export interface GridNodePlacement {
   readonly id: string;

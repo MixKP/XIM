@@ -1,6 +1,4 @@
 import type {
-  AlleyBounds,
-  CorridorBounds,
   EdgeWaypoint,
   GridColumnLayoutOptions,
   GridColumnLayoutResult,
@@ -14,6 +12,7 @@ import type {
   PositionedBoxRect,
   RoutedGridEdge,
 } from "../model/diagram-layout.js";
+import { umlClassLayoutService } from "./uml-class-layout-service.js";
 
 type BoxFace = "top" | "bottom" | "left" | "right";
 
@@ -106,22 +105,51 @@ const sortEdgesForDeterministicRouting = (
   });
 };
 
+const createPlannedEdge = (
+  edge: GridEdgeInput,
+  overrides: Partial<Omit<PlannedGridEdge, "id" | "from" | "to">> & {
+    readonly routeKind: PlannedGridEdge["routeKind"];
+  },
+): PlannedGridEdge => {
+  return {
+    id: edge.id,
+    from: edge.from,
+    to: edge.to,
+    routeKind: overrides.routeKind,
+    isGoingDown: overrides.isGoingDown ?? false,
+    isGoingRight: overrides.isGoingRight ?? true,
+    alleyIndex: overrides.alleyIndex ?? -1,
+    alleyTrackIndex: overrides.alleyTrackIndex ?? 0,
+    departCorridorIndex: overrides.departCorridorIndex ?? -1,
+    departTrackIndex: overrides.departTrackIndex ?? 0,
+    arriveCorridorIndex: overrides.arriveCorridorIndex ?? -1,
+    arriveTrackIndex: overrides.arriveTrackIndex ?? 0,
+    rowBypassIndex: overrides.rowBypassIndex ?? -1,
+    rowBypassTrackIndex: overrides.rowBypassTrackIndex ?? 0,
+  };
+};
+
+const buildOccupiedRowMap = (
+  placements: readonly GridNodePlacement[],
+): ReadonlyMap<number, ReadonlySet<number>> => {
+  const occupiedByRow = new Map<number, Set<number>>();
+  for (const item of placements) {
+    const rowCols = occupiedByRow.get(item.globalRow) ?? new Set<number>();
+    rowCols.add(item.col);
+    occupiedByRow.set(item.globalRow, rowCols);
+  }
+  return occupiedByRow;
+};
+
 const planGridCorridors = (
   placements: readonly GridNodePlacement[],
   edges: readonly GridEdgeInput[],
   maxCols: number,
   totalGlobalRows: number,
+  preferHorizontalFlow = false,
 ): GridRoutingPlan => {
   const placementById = new Map(placements.map((item) => [item.id, item]));
-  const occupiedByRow = new Map<number, Set<number>>();
-  for (const item of placements) {
-    let rowCols = occupiedByRow.get(item.globalRow);
-    if (rowCols === undefined) {
-      rowCols = new Set<number>();
-      occupiedByRow.set(item.globalRow, rowCols);
-    }
-    rowCols.add(item.col);
-  }
+  const occupiedByRow = buildOccupiedRowMap(placements);
 
   const alleyTrackCounts = new Array<number>(maxCols + 1).fill(0);
   const corridorTrackCounts = new Array<number>(totalGlobalRows + 1).fill(0);
@@ -135,48 +163,44 @@ const planGridCorridors = (
       continue;
     }
     const rowDiff = tgt.globalRow - src.globalRow;
+    const colDiff = Math.abs(tgt.col - src.col);
     const isGoingDown = rowDiff > 0;
     const isGoingRight = tgt.col >= src.col;
 
     if (rowDiff === 0) {
       const isBlocked = hasOccupiedColumnBetween(src.globalRow, src.col, tgt.col, occupiedByRow);
       if (!isBlocked) {
-        plannedEdges.push({
-          id: edge.id,
-          from: edge.from,
-          to: edge.to,
-          routeKind: "direct-horizontal",
-          isGoingDown: false,
-          isGoingRight,
-          alleyIndex: -1,
-          alleyTrackIndex: 0,
-          departCorridorIndex: -1,
-          departTrackIndex: 0,
-          arriveCorridorIndex: -1,
-          arriveTrackIndex: 0,
-          rowBypassIndex: -1,
-          rowBypassTrackIndex: 0,
-        });
+        plannedEdges.push(
+          createPlannedEdge(edge, { routeKind: "direct-horizontal", isGoingRight }),
+        );
         continue;
       }
       const bypassTrackIndex = rowBypassTrackCounts[src.globalRow] ?? 0;
       rowBypassTrackCounts[src.globalRow] = bypassTrackIndex + 1;
-      plannedEdges.push({
-        id: edge.id,
-        from: edge.from,
-        to: edge.to,
-        routeKind: "row-bypass",
-        isGoingDown: false,
-        isGoingRight,
-        alleyIndex: -1,
-        alleyTrackIndex: 0,
-        departCorridorIndex: -1,
-        departTrackIndex: 0,
-        arriveCorridorIndex: -1,
-        arriveTrackIndex: 0,
-        rowBypassIndex: src.globalRow,
-        rowBypassTrackIndex: bypassTrackIndex,
-      });
+      plannedEdges.push(
+        createPlannedEdge(edge, {
+          routeKind: "row-bypass",
+          isGoingRight,
+          rowBypassIndex: src.globalRow,
+          rowBypassTrackIndex: bypassTrackIndex,
+        }),
+      );
+      continue;
+    }
+
+    if (preferHorizontalFlow && colDiff === 1) {
+      const alleyIdx = Math.max(src.col, tgt.col);
+      const alleyTrackIdx = alleyTrackCounts[alleyIdx] ?? 0;
+      alleyTrackCounts[alleyIdx] = alleyTrackIdx + 1;
+      plannedEdges.push(
+        createPlannedEdge(edge, {
+          routeKind: "adjacent-column-step",
+          isGoingDown,
+          isGoingRight,
+          alleyIndex: alleyIdx,
+          alleyTrackIndex: alleyTrackIdx,
+        }),
+      );
       continue;
     }
 
@@ -184,22 +208,17 @@ const planGridCorridors = (
       const corridorIdx = Math.max(src.globalRow, tgt.globalRow);
       const trackIdx = corridorTrackCounts[corridorIdx] ?? 0;
       corridorTrackCounts[corridorIdx] = trackIdx + 1;
-      plannedEdges.push({
-        id: edge.id,
-        from: edge.from,
-        to: edge.to,
-        routeKind: "adjacent-corridor",
-        isGoingDown,
-        isGoingRight,
-        alleyIndex: -1,
-        alleyTrackIndex: 0,
-        departCorridorIndex: corridorIdx,
-        departTrackIndex: trackIdx,
-        arriveCorridorIndex: corridorIdx,
-        arriveTrackIndex: trackIdx,
-        rowBypassIndex: -1,
-        rowBypassTrackIndex: 0,
-      });
+      plannedEdges.push(
+        createPlannedEdge(edge, {
+          routeKind: "adjacent-corridor",
+          isGoingDown,
+          isGoingRight,
+          departCorridorIndex: corridorIdx,
+          departTrackIndex: trackIdx,
+          arriveCorridorIndex: corridorIdx,
+          arriveTrackIndex: trackIdx,
+        }),
+      );
       continue;
     }
 
@@ -215,22 +234,19 @@ const planGridCorridors = (
     const arriveTrackIdx = corridorTrackCounts[arriveCorridorIdx] ?? 0;
     corridorTrackCounts[arriveCorridorIdx] = arriveTrackIdx + 1;
 
-    plannedEdges.push({
-      id: edge.id,
-      from: edge.from,
-      to: edge.to,
-      routeKind: "alley-manhattan",
-      isGoingDown,
-      isGoingRight,
-      alleyIndex: alleyIdx,
-      alleyTrackIndex: alleyTrackIdx,
-      departCorridorIndex: departCorridorIdx,
-      departTrackIndex: departTrackIdx,
-      arriveCorridorIndex: arriveCorridorIdx,
-      arriveTrackIndex: arriveTrackIdx,
-      rowBypassIndex: -1,
-      rowBypassTrackIndex: 0,
-    });
+    plannedEdges.push(
+      createPlannedEdge(edge, {
+        routeKind: "alley-manhattan",
+        isGoingDown,
+        isGoingRight,
+        alleyIndex: alleyIdx,
+        alleyTrackIndex: alleyTrackIdx,
+        departCorridorIndex: departCorridorIdx,
+        departTrackIndex: departTrackIdx,
+        arriveCorridorIndex: arriveCorridorIdx,
+        arriveTrackIndex: arriveTrackIdx,
+      }),
+    );
   }
 
   return {
@@ -262,7 +278,7 @@ const computeTrackPosition = (
 const resolveEdgeFaces = (
   edge: PlannedGridEdge,
 ): { readonly exitFace: BoxFace; readonly entryFace: BoxFace } => {
-  if (edge.routeKind === "direct-horizontal") {
+  if (edge.routeKind === "direct-horizontal" || edge.routeKind === "adjacent-column-step") {
     return edge.isGoingRight
       ? { exitFace: "right", entryFace: "left" }
       : { exitFace: "left", entryFace: "right" };
@@ -371,6 +387,27 @@ const buildSingleRoutedEdge = (
     return buildDirectHorizontalRoute(edge, src, tgt, srcFrac);
   }
 
+  if (edge.routeKind === "adjacent-column-step") {
+    const exitX = edge.isGoingRight ? 1 : 0;
+    const entryX = edge.isGoingRight ? 0 : 1;
+    const startY = round2(src.y + srcFrac * src.height);
+    const endY = round2(tgt.y + tgtFrac * tgt.height);
+    const alleyX = computeAlleyTrackX(edge, plan, geometry);
+    return {
+      id: edge.id,
+      from: edge.from,
+      to: edge.to,
+      exitX,
+      exitY: srcFrac,
+      entryX,
+      entryY: tgtFrac,
+      waypoints: [
+        { x: alleyX, y: startY },
+        { x: alleyX, y: endY },
+      ],
+    };
+  }
+
   const exitX = srcFrac;
   const entryX = tgtFrac;
   const startX = round2(src.x + exitX * src.width);
@@ -462,6 +499,19 @@ const buildSingleRoutedEdge = (
   };
 };
 
+const resolveLeadSortKey = (
+  isSideEdge: boolean,
+  isAlley: boolean,
+  alleyX: number,
+  otherCenterX: number,
+  otherCenterY: number,
+): number => {
+  if (isSideEdge) {
+    return otherCenterY;
+  }
+  return isAlley ? alleyX : otherCenterX;
+};
+
 const routeGridEdges = (
   plan: GridRoutingPlan,
   geometry: GridGeometryContext,
@@ -475,22 +525,32 @@ const routeGridEdges = (
       continue;
     }
     const { exitFace, entryFace } = resolveEdgeFaces(edge);
-    const srcCenterX = src.x + src.width / 2;
-    const tgtCenterX = tgt.x + tgt.width / 2;
+    const isSideEdge =
+      edge.routeKind === "direct-horizontal" || edge.routeKind === "adjacent-column-step";
     const isAlley = edge.routeKind === "alley-manhattan";
-    const alleyX = isAlley ? computeAlleyTrackX(edge, plan, geometry) : tgtCenterX;
-    const srcSortKey = isAlley ? alleyX : tgtCenterX;
-    const tgtSortKey = isAlley ? alleyX : srcCenterX;
+    const alleyX = isAlley ? computeAlleyTrackX(edge, plan, geometry) : tgt.x + tgt.width / 2;
 
     registerFaceLead(faceGroups, edge.from, exitFace, {
       edgeId: edge.id,
       isSource: true,
-      sortKey: srcSortKey,
+      sortKey: resolveLeadSortKey(
+        isSideEdge,
+        isAlley,
+        alleyX,
+        tgt.x + tgt.width / 2,
+        tgt.y + tgt.height / 2,
+      ),
     });
     registerFaceLead(faceGroups, edge.to, entryFace, {
       edgeId: edge.id,
       isSource: false,
-      sortKey: tgtSortKey,
+      sortKey: resolveLeadSortKey(
+        isSideEdge,
+        isAlley,
+        alleyX,
+        src.x + src.width / 2,
+        src.y + src.height / 2,
+      ),
     });
   }
 
@@ -528,73 +588,15 @@ const renderEdgeGeometryLines = (
   ];
 };
 
-const computeGridColumns = (
-  options: GridColumnLayoutOptions,
-  alleyTrackCounts: readonly number[],
-): GridColumnLayoutResult => {
-  const colRelX: number[] = [];
-  const alleyBounds: AlleyBounds[] = [];
-  let cursorRelX = 0;
-
-  for (let col = 0; col < options.maxCols; col += 1) {
-    const base = col === 0 ? options.outerPad : options.baseAlley;
-    const width = Math.max(base, 24 + (alleyTrackCounts[col] ?? 0) * 8);
-    alleyBounds.push({
-      leftX: options.originX + cursorRelX,
-      rightX: options.originX + cursorRelX + width,
-    });
-    cursorRelX += width;
-    colRelX.push(cursorRelX);
-    cursorRelX += options.cellWidth;
-  }
-
-  const rightPad = Math.max(options.outerPad, 24 + (alleyTrackCounts[options.maxCols] ?? 0) * 8);
-  alleyBounds.push({
-    leftX: options.originX + cursorRelX,
-    rightX: options.originX + cursorRelX + rightPad,
-  });
-  return { colRelX, alleyBounds, totalWidth: cursorRelX + rightPad };
-};
-
-const computeGridRows = (
-  options: GridRowLayoutOptions,
-  corridorTrackCounts: readonly number[],
-  rowBypassTrackCounts: readonly number[],
-): GridRowLayoutResult => {
-  const rowY: number[] = [];
-  const corridors: CorridorBounds[] = new Array<CorridorBounds>(options.totalRows + 1);
-  const rowBypassTops: number[] = new Array<number>(options.totalRows).fill(0);
-  corridors[0] = { topY: Math.max(8, options.originY - 28), bottomY: options.originY - 4 };
-  let cursorY = options.originY;
-
-  for (let row = 0; row < options.totalRows; row += 1) {
-    rowY.push(cursorY);
-    const rowBottom = cursorY + (options.rowHeights[row] ?? 100);
-    rowBypassTops[row] = rowBottom;
-    const bypassCount = rowBypassTrackCounts[row] ?? 0;
-    const bypassExtra = bypassCount > 0 ? 16 + bypassCount * 8 : 0;
-    const corridorGap = Math.max(
-      options.baseCorridor,
-      28 + (corridorTrackCounts[row + 1] ?? 0) * 9,
-    );
-    corridors[row + 1] = {
-      topY: rowBottom + bypassExtra + 4,
-      bottomY: rowBottom + bypassExtra + corridorGap - 4,
-    };
-    cursorY = rowBottom + bypassExtra + corridorGap;
-  }
-
-  return { rowY, corridors, rowBypassTops, totalHeight: cursorY + 40 };
-};
-
 class OrthogonalEdgeRouterService {
   public planGridCorridors(
     placements: readonly GridNodePlacement[],
     edges: readonly GridEdgeInput[],
     maxCols: number,
     totalGlobalRows: number,
+    preferHorizontalFlow = false,
   ): GridRoutingPlan {
-    return planGridCorridors(placements, edges, maxCols, totalGlobalRows);
+    return planGridCorridors(placements, edges, maxCols, totalGlobalRows, preferHorizontalFlow);
   }
 
   public routeGridEdges(
@@ -608,7 +610,7 @@ class OrthogonalEdgeRouterService {
     options: GridColumnLayoutOptions,
     alleyTrackCounts: readonly number[],
   ): GridColumnLayoutResult {
-    return computeGridColumns(options, alleyTrackCounts);
+    return umlClassLayoutService.computeGridColumns(options, alleyTrackCounts);
   }
 
   public computeGridRows(
@@ -616,7 +618,11 @@ class OrthogonalEdgeRouterService {
     corridorTrackCounts: readonly number[],
     rowBypassTrackCounts: readonly number[],
   ): GridRowLayoutResult {
-    return computeGridRows(options, corridorTrackCounts, rowBypassTrackCounts);
+    return umlClassLayoutService.computeGridRows(
+      options,
+      corridorTrackCounts,
+      rowBypassTrackCounts,
+    );
   }
 
   public buildPortStyleSuffix(edge: RoutedGridEdge): string {
