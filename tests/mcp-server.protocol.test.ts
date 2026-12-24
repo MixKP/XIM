@@ -223,7 +223,16 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
       const { resources } = await client.listResources();
       assert.ok(resources.some((resource) => resource.uri === "xim://playbooks/core"));
       assert.ok(resources.some((resource) => resource.uri === "xim://playbooks/owasp"));
+      assert.ok(resources.some((resource) => resource.uri === "xim://playbooks/ui-ux"));
       assert.ok(resources.length >= 30);
+
+      const uiUxResource = await client.readResource({ uri: "xim://playbooks/ui-ux" });
+      const uiUxFirst = uiUxResource.contents[0];
+      assert.ok(uiUxFirst !== undefined && "text" in uiUxFirst);
+      assert.match(uiUxFirst.text, /ui-design-principles/);
+      assert.match(uiUxFirst.text, /ux-engineering-and-usability/);
+      assert.match(uiUxFirst.text, /design-system-context-engine/);
+      assert.equal(uiUxFirst.text.includes("isCore:"), false);
 
       const owaspResource = await client.readResource({ uri: "xim://playbooks/owasp" });
       const owaspFirst = owaspResource.contents[0];
@@ -263,6 +272,19 @@ void describe("xim MCP server protocol integration (InMemoryTransport)", () => {
       assert.ok(promptNames.includes("xim-tdd-feature"));
       assert.ok(promptNames.includes("xim-fix-bug"));
       assert.ok(promptNames.includes("xim-architecture-review"));
+      assert.ok(promptNames.includes("xim-design-ui"));
+
+      const designUiPrompt = await client.getPrompt({
+        name: "xim-design-ui",
+        arguments: { featureOrScreen: "billing checkout drawer", cwd: "/tmp/ui" },
+      });
+      const designUiContent = designUiPrompt.messages[0]?.content;
+      assert.ok(designUiContent !== undefined && designUiContent.type === "text");
+      assert.match(designUiContent.text, /ui-ux/);
+      assert.match(designUiContent.text, /design tokens/i);
+      assert.match(designUiContent.text, /8-state/i);
+      assert.match(designUiContent.text, /xim_scan_code/);
+      assert.match(designUiContent.text, /\/tmp\/ui/);
 
       const planReqPrompt = await client.getPrompt({
         name: "xim-plan-requirements",

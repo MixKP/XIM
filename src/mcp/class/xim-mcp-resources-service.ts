@@ -64,6 +64,33 @@ const registerXimResources = (server: McpServer, repository: KnowledgeRepository
     },
   );
 
+  server.registerResource(
+    "xim-ui-ux-playbooks",
+    "xim://playbooks/ui-ux",
+    {
+      title: "xim UI, UX & AI Design System Context Engine Playbooks",
+      description:
+        "Concatenated UI design principles, UX engineering & usability laws, and AI-era Design System Context Engine playbooks with YAML frontmatter stripped.",
+      mimeType: "text/markdown",
+    },
+    async (uri) => {
+      const entries = await repository.findManyBySlugs(["ui-ux"]);
+      const text = entries
+        .map((entry) => `<!-- playbook: ${entry.slug} (${entry.category}) -->\n${entry.content}`)
+        .join("\n\n---\n\n");
+
+      return {
+        contents: [
+          {
+            uri: uri.href,
+            mimeType: "text/markdown",
+            text,
+          },
+        ],
+      };
+    },
+  );
+
   const playbookTemplate = new ResourceTemplate("xim://playbooks/{slug}", {
     list: async () => {
       const summaries = await repository.findSummaries();

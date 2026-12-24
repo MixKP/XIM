@@ -12,11 +12,11 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 75 catalog/language/framework/owasp/workflow guides, and all 454 classified rules", async () => {
+  void it("loads all 8 core playbooks, 76 catalog/language/framework/owasp/workflow guides, and all 462 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
-    assert.equal(allSummaries.length, 83);
+    assert.equal(allSummaries.length, 84);
     assert.ok(
       allSummaries.every((summary) => summary.tags.length > 0),
       "Every built-in playbook must parse non-empty tags (including multi-line Prettier arrays)",
@@ -39,7 +39,7 @@ void describe("MarkdownKnowledgeRepository", () => {
     assert.ok(antiSlopSummaries.some((summary) => summary.slug === "technical-debt-management"));
 
     const principleSummaries = await repository.findSummaries({ category: "principle" });
-    assert.equal(principleSummaries.length, 7);
+    assert.equal(principleSummaries.length, 8);
 
     const architectureSummaries = await repository.findSummaries({ category: "architecture" });
     assert.equal(architectureSummaries.length, 9);
@@ -123,6 +123,11 @@ void describe("MarkdownKnowledgeRepository", () => {
         slug: "architecture-governance-c4-and-fitness",
         expectedCount: 8,
         expectedClassification: "Architecture Modeling & Governance",
+      },
+      {
+        slug: "design-system-context-engine",
+        expectedCount: 8,
+        expectedClassification: "AI Design System & Context Engine Principle",
       },
       {
         slug: "oop-and-functional-principles",
@@ -505,7 +510,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 454);
+    assert.equal(totalPatternCount, 462);
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("howto"),
       "ui-components-and-howto-recipes",
@@ -915,20 +920,63 @@ void describe("MarkdownKnowledgeRepository", () => {
     assert.deepEqual(knowledgeService.resolvePlaybookGroupSlugs("ui-ux"), [
       "ui-design-principles",
       "ux-engineering-and-usability",
+      "design-system-context-engine",
     ]);
     assert.deepEqual(knowledgeService.resolvePlaybookGroupSlugs("uiux"), [
       "ui-design-principles",
       "ux-engineering-and-usability",
+      "design-system-context-engine",
     ]);
     assert.deepEqual(knowledgeService.resolvePlaybookGroupSlugs("ui-and-ux"), [
       "ui-design-principles",
       "ux-engineering-and-usability",
+      "design-system-context-engine",
+    ]);
+    assert.deepEqual(knowledgeService.resolvePlaybookGroupSlugs("design-systems"), [
+      "ui-design-principles",
+      "design-system-context-engine",
     ]);
     const uiUxEntries = await repository.findManyBySlugs(["ui-ux"]);
     assert.deepEqual(
       uiUxEntries.map((entry) => entry.slug),
-      ["ui-design-principles", "ux-engineering-and-usability"],
+      ["ui-design-principles", "ux-engineering-and-usability", "design-system-context-engine"],
     );
+    for (const adsAlias of [
+      "ads",
+      "atlaskit",
+      "ads-mcp",
+      "context-engine",
+      "ui-context-engine",
+      "design-tokens",
+      "dtcg",
+      "xcss",
+      "ui-styling-standard",
+      "ui-slop",
+      "figma-mcp",
+    ]) {
+      assert.equal(
+        knowledgeService.resolvePlaybookSlugAlias(adsAlias),
+        "design-system-context-engine",
+      );
+    }
+    const adsGuide = await repository.findBySlug("design-system-context-engine");
+    const adsContent = adsGuide?.content ?? "";
+    for (const marker of [
+      "@atlaskit/tokens",
+      "xcss",
+      "Box",
+      "Stack",
+      "Inline",
+      "ads-mcp",
+      "ensure-design-token-usage",
+      "no-important-styles",
+    ]) {
+      assert.equal(
+        adsContent.includes(marker),
+        true,
+        `Missing expected ADS context engine marker '${marker}'`,
+      );
+    }
     const uxGuide = await repository.findBySlug("ux-engineering-and-usability");
     const uxContent = uxGuide?.content ?? "";
     for (const marker of [
@@ -1332,7 +1380,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       assert.equal(overridden?.title, "Custom Naming Override");
 
       const summaries = await repository.findSummaries();
-      assert.equal(summaries.length, 84);
+      assert.equal(summaries.length, 85);
       assert.ok(summaries.some((summary) => summary.slug === "api-errors"));
     } finally {
       await rm(tempDir, { recursive: true, force: true });

@@ -644,4 +644,100 @@ void describe("ScanCodeTool (xim_scan_code) & ScanCommand (xim scan)", () => {
     assert.equal(outcome.report.summary.architectureCount, 0);
     assert.equal(outcome.report.findings.length, 0);
   });
+
+  void it("detects UI Styling Standard and WCAG A11y anti-slop smells in TSX and CSS while allowing semantic token files", async () => {
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "xim-scan-ui-slop-"));
+    try {
+      await mkdir(path.join(tempDir, "src"), { recursive: true });
+      await writeFile(
+        path.join(tempDir, "src", "tokens.css"),
+        [":root {", "  --ds-surface: #0f172a;", "  --ds-accent: #2563eb;", "}", ""].join("\n"),
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempDir, "src", "sloppy-card.tsx"),
+        [
+          "export const SloppyCard = (handleSave: () => void): unknown => (",
+          '  <section style={{ color: "#ff0055" }}>',
+          '    <img src="/hero.png" />',
+          "    <div onClick={handleSave}>Save</div>",
+          "  </section>",
+          ");",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempDir, "src", "sloppy-card.css"),
+        [
+          ".card-btn:focus {",
+          "  outline: none;",
+          "}",
+          ".card-wrap {",
+          "  padding: 12px !important;",
+          "}",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempDir, "src", "clean-card.tsx"),
+        [
+          "export const CleanCard = (handleSave: () => void): unknown => (",
+          '  <section className="card">',
+          '    <img src="/hero.png" alt="Product hero" />',
+          '    <button type="button" onClick={handleSave}>Save</button>',
+          "  </section>",
+          ");",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      await writeFile(
+        path.join(tempDir, "src", "clean-card.css"),
+        [
+          ".card {",
+          "  background: var(--ds-surface);",
+          "}",
+          ".card button:focus-visible {",
+          "  outline: 2px solid var(--ds-accent);",
+          "}",
+          "@media (prefers-reduced-motion: reduce) {",
+          "  * {",
+          "    transition-duration: 0.01ms !important;",
+          "  }",
+          "}",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const scanner = new FilesystemCodeScanner();
+      const outcome = await scanner.scan({ rootPath: tempDir, shouldFailOnMedium: true });
+      assert.equal(outcome.status, "completed");
+      if (outcome.status !== "completed") {
+        return;
+      }
+
+      const ruleIds = new Set(outcome.report.findings.map((finding) => finding.ruleId));
+      assert.equal(ruleIds.has("ui-missing-img-alt"), true);
+      assert.equal(ruleIds.has("ui-clickable-non-interactive-element"), true);
+      assert.equal(ruleIds.has("ui-hardcoded-hex-color"), true);
+      assert.equal(ruleIds.has("ui-focus-outline-removed"), true);
+      assert.equal(ruleIds.has("ui-important-style-override"), true);
+
+      assert.equal(
+        outcome.report.findings.some((finding) => finding.filePath.endsWith("tokens.css")),
+        false,
+        "Token definition files must be allowed to declare raw palette hex values",
+      );
+      assert.equal(
+        outcome.report.findings.some((finding) => finding.filePath.includes("clean-card")),
+        false,
+        "Clean semantic UI components and prefers-reduced-motion overrides must have 0 findings",
+      );
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
+  });
 });

@@ -62,7 +62,7 @@ const buildStudioHtmlPage = (diagramRelativeLabel: string, cspNonce?: string): s
     button.accent { background: #0284c7; border-color: #38bdf8; }
     button.accent:hover { background: #0369a1; }
     button.active { background: #0f766e; border-color: #14b8a6; }
-    .is-hidden { display: none !important; }
+    #diagramFrame.is-hidden, #mermaidPanel.is-hidden { display: none; }
     .view-switch { display: inline-flex; border: 1px solid #475569; border-radius: 6px; overflow: hidden; }
     .view-switch button { border: 0; border-radius: 0; }
     #offlineHint { display: none; background: #78350f; color: #fef3c7; padding: 8px 16px; font-size: 13px; border-bottom: 1px solid #b45309; align-items: center; justify-content: space-between; gap: 12px; }

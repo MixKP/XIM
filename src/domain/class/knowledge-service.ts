@@ -19,9 +19,14 @@ const OWASP_GROUP_YEAR_PATTERN = /^(?:owasp-(?:top-?10-)?|top-?10-)(2\d{3})$/;
 const OWASP_ITEM_SHORTHAND_PATTERN = /^(?:owasp[-_:]?)?a?(\d{1,2})[-_:](2\d{3})$/;
 
 const PLAYBOOK_GROUP_ALIASES: Readonly<Record<string, readonly string[]>> = {
-  "ui-ux": ["ui-design-principles", "ux-engineering-and-usability"],
-  uiux: ["ui-design-principles", "ux-engineering-and-usability"],
-  "ui-and-ux": ["ui-design-principles", "ux-engineering-and-usability"],
+  "ui-ux": ["ui-design-principles", "ux-engineering-and-usability", "design-system-context-engine"],
+  uiux: ["ui-design-principles", "ux-engineering-and-usability", "design-system-context-engine"],
+  "ui-and-ux": [
+    "ui-design-principles",
+    "ux-engineering-and-usability",
+    "design-system-context-engine",
+  ],
+  "design-systems": ["ui-design-principles", "design-system-context-engine"],
   "arch-guild": [
     "architectural-styles",
     "domain-driven-design-and-boundaries",
@@ -158,6 +163,17 @@ const PLAYBOOK_SLUG_ALIASES: Readonly<Record<string, string>> = {
   figma: "ui-design-principles",
   hig: "ui-design-principles",
   "apple-hig": "ui-design-principles",
+  ads: "design-system-context-engine",
+  atlaskit: "design-system-context-engine",
+  "ads-mcp": "design-system-context-engine",
+  "context-engine": "design-system-context-engine",
+  "ui-context-engine": "design-system-context-engine",
+  "design-tokens": "design-system-context-engine",
+  dtcg: "design-system-context-engine",
+  xcss: "design-system-context-engine",
+  "ui-styling-standard": "design-system-context-engine",
+  "ui-slop": "design-system-context-engine",
+  "figma-mcp": "design-system-context-engine",
   ux: "ux-engineering-and-usability",
   "ux-engineering": "ux-engineering-and-usability",
   usability: "ux-engineering-and-usability",

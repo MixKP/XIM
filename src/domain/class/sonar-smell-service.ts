@@ -9,6 +9,7 @@ import { changeVerificationService } from "./change-verification-service.js";
 import { codeLexerService } from "./code-lexer-service.js";
 import { codeMetricsService } from "./code-metrics-service.js";
 import { sonarAstBugService } from "./sonar-ast-bug-service.js";
+import { uiAntiSlopService } from "./ui-anti-slop-service.js";
 
 interface FunctionScope {
   readonly name: string;
@@ -305,6 +306,8 @@ class SonarSmellService {
     for (const metricViolation of codeMetricsService.analyzeCodeFileMetrics(filePath, content)) {
       findings.push(mapChangeViolationToFinding(metricViolation, lines));
     }
+
+    findings.push(...uiAntiSlopService.analyzeFile(filePath, content, isTestFile));
 
     if (!BRACE_LANGUAGE_PATTERN.test(filePath)) {
       return findings;

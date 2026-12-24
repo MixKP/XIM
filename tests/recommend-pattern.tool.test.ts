@@ -1423,6 +1423,7 @@ void describe("xim MCP tools", () => {
     const uiUxText = uiUxResponse.content[0]?.text ?? "";
     assert.match(uiUxText, /<!-- playbook: ui-design-principles \(principle\) -->/);
     assert.match(uiUxText, /<!-- playbook: ux-engineering-and-usability \(principle\) -->/);
+    assert.match(uiUxText, /<!-- playbook: design-system-context-engine \(principle\) -->/);
     assert.equal(uiUxText.includes("Note: Playbook(s) not found"), false);
   });
 
@@ -1547,5 +1548,23 @@ void describe("xim MCP tools", () => {
       /<!-- playbook: architecture-governance-c4-and-fitness \(architecture\) -->/,
     );
     assert.equal(archGuildText.includes("Note: Playbook(s) not found"), false);
+  });
+
+  void it("recommends design-system-context-engine rules for ADS AI context engine, xcss primitives, and static UI styling standards", async () => {
+    const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
+    const tool = new RecommendPatternTool(repository, new ManifestProjectStackDetector());
+
+    const contextEngineResponse = await tool.execute({
+      taskOrSmell: "prevent ai ui slop design tokens xcss primitives mcp context engine",
+    });
+    const contextText = contextEngineResponse.content[0]?.text ?? "";
+    assert.match(contextText, /`design-system-context-engine`/);
+
+    const stylingResponse = await tool.execute({
+      taskOrSmell:
+        "ban dynamic runtime styles important overrides raw hex values ui styling standard",
+    });
+    const stylingText = stylingResponse.content[0]?.text ?? "";
+    assert.match(stylingText, /`design-system-context-engine`/);
   });
 });

@@ -21,6 +21,11 @@ const ARCHITECTURE_REVIEW_ARGS_SCHEMA = {
   cwd: z.string().min(1).optional().describe("Target project root path."),
 };
 
+const DESIGN_UI_ARGS_SCHEMA = {
+  featureOrScreen: z.string().min(1).describe("UI screen, component, or user flow to design."),
+  cwd: z.string().min(1).optional().describe("Target project root path."),
+};
+
 const createUserTextMessage = (
   text: string,
 ): {
@@ -94,6 +99,19 @@ const buildArchitectureReviewPrompt = (scopeOrSmell: string, cwd?: string): stri
   ].join("\n");
 };
 
+const buildDesignUiPrompt = (featureOrScreen: string, cwd?: string): string => {
+  const cwdInstruction = buildCwdSuffix(cwd);
+  return [
+    `Design and implement an anti-slop UI for: ${featureOrScreen}`,
+    "",
+    `1. Load \`xim://playbooks/ui-ux\` (or call \`xim_get_knowledge({ slug: "ui-ux" })\`) and call \`xim_recommend_pattern\`${cwdInstruction} to resolve stack framework and design-system idioms.`,
+    "2. Map layout and visual hierarchy to 3-tier semantic design tokens (`color.*`, `space.*`, `radius.*`) and constrained layout primitives (`Box`, `Stack`, `Inline`, `Grid` / semantic CSS variables) — zero hardcoded hex colors or `!important` overrides.",
+    "3. Implement the complete 8-state interactive matrix (`Default`, `Hover`, `Focus-Visible`, `Active`, `Loading`, `Disabled`, `Empty`, `Error`) with Doherty `< 400ms` perceived performance, Fitts `>= 44x44px` hit targets, Hick single primary CTA, and WCAG 2.2 AA contrast & keyboard navigation.",
+    "4. Follow Red-Green-Refactor TDD with behavioral and accessibility tests (semantic `<button>`, `alt` attributes, `:focus-visible`).",
+    "5. Run `xim_scan_code` (`xim scan --strict`) and `xim_verify_changes` before committing via `xim_create_commit`.",
+  ].join("\n");
+};
+
 const registerXimPrompts = (server: McpServer): void => {
   server.registerPrompt(
     "xim-plan-requirements",
@@ -137,6 +155,17 @@ const registerXimPrompts = (server: McpServer): void => {
       argsSchema: ARCHITECTURE_REVIEW_ARGS_SCHEMA,
     },
     (args) => createUserTextMessage(buildArchitectureReviewPrompt(args.scopeOrSmell, args.cwd)),
+  );
+
+  server.registerPrompt(
+    "xim-design-ui",
+    {
+      title: "Design & Build Anti-Slop UI via Design System Context Engine",
+      description:
+        "Guide token-first, primitive-constrained, 8-state WCAG 2.2 AA UI design and verification using xim UI/UX and ADS Context Engine playbooks.",
+      argsSchema: DESIGN_UI_ARGS_SCHEMA,
+    },
+    (args) => createUserTextMessage(buildDesignUiPrompt(args.featureOrScreen, args.cwd)),
   );
 };
 
