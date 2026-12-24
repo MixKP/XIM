@@ -1479,6 +1479,49 @@ void describe("xim MCP tools", () => {
     assert.match(mvcSectionsText, /Thin Controller/);
     assert.match(mvcSectionsText, /Model-View-ViewModel/);
     assert.equal(mvcSectionsText.includes("Note: Playbook(s) not found"), false);
+
+    const mobileEnterpriseResponse = await tool.execute({
+      taskOrSmell:
+        "ios massive view controller navigation deep link mvvm-c viper clean swift android kotlin mvi uistate",
+    });
+    assert.match(
+      mobileEnterpriseResponse.content[0]?.text ?? "",
+      /## Enterprise Mobile Native Presentation \(Swift MVVM-C, VIPER \/ Clean Swift VIP & Kotlin MVI\) \[Presentation & Web Pattern\]/,
+    );
+
+    const blocEnterpriseResponse = await tool.execute({
+      taskOrSmell:
+        "flutter enterprise team standardization bloc business logic component event in state out flutter_bloc",
+    });
+    assert.match(
+      blocEnterpriseResponse.content[0]?.text ?? "",
+      /## Cross-Platform & TUI Event-Driven State Machines \(Flutter BLoC, Riverpod & Terminal MVU\) \[Presentation & Web Pattern\]/,
+    );
+
+    const frontendEnterpriseResponse = await tool.execute({
+      taskOrSmell:
+        "enterprise react micro-frontend custom hook viewmodel tanstack query angular component signals rxjs",
+    });
+    assert.match(
+      frontendEnterpriseResponse.content[0]?.text ?? "",
+      /## Enterprise Frontend Standardization \(React Custom-Hook ViewModels vs Angular Component-Service MVVM\) \[Presentation & Web Pattern\]/,
+    );
+
+    const bffEnterpriseResponse = await tool.execute({
+      taskOrSmell:
+        "mobile web clients overfetching multiple microservices bff backend for frontend spring boot mapstruct mediatr",
+    });
+    assert.match(
+      bffEnterpriseResponse.content[0]?.text ?? "",
+      /## Decoupled API Presentation & Backend-for-Frontend \(BFF, DTO Mapping & CQRS Endpoints\) \[Presentation & Web Pattern\]/,
+    );
+
+    const bffSectionsResponse = await getTool.execute({
+      slug: "bff",
+      sections: ["Enterprise", "BFF"],
+    });
+    assert.equal(bffSectionsResponse.isError, undefined);
+    assert.match(bffSectionsResponse.content[0]?.text ?? "", /Backend for Frontend/);
   });
 
   void it("recommends Software Architecture Guild styles, DDD/boundaries, C4/fitness/Team Topologies rules, and expands arch-guild in GetKnowledgeTool", async () => {

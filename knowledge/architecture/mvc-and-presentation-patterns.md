@@ -13,6 +13,13 @@ tags:
     action-domain-responder,
     thin-controller,
     hexagonal,
+    mvi,
+    mvu,
+    mvvm-c,
+    viper,
+    clean-swift,
+    bloc,
+    bff,
   ]
 summary: "Canonical playbook for Presentation & Web Delivery patterns (MVC, MVT, MVP, MVVM, Action-Domain-Responder, Unidirectional Component/Server-Component flow) showing how they compose inside Layered, Hexagonal, Clean, and Modular Monolith system architectures without Fat-Controller or God-Model slop."
 isCore: false
@@ -97,6 +104,46 @@ patterns:
       ]
     whenToUse: "Evolve an overgrown MVC codebase incrementally without a risky rewrite: lock routes with HTTP characterization tests, extract edge request validation, move business workflows from Fat Controllers and ORM hooks into pure Use Cases, introduce Repository Ports so Controllers become thin **Hexagonal Driving Adapters**, and regroup into `modules/<feature>/` (**Modular Monolith**) once multi-domain files exceed ~25–30."
     stopRule: "Never freeze product delivery for a big-bang rewrite from MVC to Clean Architecture—extract one vertical slice or high-churn controller at a time while keeping tests green."
+  - patternName: "Enterprise Mobile Native Presentation (Swift MVVM-C, VIPER / Clean Swift VIP & Kotlin MVI)"
+    classification: Presentation & Web Pattern
+    problemSignals:
+      [
+        "ios massive view controller navigation deep link modularization mvvm-c coordinator",
+        "enterprise banking ios viper clean swift vip strict interactor presenter router boundary",
+        "android kotlin mvi model view intent single immutable uistate conflicting loading error flags",
+      ]
+    whenToUse: "In large multi-squad mobile apps (banking, telecom, super apps), standardize iOS on **MVVM-C (MVVM + Coordinator/Router)** for decoupled deep-linking and module navigation—or **VIPER / Clean Swift (VIP)** / **TCA** when strict unidirectional role isolation is mandated—and standardize Android Kotlin (`Jetpack Compose` + `Coroutines` + `Hilt`) on **MVVM** with `StateFlow` or **MVI (Model-View-Intent)** enforcing a single immutable `UiState` (Single Source of Truth) per screen."
+    stopRule: "Never place navigation/routing calls or UIKit/Compose widget imports inside a `ViewModel`, `Interactor`, or `Presenter`, and do not inflict 5-file VIPER boilerplate on simple CRUD screens where MVVM-C suffices."
+  - patternName: "Cross-Platform & TUI Event-Driven State Machines (Flutter BLoC, Riverpod & Terminal MVU)"
+    classification: Presentation & Web Pattern
+    problemSignals:
+      [
+        "flutter enterprise team standardization bloc business logic component event in state out",
+        "dart flutter_bloc riverpod audit logging deterministic ui state transitions",
+        "interactive terminal tui mvu model view update elm architecture state loop",
+      ]
+    whenToUse: "In multi-team Dart/Flutter apps, enforce **BLoC (`flutter_bloc`)** (or typed **Riverpod** notifiers) so every user action enters as an explicit `Event` and exits as an immutable `State`—guaranteeing uniform code across dozens of engineers, deterministic production event logging, and fast headless unit tests—and apply the same **MVU (Model-View-Update / Elm Architecture)** loop (`State -> Update(Msg) -> View(State)`) in interactive TUIs (Bubble Tea, Ratatui, Ink)."
+    stopRule: "Never mutate widget state or call repositories directly from Flutter widgets, and avoid full BLoC event-class ceremony for trivial local ephemeral toggles (e.g., password visibility) that belong in local widget state."
+  - patternName: "Enterprise Frontend Standardization (React Custom-Hook ViewModels vs Angular Component-Service MVVM)"
+    classification: Presentation & Web Pattern
+    problemSignals:
+      [
+        "enterprise react micro-frontend inconsistent state mixing api fetch and jsx presentation",
+        "react custom hook viewmodel container presentational tanstack query redux toolkit zustand",
+        "enterprise angular back-office banking component template di service signals rxjs",
+      ]
+    whenToUse: "Standardize enterprise TypeScript frontends by ecosystem: in **React / Next.js** (customer-facing web, e-commerce, micro-frontends), separate pure presentational components from screen logic encapsulated in **Custom-Hook ViewModels**, delegate server cache/synchronization to **TanStack Query / RSC**, and reserve **Redux Toolkit / Zustand** strictly for cross-feature client state; in **Angular** (banking/back-office), use built-in **Component-Service MVVM** with DI services and **Signals / RxJS** streams."
+    stopRule: "Never fetch REST/GraphQL data inside `useEffect` into a manual Redux/Zustand store when a server-state cache owns staleness and deduplication, and never couple presentational UI components directly to global store selectors."
+  - patternName: "Decoupled API Presentation & Backend-for-Frontend (BFF, DTO Mapping & CQRS Endpoints)"
+    classification: Presentation & Web Pattern
+    problemSignals:
+      [
+        "enterprise backend api presentation layer spring boot aspnet core mediatr cqrs dto mapstruct",
+        "mobile web clients overfetching chatting with multiple microservices needing bff backend for frontend",
+        "leaking internal persistence entities or microservice schemas directly to web mobile clients",
+      ]
+    whenToUse: "When enterprise frontends and mobile apps decouple from backends (Java Spring Boot/WebFlux, C# ASP.NET Core + MediatR CQRS, Go Gin/Echo, Python FastAPI/DRF, Node.js NestJS), treat Controllers/Handlers + explicit **Request/Response DTO Mappers** (e.g., MapStruct, Pydantic, Zod) as a pure **API Presentation Layer**, and introduce a client-tailored **BFF (Backend for Frontend)** (REST or GraphQL) whenever Web, iOS, and Android require distinct payload aggregation across multiple downstream services."
+    stopRule: "Never embed core domain invariants inside a BFF—keep BFFs restricted to client-specific aggregation, payload shaping, and edge auth translation, and avoid building a separate BFF when a single general API serves one uniform client cleanly."
 ---
 
 # MVC & Presentation Architectural Patterns
@@ -184,3 +231,42 @@ When a classic MVC codebase grows past ~25–30 files across multiple domains an
 3. **Extract Pure Use Cases / Domain Services:** Pull multi-step workflows out of Fat Controllers and ORM callbacks (`before_save` / `post_save`) into framework-free domain services.
 4. **Invert Persistence Behind Repository Ports:** Pass a narrow Repository interface into each Use Case so the MVC Controller becomes a thin **Hexagonal Driving Adapter** and unit tests run without a database.
 5. **Regroup by Business Domain (Modular Monolith):** Once sibling domains collide inside shared `controllers/` and `services/`, partition top-level folders into `modules/<domain>/` with explicit public entry points (`architectural-styles`).
+
+## 9. Enterprise Presentation Pattern Matrix Across Language Environments
+
+In large multi-squad organizations (banking, telecom, e-commerce, and platform tech companies), teams select presentation patterns for **cross-team standardization**, **headless CI unit testability**, and **long-term maintainability**:
+
+| Language / Platform                        | Primary Enterprise Pattern                                                                       | Ecosystem & State Tooling                                                            | Enterprise Standardization Rationale                                                     |
+| :----------------------------------------- | :----------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------- |
+| **TypeScript / JS (Web Frontend)**         | Component + Unidirectional Flow / Custom-Hook MVVM (`React`), Component-Service MVVM (`Angular`) | React / Next.js + TanStack Query + Redux Toolkit / Zustand; Angular + Signals / RxJS | Separates server cache from UI state; keeps multi-team micro-frontends predictable       |
+| **Swift (iOS)**                            | `MVVM-C` (MVVM + Coordinator), `VIPER` / `Clean Swift (VIP)`, `TCA`                              | SwiftUI / UIKit, Combine, Swift Concurrency (`async/await`)                          | Eliminates Massive ViewControllers; isolates navigation, deep links, and modular flows   |
+| **Kotlin (Android)**                       | `MVVM` + UDF, `MVI (Model-View-Intent)`                                                          | Jetpack Compose, `ViewModel`, Coroutines + `StateFlow`, Hilt / Dagger                | Aligns with Android official architecture; enforces a single immutable `UiState`         |
+| **Dart (Flutter)**                         | `BLoC (Business Logic Component)`, `Riverpod`                                                    | `flutter_bloc`, immutable event/state classes                                        | Strict `Event-in / State-out` contract ensures uniform code and audit logs across squads |
+| **C# (.NET)**                              | `MVVM` (Desktop/Mobile/Blazor), `MVC` / `Minimal API` + `REPR`                                   | ASP.NET Core, WPF, .NET MAUI, Avalonia, Blazor, MediatR (CQRS)                       | Native XAML data binding for MVVM; clean Request-Endpoint-Response CQRS pipelines        |
+| **Java (Enterprise)**                      | Legacy `Web MVC` -> Modern `API Presentation Layer` / `BFF`                                      | Spring Boot (Spring MVC / WebFlux), MapStruct, Jakarta EE                            | Decoupled backends treat `@RestController` + DTO mappers as the outer presentation edge  |
+| **Go / Python / Node.js / Rust (Backend)** | `ADR` / Layered API Presentation (`Handler` + `DTO`) & `BFF`                                     | Gin / Echo, FastAPI / DRF, NestJS, Axum                                              | Validates requests, shapes client-specific JSON/gRPC payloads, and shields domain logic  |
+| **Interactive TUI & CLI**                  | `MVU (Model-View-Update / Elm Architecture)` & CLI `ADR`                                         | Bubble Tea, Ratatui, Ink, Commander                                                  | Deterministic `State -> Update(Msg) -> View(State)` loop or thin CLI Driving Adapter     |
+
+### Three Enterprise Selection Pillars
+
+1. **Unidirectional Data Flow:** Modern enterprise presentation (`MVI`, `BLoC`, `Redux`, `TCA`, `MVU`) enforces a single cycle (`Action/Event -> Logic -> State -> UI`) so state transitions remain traceable at scale.
+2. **Declarative UI (`UI = f(State)`):** React, Jetpack Compose, SwiftUI, and Flutter render declaratively from immutable state snapshots rather than imperative widget mutation from controllers.
+3. **Zero-UI-Import Headless CI Unit Testability:** Enforce an iron rule that `ViewModel`, `Presenter`, `Interactor`, and `BLoC` classes **never** import UI toolkit types (`UIKit`, `Android Views`, DOM, or Flutter widgets) so CI unit tests execute in seconds without emulators or browsers.
+
+## 10. Enterprise Mobile Native & Cross-Platform Patterns (MVVM-C, VIPER / Clean Swift, MVI & Flutter BLoC)
+
+- **Kotlin (Android — `MVVM` & `MVI`):** Standard modules pair Clean Architecture with `ViewModel` exposing `StateFlow` to Jetpack Compose; high-complexity flows (payments, checkout, authentication) adopt **MVI (Model-View-Intent)** with a single immutable `UiState` (Single Source of Truth) so mutually exclusive states (`Loading` vs `Error` vs `Ready`) cannot collide on screen.
+- **Swift (iOS — `MVVM-C`, `VIPER`, `Clean Swift (VIP)` & `TCA`):**
+  - **`MVVM-C` (MVVM + Coordinator):** Extracts screen transitions, deep linking, and cross-module routing into a dedicated `Coordinator` / `Router`, keeping `View`s and `ViewModel`s reusable and decoupled.
+  - **`VIPER` & `Clean Swift (VIP)`:** Enforces strict role boundaries (`View`, `Interactor`, `Presenter`, `Entity`, `Router` in a unidirectional `View -> Interactor -> Presenter -> View` cycle) used across large banking apps to maximize parallel squad development and unit-test coverage.
+  - **`TCA` (The Composable Architecture):** Unidirectional SwiftUI reducer architecture for deterministic state composition and testing.
+- **Dart (Flutter — `BLoC` & `Riverpod`) and Terminal `MVU`:** Enterprise Flutter teams standardize on **BLoC (`flutter_bloc`)** because mandatory `Event-in / State-out` contracts keep 50+ engineers writing uniform, reviewable, and log-traceable state machines. Interactive TUIs apply the same discipline via **MVU (`Model-View-Update`)**.
+
+## 11. Enterprise Web Frontend & Decoupled API / BFF Presentation Layers
+
+- **Enterprise TypeScript Web (`React` vs `Angular`):**
+  - **React / Next.js:** Pair pure Presentational components with **Custom-Hook ViewModels** (`Container / Presentational` via hooks), isolate remote data fetching/caching in **TanStack Query** (or Server Components), and restrict **Redux Toolkit / Zustand** to genuine cross-feature client state across micro-frontends.
+  - **Angular:** Leverage built-in **Component-Service MVVM** (`Component` + HTML template binding + DI `Service`) with **Signals** and **RxJS** for large banking and back-office platforms.
+- **Decoupled Backend API Presentation & `BFF (Backend for Frontend)`:**
+  - **API Presentation Layer (`Java`, `C#`, `Go`, `Python`, `Node.js`):** Treat REST/GraphQL/gRPC controllers and Minimal API / `REPR` endpoints as thin translators backed by explicit DTO mappers (`MapStruct`, `Pydantic`, `Zod`) and CQRS mediators (`MediatR`), never leaking ORM entities directly to clients.
+  - **`BFF (Backend for Frontend)`:** When Web, iOS, and Android require tailored payload shapes aggregated from multiple downstream services, place a dedicated **BFF** (commonly in Node.js `NestJS`, `Go`, `Kotlin`, or `Java`) at the presentation edge—strictly for payload aggregation, formatting, and edge auth translation, never core business invariants.

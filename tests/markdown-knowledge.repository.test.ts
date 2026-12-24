@@ -12,7 +12,7 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const BUILT_IN_KNOWLEDGE_DIR = path.join(PACKAGE_ROOT, "knowledge");
 
 void describe("MarkdownKnowledgeRepository", () => {
-  void it("loads all 8 core playbooks, 76 catalog/language/framework/owasp/workflow guides, and all 462 classified rules", async () => {
+  void it("loads all 8 core playbooks, 76 catalog/language/framework/owasp/workflow guides, and all 466 classified rules", async () => {
     const repository = new MarkdownKnowledgeRepository([BUILT_IN_KNOWLEDGE_DIR]);
 
     const allSummaries = await repository.findSummaries();
@@ -111,7 +111,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       },
       {
         slug: "mvc-and-presentation-patterns",
-        expectedCount: 8,
+        expectedCount: 12,
         expectedClassification: "Presentation & Web Pattern",
       },
       {
@@ -510,7 +510,7 @@ void describe("MarkdownKnowledgeRepository", () => {
       totalPatternCount += entry.patterns.length;
     }
 
-    assert.equal(totalPatternCount, 462);
+    assert.equal(totalPatternCount, 466);
     assert.equal(
       knowledgeService.resolvePlaybookSlugAlias("howto"),
       "ui-components-and-howto-recipes",
@@ -736,6 +736,27 @@ void describe("MarkdownKnowledgeRepository", () => {
       knowledgeService.resolvePlaybookSlugAlias("thin-controller"),
       "mvc-and-presentation-patterns",
     );
+    for (const enterprisePresentationAlias of [
+      "mvi",
+      "mvu",
+      "mvvm-c",
+      "mvvmc",
+      "viper",
+      "vip",
+      "clean-swift",
+      "tca",
+      "bloc",
+      "flutter-bloc",
+      "bff",
+      "backend-for-frontend",
+      "repr",
+      "enterprise-presentation",
+    ]) {
+      assert.equal(
+        knowledgeService.resolvePlaybookSlugAlias(enterprisePresentationAlias),
+        "mvc-and-presentation-patterns",
+      );
+    }
     assert.equal(knowledgeService.resolvePlaybookSlugAlias("adr"), "requirements-and-sdlc");
     const mvcGuide = await repository.findBySlug("mvc-and-presentation-patterns");
     const mvcContent = mvcGuide?.content ?? "";
@@ -748,6 +769,15 @@ void describe("MarkdownKnowledgeRepository", () => {
       "Action-Domain-Responder",
       "Unidirectional",
       "Hexagonal",
+      "MVVM-C",
+      "VIPER",
+      "Clean Swift",
+      "Model-View-Intent",
+      "BLoC",
+      "Backend for Frontend",
+      "TanStack Query",
+      "MediatR",
+      "MapStruct",
     ]) {
       assert.equal(
         mvcContent.includes(marker),
